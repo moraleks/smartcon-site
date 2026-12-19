@@ -295,3 +295,34 @@ footer small{width:100%;order:3}
 @media(min-width:1021px) and (max-width:1380px){.top{gap:8px}.top nav{gap:clamp(13px,1.45vw,20px)}}
 @media(max-width:1020px){.top .language{margin-left:auto}.top .navbtn{margin-left:0}}
 @media(max-width:370px){.language svg{display:none}.top .language{min-width:34px}}
+
+/* First slide in both languages */
+.hero .engineering-title{--title-scale:.8;font-size:calc(clamp(43px,4.15vw,68px) * var(--title-scale))}
+html[lang="ka"] .hero .engineering-title{--title-scale:.64}
+@media(max-width:1190px){.hero .engineering-title{font-size:calc(48px * var(--title-scale))}}
+@media(max-width:1020px){.hero .engineering-title{font-size:calc(45px * var(--title-scale))}}
+@media(max-width:760px){.hero .engineering-title{font-size:calc(clamp(29px,6.9vw,43px) * var(--title-scale))}}
+@media(max-width:520px){.hero .engineering-title{font-size:calc(7.6vw * var(--title-scale))}}
+
+.media-nav{position:relative;height:100%}
+#mediaDrop{width:220px;left:auto;right:0;transform:none;grid-template-columns:1fr;padding:10px}
+#mediaMenu[aria-expanded=true]{color:var(--blue)}
+@media(min-width:1021px) and (max-width:1490px){
+ .top{gap:8px}
+ .top nav{gap:clamp(12px,1.25vw,18px)}
+}
+@media(min-width:1191px) and (max-width:1300px){.top{width:91%}.top .navitem,.top .navbtn{font-size:13px}}
+@media(min-width:1021px) and (max-width:1120px){
+ .top{height:76px;gap:14px}
+ .top .language{margin-left:auto}
+ .menu{display:grid;place-items:center;width:44px;height:44px}
+ .top nav{display:none;height:auto;position:absolute;top:100%;left:0;width:100%;padding:10px 5% 23px;background:white;box-shadow:0 18px 30px #04162b26;max-height:75vh;overflow:auto}
+ .top nav.open{display:block}
+ .navitem{width:100%;padding:14px 0;border-bottom:1px solid var(--line);font-size:15px;justify-content:space-between}
+ .navitem.on:after{display:none}
+ .dropdown{position:static;width:100%;grid-template-columns:1fr;transform:none;padding:0;background:var(--pale);box-shadow:none}
+}
+@media(max-width:1120px){
+ .media-nav{height:auto}
+ #mediaDrop{width:100%;padding:0}
+}

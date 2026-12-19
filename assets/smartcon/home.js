@@ -27,6 +27,7 @@ function showSlide(n){
  const [a,b,c,img]=slides[current]
  $('home').style.setProperty('--hero','var(--img'+img+')')
  $('intro').innerHTML='<div class="reveal"><div class="eyebrow">პროექტირება · მონტაჟი · სერვისი</div><h1>'+a+'<br><span>'+b+'</span></h1><p>'+c+'</p><div class="actions"><button class="btn" data-quote="'+['',3,7][current]+'">ფასის მოთხოვნა '+icon('ArrowUpRight')+'</button><a class="btn outline" href="#tools" data-tool="'+(current===2?2:0)+'">'+icon('Calculator')+' კალკულატორები</a></div></div>'
+ if(current===0) $('intro').querySelector('h1').classList.add('engineering-title')
  $('current').textContent='0'+(current+1)
  $('bar').style.width=(current+1)*100/3+'%'
 }
@@ -46,12 +47,7 @@ function expand(more){
 }
 expand(false)
 $('all').onclick=()=>expand($('all').getAttribute('aria-expanded')!=='true')
-function menu(on){$('nav').classList.toggle('open',on);$('toggle').setAttribute('aria-expanded',String(on));$('toggle').innerHTML=icon(on?'X':'Menu');if(!on)drop(false)}
-function drop(on){$('drop').hidden=!on;$('serviceMenu').setAttribute('aria-expanded',String(on))}
-$('toggle').onclick=()=>menu(!$('nav').classList.contains('open'))
-$('serviceMenu').onclick=()=>drop($('drop').hidden)
-document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)})
-const items=[...document.querySelectorAll('.navitem')]
+const items=[...document.querySelectorAll('.navitem:not(#mediaMenu)')]
 function active(){
  let k=items.filter(e=>$(e.dataset.section||e.hash.slice(1)).getBoundingClientRect().top<155).pop()
  items.forEach(e=>e.classList.toggle('on',e===k))
@@ -107,7 +103,6 @@ function quote(id=-1,note='',call=false){
 }
 document.addEventListener('click',e=>{
  let b=e.target.closest('a,button')
- if(!e.composedPath().some(node=>node===$('serviceMenu')||node===$('toggle')))menu(false)
  if(!b)return
  if(b.hasAttribute('data-detail'))detail(+b.dataset.detail)
  if(b.hasAttribute('data-quote'))quote(b.dataset.quote===''?-1:+b.dataset.quote)

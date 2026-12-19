@@ -3,22 +3,6 @@ const $=id=>document.getElementById(id)
 const icon=n=>'<svg class="i" aria-hidden="true"><use href="#i'+n+'"/></svg>'
 document.querySelectorAll('[data-i]').forEach(e=>e.outerHTML=icon(e.dataset.i))
 const item={"slug":"networks","title":"სტრუქტურირებული კაბელირება და ქსელები","fields":[["სამუშაო ადგილები","ცალი",20,0],["პორტი ერთ ადგილზე","ცალი",2,1],["სხვა პორტები","ცალი",6,0],["საშუალო მარშრუტი","მ",22],["მარაგი","%",10,null,100]],"results":[["კაბელი მარაგით","მ"],["პორტების ჯამი","პორტი"]]}, compute=([a,p,e,l,r])=>[Math.ceil((a*p+e)*l*(1+r/100)),a*p+e]
-function menu(open){
- $('nav').classList.toggle('open',open)
- $('toggle').setAttribute('aria-expanded',open)
- $('toggle').innerHTML=icon(open?'X':'Menu')
- if(!open)drop(false)
-}
-function drop(open){
- $('drop').hidden=!open
- $('serviceMenu').setAttribute('aria-expanded',open)
-}
-$('toggle').onclick=()=>menu(!$('nav').classList.contains('open'))
-$('serviceMenu').onclick=()=>drop($('drop').hidden)
-document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)})
-document.addEventListener('click',e=>{
- if(!e.composedPath().includes($('toggle'))&&!e.composedPath().includes($('serviceMenu')))menu(false)
-})
 const fields=Array.from($('calcFields').querySelectorAll('input'))
 const format=x=>x>0&&x<.001?'< 0,001':x.toLocaleString('ka-GE',{maximumFractionDigits:3})
 let summary='',bad=null

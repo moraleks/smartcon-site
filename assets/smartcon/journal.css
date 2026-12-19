@@ -1,0 +1,70 @@
+.journal{padding:36px 0 82px}
+.crumbs,.journal-tabs,.byline,.story-link{display:flex;align-items:center;gap:10px}
+.crumbs,.byline{font-size:13px;color:var(--muted);flex-wrap:wrap}
+.crumbs a:hover,.journal-tabs a:hover,.reading a:hover{color:var(--blue)}
+.crumbs .i{width:14px}
+.journal-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:26px 0 32px}
+.journal h1,.article h1{font-size:clamp(32px,3.4vw,54px);line-height:1.24;letter-spacing:-.04em}
+.journal-tabs{border-bottom:1px solid var(--line);gap:24px}
+.journal-tabs a{font-weight:600;font-size:15px;padding:10px 0;border-bottom:3px solid transparent}
+.journal-tabs [aria-current]{color:var(--blue);border-color:currentColor}
+.stories,.feature{display:grid;grid-template-columns:1fr 1fr;gap:26px}
+.story{overflow:hidden;display:flex;flex-direction:column;border-radius:var(--rad);border:1px solid var(--line);background:white}
+.story img{width:100%;aspect-ratio:2.05;object-fit:cover}
+.story-text{padding:clamp(20px,2.25vw,34px);display:flex;flex-direction:column;flex:1}
+.byline{gap:12px;line-height:1.6}
+.byline strong{color:var(--blue)}
+.byline time{border-left:1px solid var(--line);padding-left:12px}
+.story h2,.feature h2{font-size:clamp(21px,1.85vw,30px);margin:16px 0 12px}
+.story p,.feature p{color:var(--muted);font-size:16px;line-height:1.75;margin-bottom:24px}
+.story-link{font-size:15px;font-weight:650;color:var(--blue);margin-top:auto}
+.story-link .i{transition:transform .2s}
+.story:hover .story-link .i,.feature:hover .story-link .i{transform:translateX(5px)}
+.story:hover{border-color:#adc9ec;box-shadow:0 8px 24px #0a21370f}
+.feature{background:var(--ink);color:white;border-radius:var(--rad);overflow:hidden;gap:0;grid-template-columns:1fr 1fr;margin-bottom:28px}
+.feature .story-text{padding:clamp(28px,3.4vw,58px);justify-content:center}
+.feature h2{font-size:clamp(25px,2.45vw,39px);letter-spacing:-.035em}
+.feature img{width:100%;height:100%;min-height:340px;object-fit:cover}
+.feature .byline,.feature p{color:#d5e5f7}
+.feature .byline strong,.feature .story-link{color:var(--sky)}
+.feature .story-link{margin-top:6px}
+.article{padding:35px 0 85px}
+.article .byline{margin:36px 0 16px}
+.article h1,.intro-text{max-width:1000px}
+.intro-text{font-size:clamp(17px,1.4vw,21px);color:var(--muted);margin:20px 0 32px;line-height:1.7}
+.reading{display:grid;grid-template-columns:minmax(0,2.35fr) minmax(255px,1fr);gap:6%;align-items:start}
+.reading img{width:100%;display:block;aspect-ratio:2.05;object-fit:cover;border-radius:var(--rad)}
+.prose h2{font-size:clamp(22px,1.9vw,31px);margin:36px 0 14px;line-height:1.4}
+.prose p{margin-top:14px;font-size:17px;line-height:1.9;color:#334d64}
+.prose .math{font-weight:650;color:#124d99;background:var(--pale);padding:16px 20px;border-left:3px solid #2172da;border-radius:0 10px 10px 0}
+.prose .btn{margin-top:26px;display:inline-flex;padding:14px 20px}
+.prose .btn:hover{color:white}
+.reading aside{border-top:3px solid #176bd1;padding-top:18px}
+.reading h3{margin-bottom:10px}
+.reading aside a{display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:1px solid var(--line);padding:17px 0;font-size:15px;line-height:1.7;font-weight:550}
+.reading aside .i{color:var(--blue)}
+@media(max-width:900px){
+.reading{grid-template-columns:1fr;gap:42px}
+.feature{grid-template-columns:1.3fr 1fr}
+.stories{gap:16px}
+}
+@media(max-width:760px){
+.feature,.stories{grid-template-columns:1fr}
+.feature img{grid-row:1;min-height:0;aspect-ratio:1.9}
+.story img{aspect-ratio:1.9}
+.feature .story-text{padding:22px}
+.feature h2{font-size:23px}
+.story p,.feature p,.prose p{font-size:15px}
+.journal,.article{padding:24px 0 45px}
+.journal-head{margin:20px 0 23px}
+.journal-tabs{gap:14px}
+.journal-tabs a,.story-link{font-size:14px}
+.article .byline{margin-top:22px}
+.byline,.crumbs{font-size:12px;gap:8px}
+.byline time{padding-left:8px}
+.article h1{font-size:clamp(24px,6.5vw,34px)}
+.intro-text{font-size:16px;margin:14px 0 20px}
+.prose h2{margin:25px 0 12px}
+.journal,.article{overflow-wrap:anywhere}
+.editorial footer{padding-bottom:24px}
+}

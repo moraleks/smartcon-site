@@ -3,22 +3,6 @@ const $=id=>document.getElementById(id)
 const icon=n=>'<svg class="i" aria-hidden="true"><use href="#i'+n+'"/></svg>'
 document.querySelectorAll('[data-i]').forEach(e=>e.outerHTML=icon(e.dataset.i))
 const item={"slug":"fire-alarm","title":"სახანძრო სიგნალიზაცია და სუსტი დენები","fields":[["დეტექტორები","ცალი",0,0],["ხელის ღილაკები","ცალი",0,0],["მაუწყებლები","ცალი",0,0],["მართვის პანელები","ცალი",0,0]],"results":[["პროექტში აღრიცხული ჯამი","ცალი"]]}, compute=([a,b,c,d])=>[a+b+c+d]
-function menu(open){
- $('nav').classList.toggle('open',open)
- $('toggle').setAttribute('aria-expanded',open)
- $('toggle').innerHTML=icon(open?'X':'Menu')
- if(!open)drop(false)
-}
-function drop(open){
- $('drop').hidden=!open
- $('serviceMenu').setAttribute('aria-expanded',open)
-}
-$('toggle').onclick=()=>menu(!$('nav').classList.contains('open'))
-$('serviceMenu').onclick=()=>drop($('drop').hidden)
-document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)})
-document.addEventListener('click',e=>{
- if(!e.composedPath().includes($('toggle'))&&!e.composedPath().includes($('serviceMenu')))menu(false)
-})
 const fields=Array.from($('calcFields').querySelectorAll('input'))
 const format=x=>x>0&&x<.001?'< 0,001':x.toLocaleString('ka-GE',{maximumFractionDigits:3})
 let summary='',bad=null

@@ -3,22 +3,6 @@ const $=id=>document.getElementById(id)
 const icon=n=>'<svg class="i" aria-hidden="true"><use href="#i'+n+'"/></svg>'
 document.querySelectorAll('[data-i]').forEach(e=>e.outerHTML=icon(e.dataset.i))
 const item={"slug":"security","title":"ვიდეომეთვალყურეობა და უსაფრთხოება","fields":[["კამერები","ცალი",8,1],["ნაკადი ერთ კამერაზე","მბიტ/წმ",4],["ჩაწერა დღეში","სთ",24,"positive",24],["შენახვის ვადა","დღე",30,1]],"results":[["ჩანაწერების მოცულობა","ტბ"],["ჯამური ნაკადი","მბიტ/წმ"]]}, compute=([c,r,h,d])=>[c*r*h*3600*d/8000000,c*r]
-function menu(open){
- $('nav').classList.toggle('open',open)
- $('toggle').setAttribute('aria-expanded',open)
- $('toggle').innerHTML=icon(open?'X':'Menu')
- if(!open)drop(false)
-}
-function drop(open){
- $('drop').hidden=!open
- $('serviceMenu').setAttribute('aria-expanded',open)
-}
-$('toggle').onclick=()=>menu(!$('nav').classList.contains('open'))
-$('serviceMenu').onclick=()=>drop($('drop').hidden)
-document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)})
-document.addEventListener('click',e=>{
- if(!e.composedPath().includes($('toggle'))&&!e.composedPath().includes($('serviceMenu')))menu(false)
-})
 const fields=Array.from($('calcFields').querySelectorAll('input'))
 const format=x=>x>0&&x<.001?'< 0,001':x.toLocaleString('ka-GE',{maximumFractionDigits:3})
 let summary='',bad=null
