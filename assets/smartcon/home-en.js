@@ -17,7 +17,7 @@ const projects=[
 ['Logistics centre','Refrigeration · Monitoring · Solar power','Refrigerated storage zones, temperature monitoring and rooftop solar panels.']
 ]
 const slides=[
-['Building systems','in one place','Heating, cooling, electrical and security systems for your home and business.','H'],
+['Engineering systems','all in one place','Heating, cooling, electrical and security systems for your home and business.','H'],
 ['One system','for your building','Manage climate, lighting and energy use with a building automation system.',9],
 ['Solar power','for your site','Estimate annual solar energy production and plan your installation.',7]
 ]
@@ -27,6 +27,7 @@ function showSlide(n){
  const [a,b,c,img]=slides[current]
  $('home').style.setProperty('--hero','var(--img'+img+')')
  $('intro').innerHTML='<div class="reveal"><div class="eyebrow">Design · Installation · Service</div><h1>'+a+'<br><span>'+b+'</span></h1><p>'+c+'</p><div class="actions"><button class="btn" data-quote="'+['',3,7][current]+'">Request a quote '+icon('ArrowUpRight')+'</button><a class="btn outline" href="#tools" data-tool="'+(current===2?2:0)+'">'+icon('Calculator')+' Calculators</a></div></div>'
+ if(current===0) $('intro').querySelector('h1').classList.add('engineering-title')
  $('current').textContent='0'+(current+1)
  $('bar').style.width=(current+1)*100/3+'%'
 }
