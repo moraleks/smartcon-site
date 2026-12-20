@@ -5,6 +5,14 @@ import fs from 'node:fs'
 import {createHash,randomUUID} from 'node:crypto'
 import {handler} from '../api/account.mjs'
 
+test('the Georgian and English accounts have the same private page headers',()=>{
+  const {headers} = JSON.parse(fs.readFileSync('vercel.json','utf8'))
+  const accountHeaders = path => headers.find(rule=>rule.source===path)?.headers
+  assert.deepEqual(accountHeaders('/account'),accountHeaders('/en/account'))
+  assert.ok(accountHeaders('/account').some(h=>h.key==='Cache-Control' && h.value.includes('no-store')))
+  assert.ok(accountHeaders('/account').some(h=>h.key==='Content-Security-Policy' && h.value.includes("frame-ancestors 'none'")))
+})
+
 function fixture() {
   const mail = [], rows = [[]], props = {}
   let now = Date.now()

@@ -8,7 +8,11 @@
       {"key":"X-Content-Type-Options","value":"nosniff"},
       {"key":"Referrer-Policy","value":"strict-origin-when-cross-origin"}
     ]},
-    {"source": "/(en/)?account", "headers": [
+    {"source": "/account", "headers": [
+      {"key":"Content-Security-Policy","value":"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'"},
+      {"key":"Cache-Control","value":"private, no-store"}
+    ]},
+    {"source": "/en/account", "headers": [
       {"key":"Content-Security-Policy","value":"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'"},
       {"key":"Cache-Control","value":"private, no-store"}
     ]}
