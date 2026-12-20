@@ -14,6 +14,12 @@
   mobileAccount.className = 'mobile-account'
   mobileAccount.append(english ? 'My account' : 'პირადი კაბინეტი')
   nav.append(mobileAccount)
+  const consultant = document.createElement('a')
+  consultant.className = 'consultant-link'
+  consultant.href = account.href + '#chat'
+  consultant.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-6 4zM7 9h10M7 13h6"/></svg>'
+  consultant.append(english ? 'AI consultant' : 'AI კონსულტანტი')
+  document.body.append(consultant)
   const toggle = byId('toggle')
   const menus = [byId('serviceMenu'), byId('mediaMenu')]
   const panel = button => byId(button.getAttribute('aria-controls'))

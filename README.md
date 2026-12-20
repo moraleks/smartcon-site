@@ -19,3 +19,12 @@ Bilingual website. Vercel builds main with `npm run build`, serves `dist` and ru
 The photography and example projects are illustrative. Calculators provide preliminary estimates. Quote forms are demos without a delivery endpoint. The service pages let visitors save a text summary locally. Attachments are not uploaded.
 
 The older tools/build.py generator and assets/site.* belong to the previous design. Do not run that generator over these pages.
+
+## AI consultations
+
+- Visitors can open `/account#chat` or `/en/account#chat` directly. The Smartcon production project on Vercel needs a sensitive `OPENAI_API_KEY` with Responses write access to its dedicated OpenAI project. The browser never receives this key.
+- The server supplies the question and up to five recent complete turns in the selected conversation. It does not include account metadata. The Responses request uses `store: false`. Smartcon saves successful question/answer pairs in the private Workspace spreadsheet, in the automatically created Conversations tab. Keep the tab private and preserve row order.
+- Guest access uses a 24-hour browser cookie. Expired guest turns are removed on subsequent chat or guest sign-in activity. Verification transfers remaining turns to the account and clears the guest cookie. Signed-in conversations persist across sessions. The limit is 40 turns per thread.
+- Daily limits reset at 00:00 UTC. Guests share six requests per source address and accounts can make 30 requests each. The Apps Script lock protects a monthly ledger in script properties. A request reserves $0.02 and settles to usage on success. Failed or ambiguous requests retain their reservations. Do not erase the cost properties during a redeploy.
+- The app stops accepting new requests when a reservation would exceed $4.90 per UTC month. Keep the OpenAI project limit at $5. Review the model price constants, byte cap and output cap in `lib/consultant.mjs` together with the reservation in `workspace/Code.gs` before changing models or if rates change.
+- Run `npm test` and `npm run build` before deploying. Tests use a simulated spreadsheet, email outbox and model.

@@ -4,6 +4,7 @@ import vm from 'node:vm'
 import fs from 'node:fs'
 import {createHash,randomUUID} from 'node:crypto'
 import {handler} from '../api/account.mjs'
+import {prompt} from '../lib/consultant.mjs'
 
 test('the Georgian and English accounts have the same private page headers',()=>{
   const {headers} = JSON.parse(fs.readFileSync('vercel.json','utf8'))
@@ -187,4 +188,33 @@ test('monthly cap, failed reservations, daily limit, and guest expiry',async()=>
   advance(15*86400000)
   assert.equal((await run(ask,guest)).status,200)
   assert.equal(props['cost-2027-01'],'1100')
+})
+
+test('only recent whole turns in this conversation fit the reserved model budget',()=>{
+  const turns=Array.from({length:12},(_,i)=>({question:'q'+i,answer:'a'+i,private:'profile'}))
+  const small=prompt('next',turns,'en')
+  assert.equal(small.input.length,11)
+  assert.equal(small.input[0].content,'q7')
+  assert.equal(small.input.at(-1).content,'next')
+  assert.equal(small.max_output_tokens,800)
+  assert.ok(!JSON.stringify(small.input).includes('profile'))
+  const large=prompt('ა'.repeat(1200),turns.map(t=>({...t,answer:'დ'.repeat(1600)})),'ka')
+  assert.ok(Buffer.byteLength(large.instructions+JSON.stringify(large.input))<=12000)
+  assert.equal(large.input.length%2,1)
+  assert.equal(large.input.at(-2).role,'assistant')
+})
+
+test('a pending request reserves budget before another visitor can spend it',async()=>{
+  let finish
+  const waiting=new Promise(resolve=>{finish=resolve})
+  let calls=0
+  const {run,props}=fixture(async()=>{calls++;await waiting;return {answer:'Done',cost:1000}})
+  const ask={action:'ask',question:'office ventilation',account:''}
+  props['cost-2026-12']='4880000'
+  const first=run(ask)
+  assert.equal((await run(ask)).value.error,'budget')
+  assert.equal(calls,1)
+  finish()
+  assert.equal((await first).status,200)
+  assert.equal(props['cost-2026-12'],'4881000')
 })

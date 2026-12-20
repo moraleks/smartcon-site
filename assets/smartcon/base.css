@@ -133,6 +133,10 @@ footer{padding:28px 0;font-size:13px;color:#456070}
 footer .logo{color:var(--ink);font-size:25px}
 footer .logo svg{width:34px}
 .mobilebar{display:none}
+.consultant-link{display:flex;align-items:center;gap:10px;background:#1055ae;color:white;font-weight:600;font-size:14px;padding:14px 20px;border-radius:32px;position:fixed;bottom:24px;right:24px;z-index:9;box-shadow:0 6px 24px #02285140;border:1px solid #ffffff59}
+.consultant-link:hover{background:#073d83;transform:translateY(-2px)}
+.consultant-link .i{width:22px;height:22px}
+@media(max-width:760px){.consultant-link{bottom:calc(74px + env(safe-area-inset-bottom));right:5%;font-size:12px;padding:11px 14px;gap:7px}}
 
 dialog{border:0;border-radius:18px;padding:0;max-width:min(550px,94vw);width:100%;max-height:90dvh;color:var(--ink);box-shadow:0 24px 90px #03142442}
 dialog::backdrop{background:#031524ae;backdrop-filter:blur(4px)}
