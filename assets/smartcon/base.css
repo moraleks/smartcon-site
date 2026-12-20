@@ -326,3 +326,12 @@ html[lang="ka"] .hero .engineering-title{--title-scale:.64}
  .media-nav{height:auto}
  #mediaDrop{width:100%;padding:0}
 }
+
+.account-link{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;color:var(--blue);background:#edf5ff}
+.account-link:hover{background:#daeaff}
+.mobile-account{display:none}
+@media(max-width:1120px){.mobile-account{display:flex;align-items:center;gap:8px;padding:14px 0;font-size:15px;font-weight:560;color:var(--blue)}}
+@media(min-width:1121px) and (max-width:1380px){header .top{width:95%;gap:6px}header .top nav{gap:12px}header .top .navbtn{padding-inline:12px}}
+@media(max-width:520px){.top .account-link{width:36px;height:36px}.top .menu{width:36px;flex:none}}
+@media(max-width:410px){header .top{width:96%;gap:3px}.top .logo{font-size:22px;gap:2px}.top .logo svg{width:26px}}
+@media(max-width:340px){.top .account-link{display:none}}

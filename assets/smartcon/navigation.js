@@ -2,6 +2,18 @@
 (() => {
   const byId = id => document.getElementById(id)
   const nav = byId('nav')
+  const english = document.documentElement.lang === 'en'
+  const account = document.createElement('a')
+  account.href = english ? '/en/account' : '/account'
+  account.className = 'account-link'
+  account.title = english ? 'My account · Sign in or register' : 'პირადი კაბინეტი · შესვლა ან რეგისტრაცია'
+  account.setAttribute('aria-label', account.title)
+  account.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg>'
+  document.querySelector('header .language').after(account)
+  const mobileAccount = account.cloneNode(true)
+  mobileAccount.className = 'mobile-account'
+  mobileAccount.append(english ? 'My account' : 'პირადი კაბინეტი')
+  nav.append(mobileAccount)
   const toggle = byId('toggle')
   const menus = [byId('serviceMenu'), byId('mediaMenu')]
   const panel = button => byId(button.getAttribute('aria-controls'))

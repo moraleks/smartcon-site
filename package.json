@@ -1,0 +1,8 @@
+{
+  "name": "smartcon-site",
+  "private": true,
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node --test tests/*.test.mjs"
+  }
+}
