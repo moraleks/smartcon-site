@@ -15,12 +15,12 @@ test('the Georgian and English accounts have the same private page headers',()=>
 })
 
 function fixture(model) {
-  const mail = [], rows = [[]], props = {}
+  const mail = [], rows = [Array(8).fill('')], props = {}
   let now = Date.UTC(2026,11,20)
   const makeSheet = rows => ({
     appendRow(list){rows.push(list)},
     deleteRow(row){rows.splice(row-1,1)},
-    getLastRow: () => rows.length, getMaxRows: () => 1000,
+    getLastRow: () => rows.length, getMaxRows: () => 1000, getMaxColumns:()=>8,
     getRange(r,c,n,w) {
       return {
         setNumberFormat(){return this},
@@ -53,7 +53,10 @@ function fixture(model) {
     SpreadsheetApp:{flush(){},openById:()=>({getSheetByName:key=>sheets[key],insertSheet:key=>sheets[key]=makeSheet(chats)}),newRichTextValue:()=>({setText:s=>({build:()=>s})})}
   })
   vm.runInContext(source,ctx)
-  const call=body=>ctx.doPost({postData:{contents:JSON.stringify(body)}})
+  const call=body=>{
+    assert.ok(!Object.hasOwn(body,'password'))
+    return ctx.doPost({postData:{contents:JSON.stringify(body)}})
+  }
   const api=handler(call,key,model)
   async function run(body,cookie,origin='https://smartcon.ge') {
     const out={}
@@ -67,7 +70,7 @@ function fixture(model) {
     assert.deepEqual(result.value,{})
     return mail.at(-1).body.match(/\b\d{6}\b/)[0]
   }
-  return {run,send,rows,call,props,chats,advance:ms=>now+=ms}
+  return {run,send,rows,call,props,chats,mail,advance:ms=>now+=ms}
 }
 test('email verification, isolated profiles, repeat sign-in and revoked sessions',async()=>{
   const {run,send,rows,advance}=fixture()
@@ -217,4 +220,74 @@ test('a pending request reserves budget before another visitor can spend it',asy
   finish()
   assert.equal((await first).status,200)
   assert.equal(props['cost-2026-12'],'4881000')
+})
+
+test('password setup requires recent verification, reset is single-use and revokes old sessions',async()=>{
+  const {run,send,rows,advance,mail}=fixture(async()=>({answer:'ok',cost:900}))
+  const email='verified@example.org'
+  const password='a really long test passphrase'
+  const replacement='სრულიად ახალი საცდელი პაროლი'
+  const login={action:'passwordLogin',email,password}
+  const create={action:'createPassword',password}
+  assert.equal((await run({action:'passwordLookup',email})).status,400)
+  assert.equal((await run(create)).status,401)
+  const missing=await run(login)
+  assert.equal(missing.value.error,'credentials')
+  const signed=await run({action:'verify',email,code:await send(email)})
+  const first=signed['Set-Cookie'].split(';')[0]
+  assert.equal(signed.value.canCreatePassword,true)
+  assert.deepEqual((await run(login)).value,missing.value)
+  assert.equal((await run({...create,password:'short'},first)).status,400)
+  const saved=await run(create,first)
+  assert.equal(saved.value.hasPassword,true)
+  assert.equal(saved.value.canCreatePassword,false)
+  assert.match(rows[1][7],/^pbkdf2-sha256:600000:[a-f0-9]{32}:[a-f0-9]{64}$/)
+  assert.ok(!JSON.stringify(saved).includes('pbkdf2'))
+  assert.ok(!JSON.stringify(rows).includes(password))
+  assert.equal((await run(create,first)).value.error,'reverify')
+  assert.deepEqual((await run({...login,password:replacement})).value,missing.value)
+  const ask=await run({action:'ask',account:'',question:'Office ventilation'})
+  const guest=ask['Set-Cookie'].split(';')[0]
+  const second=await run(login,guest)
+  assert.equal(second.value.id,signed.value.id)
+  const cookie=second['Set-Cookie'][0].split(';')[0]
+  assert.equal((await run({action:'chat'},cookie)).value.thread,ask.value.thread)
+  advance(61000)
+  const reset={action:'resetPassword',email,password:replacement,code:await send(email)}
+  assert.equal((await run(reset)).value.error,'code')
+  advance(61000)
+  const request={action:'sendReset',email,lang:'en'}
+  assert.equal((await run(request)).status,200)
+  assert.equal((await run(request)).status,429)
+  assert.match(mail.at(-1).subject,/reset/)
+  reset.code=mail.at(-1).body.match(/\b\d{6}\b/)[0]
+  assert.equal((await run({action:'verify',email,code:reset.code})).value.error,'code')
+  assert.equal((await run(reset)).status,200)
+  assert.equal((await run(reset)).value.error,'code')
+  for(const stale of [cookie,first]) assert.equal((await run({action:'chat'},stale)).status,401)
+  assert.equal((await run(login)).value.error,'credentials')
+  const fresh=await run({...login,password:replacement})
+  assert.equal(fresh.value.id,signed.value.id)
+  assert.equal((await run({action:'chat'},fresh['Set-Cookie'].split(';')[0])).value.thread,ask.value.thread)
+  assert.equal(rows.length,2)
+})
+
+test('expired enrollment and recovery, unknown emails, rate limits and OTP fallback',async()=>{
+  const {run,send,rows,advance,mail}=fixture()
+  const email='other@example.org', password='sample test only password'
+  await run({action:'sendReset',email})
+  const code=mail.at(-1).body.match(/\b\d{6}\b/)[0]
+  assert.equal((await run({action:'resetPassword',password,email,code})).value.error,'code')
+  assert.equal(rows.length,1)
+  advance(61000)
+  const session=await run({action:'verify',email,code:await send(email)})
+  advance(600001)
+  assert.equal((await run({action:'createPassword',password},session['Set-Cookie'])).value.error,'reverify')
+  await run({action:'sendReset',email})
+  const expired=mail.at(-1).body.match(/\b\d{6}\b/)[0]
+  advance(600001)
+  assert.equal((await run({action:'resetPassword',password,email,code:expired})).value.error,'code')
+  for(let i=0;i<8;i++)assert.equal((await run({action:'passwordLogin',email,password})).status,401)
+  assert.equal((await run({action:'passwordLogin',email,password})).status,429)
+  assert.equal((await run({action:'verify',email,code:await send(email)})).status,200)
 })

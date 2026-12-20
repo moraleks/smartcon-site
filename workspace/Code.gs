@@ -35,7 +35,7 @@ function challenge_(q, now) {
   const key = 'mail-' + hash_(q.email)
   const read = k => JSON.parse(properties.getProperty(k) || '{}')
   const item = read(key)
-  if (q.action === 'verify') {
+  if (q.action === 'verify' || q.action === 'resetPassword') {
     if (!(item.until > now && item.tries > 0 && q.proof)) return {error:'code'}
     const correct = item.proof === q.proof
     item.tries = correct ? 0 : item.tries - 1
@@ -46,7 +46,7 @@ function challenge_(q, now) {
 
   if (!(Number(properties.getProperty('cleanup')) > now)) {
     const entries = properties.getProperties()
-    Object.keys(entries).filter(k => /^(mail|ip)-/.test(k)).forEach(k => {
+    Object.keys(entries).filter(k => /^(mail|ip|pwip|pwmail)-/.test(k)).forEach(k => {
       if (JSON.parse(entries[k]).expires <= now) properties.deleteProperty(k)
     })
     properties.setProperty('cleanup', String(now + HOUR))
@@ -66,7 +66,9 @@ function challenge_(q, now) {
   Object.assign(limit, {proof:q.proof, tries:5, sent:now, until:now + 600000})
   properties.setProperties({[key]:JSON.stringify(limit), [source]:JSON.stringify(address), total:JSON.stringify(total)})
   const english = q.lang === 'en'
-  const title = english ? 'Your Smartcon sign-in code' : 'Smartcon-ის ერთჯერადი კოდი'
+  const title = q.action === 'sendReset'
+    ? (english ? 'Smartcon password reset code' : 'Smartcon-ის პაროლის აღდგენის კოდი')
+    : (english ? 'Your Smartcon sign-in code' : 'Smartcon-ის ერთჯერადი კოდი')
   const note = english
     ? 'This code expires in 10 minutes. Never share it. If you did not request it, ignore this email.'
     : 'კოდი მოქმედებს 10 წუთი. არავის გაუზიაროთ. თუ კოდი თქვენ არ მოგითხოვიათ, უგულებელყავით ეს წერილი.'
@@ -74,35 +76,72 @@ function challenge_(q, now) {
   return {ok:true}
 }
 
+function passwordLimit_(q,now) {
+  const store = PropertiesService.getScriptProperties()
+  for (const [key,limit] of [['pwip-'+q.source,30],['pwmail-'+hash_(q.email),8]]) {
+    let item = JSON.parse(store.getProperty(key) || '{}')
+    if (!(item.expires > now)) item = {count:0,expires:now + 15*60000}
+    if (item.count >= limit) return false
+    item.count++
+    store.setProperty(key,JSON.stringify(item))
+  }
+  return true
+}
+
 function process_(q, now) {
   const chat = ['chat','ask','finish'].includes(q.action)
   const guest = /^[a-f0-9]{64}$/.test(q.guest) ? 'g:' + q.guest : ''
   if (chat && !q.session && guest) return conversations_(q, now, guest, '')
-  if (q.action === 'send' || q.action === 'verify') {
+  if (['send','verify','sendReset','resetPassword'].includes(q.action)) {
     const answer = challenge_(q, now)
     if (answer) return answer
   }
-  if (!/^[a-f0-9]{64}$/.test(q.session)) return {error:'session'}
+  const lookup = q.action === 'passwordLookup'
+  const reset = q.action === 'resetPassword'
+  if (lookup && !passwordLimit_(q,now)) return {error:'limit'}
+  if (!lookup && !reset && !/^[a-f0-9]{64}$/.test(q.session)) return {error:'session'}
+  if ((reset || q.action === 'createPassword') && !/^pbkdf2-sha256:600000:[a-f0-9]{32}:[a-f0-9]{64}$/.test(q.verifier)) return {error:'invalid'}
   const sheet = SpreadsheetApp.openById(BOOK).getSheetByName('Accounts')
-  const login = q.action === 'verify'
+  const login = q.action === 'verify' || q.action === 'passwordLogin'
+  const byEmail = login || lookup || reset
   const count = sheet.getLastRow() - 1
-  const match = count > 0 && sheet.getRange(2, login ? 1 : 7, count, 1)
-    .createTextFinder(login ? q.email : q.session).matchEntireCell(login).matchCase(true).findNext()
+  const match = count > 0 && sheet.getRange(2, byEmail ? 1 : 7, count, 1)
+    .createTextFinder(byEmail ? q.email : q.session).matchEntireCell(byEmail).matchCase(true).findNext()
+  if (!match && lookup) return {ok:true,verifier:''}
+  if (!match && reset) return {error:'code'}
+  if (!match && q.action === 'passwordLogin') return {error:'credentials'}
   if (!match && !login) return {error:'session'}
+  if (sheet.getMaxColumns() < 8) sheet.insertColumnsAfter(7,1)
   const row = match ? match.getRow() : count + 2
   if (row > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), 100)
-  const range = sheet.getRange(row, 1, 1, 7)
+  const range = sheet.getRange(row, 1, 1, 8)
   const stamp = new Date(now).toISOString()
-  const values = match ? range.getValues()[0] : [q.email, '', '', stamp, stamp, Utilities.getUuid(), '[]']
+  const values = match ? range.getValues()[0] : [q.email, '', '', stamp, stamp, Utilities.getUuid(), '[]','']
+  if (byEmail && values[0] !== q.email) throw Error()
+  if (lookup) return {ok:true,verifier:values[7] || ''}
+  if (reset || q.action === 'createPassword') {
+    const header = sheet.getRange(1,8,1,1)
+    const label = header.getValues()[0][0]
+    if (label && label !== 'Password verifier') throw Error()
+    if (!label) header.setValue('Password verifier')
+  }
+  if (reset) {
+    sheet.getRange(row,7,1,2).setValues([['[]',q.verifier]])
+    PropertiesService.getScriptProperties().deleteProperty('pwmail-'+hash_(q.email))
+    return {ok:true}
+  }
   const sessions = JSON.parse(values[6]).filter(s => s.expires > now)
   if (login) {
-    if (values[0] !== q.email) throw Error()
-    sessions.push({hash:q.session, expires:now + 7 * 24 * HOUR})
+    // Recheck under lock in case a reset occurred during the password derivation.
+    if (q.action === 'passwordLogin' && (!values[7] || q.verifier !== values[7])) return {error:'credentials'}
+    PropertiesService.getScriptProperties().deleteProperty('pwmail-'+hash_(q.email))
+    sessions.push({hash:q.session, expires:now + 7 * 24 * HOUR,
+      setupUntil:q.action === 'verify' && !values[7] ? now + 600000 : 0})
     values[4] = stamp
     values[6] = JSON.stringify(sessions.slice(-5))
-    if (match) sheet.getRange(row, 5, 1, 3).setValues([values.slice(4)])
+    if (match) sheet.getRange(row, 5, 1, 3).setValues([values.slice(4,7)])
     else range.setNumberFormat('@').setValues([values])
-    if (guest) conversations_(q, now, guest, values[5])
+    if (guest) conversations_({...q,action:'verify'}, now, guest, values[5])
   } else {
     if (!sessions.some(s => s.hash === q.session)) return {error:'session'}
     if (chat) return conversations_(q, now, 'u:' + values[5], values[5])
@@ -110,7 +149,11 @@ function process_(q, now) {
       sheet.getRange(row, 7).setValue(JSON.stringify(sessions.filter(s => s.hash !== q.session)))
       return {ok:true}
     }
-    if (q.action === 'save') {
+    if (q.action === 'createPassword') {
+      if (values[7] || !sessions.some(s=>s.hash === q.session && s.setupUntil > now)) return {error:'reverify'}
+      values[7] = q.verifier
+      sheet.getRange(row,8).setValue(q.verifier)
+    } else if (q.action === 'save') {
       if (values[5] !== q.account) return {error:'session'}
       values[1] = q.name
       values[2] = q.services.join(', ')
@@ -119,7 +162,8 @@ function process_(q, now) {
       sheet.getRange(row, 3).setValue(values[2])
     } else if (q.action !== 'current') return {error:'invalid'}
   }
-  return {ok:true, id:values[5], email:values[0], name:values[1], services:values[2] ? values[2].split(', ') : []}
+  return {ok:true, id:values[5], email:values[0], name:values[1], services:values[2] ? values[2].split(', ') : [],
+    hasPassword:!!values[7],canCreatePassword:!values[7] && sessions.some(s=>s.hash === q.session && s.setupUntil > now)}
 }
 
 // Both phases run under the same script-wide lock as account verification.

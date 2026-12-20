@@ -1,7 +1,7 @@
 :host{
   --edge:20px;
   position:fixed;right:var(--edge);bottom:calc(var(--edge) + var(--keyboard,0px) + env(safe-area-inset-bottom));
-  width:min(400px,100vw - 2 * var(--edge));height:min(642px,var(--view-height,100dvh) - 2 * var(--edge) - env(safe-area-inset-bottom));
+  width:min(400px,100% - 2 * var(--edge));height:min(642px,var(--view-height,100dvh) - 2 * var(--edge) - env(safe-area-inset-bottom));
   z-index:50;color:#17324c;font:14px/1.55 Noto,Arial,sans-serif;text-align:left;
 }
 :host([hidden]),[hidden]{display:none!important}

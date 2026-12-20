@@ -10,8 +10,9 @@ Bilingual website. Vercel builds main with `npm run build`, serves `dist` and ru
 
 ## Accounts
 
-- `/account` and `/en/account` share the same email-only sign-in. Run `npm test` for offline tests with simulated Google services.
-- The private Accounts sheet stores email, name, services, creation and last login timestamps, user ID and session hashes in columns A–G. Keep that order and restrict access to the owner.
+- Registration requires email verification. Both account pages support one-time codes and optional passwords. Run `npm test` for offline tests with simulated Google services.
+- The private Accounts sheet stores email, name, services, creation and last login timestamps, user ID and session hashes in columns A–G. Column H holds the optional salted PBKDF2-SHA256 verifier. Keep that order and restrict access to the owner.
+- After email verification, a session has ten minutes to set a first password. Other sessions and password changes require a dedicated recovery code. Recovery invalidates all sessions for that account. Password sign-in allows eight attempts per email and 30 per source per 15 minutes.
 - The bound Apps Script uses `workspace/Code.gs`. Its deployed copy has the spreadsheet ID and SHA-256 hexadecimal digest of the random server key in place of the two placeholders. Deploy as the owner, info@smartcon.ge. Only requests carrying the server key are processed.
 - Vercel production secrets are `SMARTCON_WORKSPACE_URL` (the Google web app /exec URL) and `SMARTCON_WORKSPACE_KEY` (a random 32-byte key encoded as 64 hex characters). Keep these out of client assets, logs and version control. Update the existing Google deployment when the script changes.
 - Codes last 10 minutes with five attempts. Resends have a 60-second cooldown. Hourly send limits are five per email, 15 per source and 75 in total, subject to the Workspace mail quota. A user can have five active sessions, each valid for seven days.
@@ -22,7 +23,7 @@ The older tools/build.py generator and assets/site.* belong to the previous desi
 
 ## AI consultations
 
-- Visitors can open `/account#chat` or `/en/account#chat` directly. The Smartcon production project on Vercel needs a sensitive `OPENAI_API_KEY` with Responses write access to its dedicated OpenAI project. The browser never receives this key.
+- The consultant opens in place on public and account pages. Direct links to `/account#chat` or `/en/account#chat` open the same popup. The Smartcon production project on Vercel needs a sensitive `OPENAI_API_KEY` with Responses write access to its dedicated OpenAI project. The browser never receives this key.
 - The server supplies the question and up to five recent complete turns in the selected conversation. It does not include account metadata. The Responses request uses `store: false`. Smartcon saves successful question/answer pairs in the private Workspace spreadsheet, in the automatically created Conversations tab. Keep the tab private and preserve row order.
 - Guest access uses a 24-hour browser cookie. Expired guest turns are removed on subsequent chat or guest sign-in activity. Verification transfers remaining turns to the account and clears the guest cookie. Signed-in conversations persist across sessions. The limit is 40 turns per thread.
 - Daily limits reset at 00:00 UTC. Guests share six requests per source address and accounts can make 30 requests each. The Apps Script lock protects a monthly ledger in script properties. A request reserves $0.02 and settles to usage on success. Failed or ambiguous requests retain their reservations. Do not erase the cost properties during a redeploy.

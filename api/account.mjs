@@ -1,9 +1,17 @@
-import { createHmac, randomBytes, randomInt } from 'node:crypto'
+import { createHmac, randomBytes, randomInt, pbkdf2, timingSafeEqual } from 'node:crypto'
+import { promisify } from 'node:util'
+
+const derive = promisify(pbkdf2)
+const verifierPattern = /^pbkdf2-sha256:600000:([a-f0-9]{32}):([a-f0-9]{64})$/
+async function verifier(password, salt = randomBytes(16).toString('hex')) {
+  const hash = await derive(password.normalize('NFC'), Buffer.from(salt,'hex'), 600000, 32, 'sha256')
+  return 'pbkdf2-sha256:600000:'+salt+':'+hash.toString('hex')
+}
 import { consult, prompt } from '../lib/consultant.mjs'
 
 const services = new Set(['kondicireba','ventilacia','samacivro','eleqtroba','saxandzro','qselebi','videokamerebi','mzis-sadgurebi'])
 const cookie = '__Host-smartcon'
-const errors = { invalid:400, code:400, session:401, limit:429, budget:429, missing:404, full:409, busy:409, unavailable:503 }
+const errors = { invalid:400, code:400, credentials:401, reverify:403, session:401, limit:429, budget:429, missing:404, full:409, busy:409, unavailable:503 }
 const origins = ['https://smartcon.ge', 'https://www.smartcon.ge']
 // Let a protected, staged production build test its own same-origin requests.
 if (process.env.VERCEL_URL && process.env.VERCEL_ENV === 'production') {
@@ -74,26 +82,44 @@ export function handler(call, key, model = consult) {
         return reply(200,{threads:result.threads,turns:result.turns,thread:result.thread,account:result.account})
       }
       let next
-      if (action === 'send' || action === 'verify') {
+      const passwordAction = ['passwordLogin','createPassword','resetPassword'].includes(action)
+      if (passwordAction) {
+        if (typeof payload.password !== 'string' || !payload.password.trim() || payload.password.length > 256) return invalid()
+        if (action !== 'passwordLogin' && [...payload.password.normalize('NFC')].length < 15) return invalid()
+      }
+      if (['send','verify','sendReset','resetPassword','passwordLogin'].includes(action)) {
         if (typeof payload.email !== 'string') return invalid()
         const email = payload.email.trim().toLowerCase()
         if (email.length > 254 || !/^[a-z0-9_][a-z0-9._%+-]{0,63}@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(email) || email.includes('..')) return invalid()
         data.email = email
-        const code = action === 'send' ? String(randomInt(1000000)).padStart(6,'0') : payload.code
-        if (typeof code !== 'string' || !/^\d{6}$/.test(code)) return invalid()
-        data.proof = digest('code:'+email+':'+code)
-        if (action === 'send') {
-          data.code = code
-          data.lang = payload.lang === 'en' ? 'en' : 'ka'
-          data.source = digest('ip:'+(req.headers['x-vercel-forwarded-for'] || req.socket.remoteAddress))
+        const source = digest('ip:'+(req.headers['x-vercel-forwarded-for'] || req.socket.remoteAddress))
+        if (action === 'passwordLogin') {
+          const lookup = await call({action:'passwordLookup',email,key,source})
+          if (lookup.error === 'limit') return reply(429,{error:'limit'})
+          if (lookup.ok !== true) throw Error()
+          const stored = verifierPattern.exec(lookup.verifier || '')
+          // Run the same slow check for missing accounts and accounts with no password.
+          const candidate = await verifier(payload.password,stored?.[1])
+          if (!stored || !timingSafeEqual(Buffer.from(candidate),Buffer.from(stored[0]))) return reply(401,{error:'credentials'})
+          data.verifier = candidate
         } else {
+          const sending = action === 'send' || action === 'sendReset'
+          const reset = action === 'sendReset' || action === 'resetPassword'
+          const code = sending ? String(randomInt(1000000)).padStart(6,'0') : payload.code
+          if (typeof code !== 'string' || !/^\d{6}$/.test(code)) return invalid()
+          data.proof = digest((reset?'reset:':'code:')+email+':'+code)
+          if (sending) Object.assign(data,{code,lang:payload.lang === 'en' ? 'en' : 'ka',source})
+          if (action === 'resetPassword') data.verifier = await verifier(payload.password)
+        }
+        if (action === 'verify' || action === 'passwordLogin') {
           next = randomBytes(32).toString('hex')
           data.session = digest('session:'+next)
           if (guest) data.guest = digest('guest:'+guest)
         }
-      } else if (['current','save','logout'].includes(action)) {
+      } else if (['current','save','logout','createPassword'].includes(action)) {
         if (!token) return reply(401,{error:'session'})
         data.session = digest('session:'+token)
+        if (action === 'createPassword') data.verifier = await verifier(payload.password)
         if (action === 'save') {
           if (typeof name !== 'string' || name.length > 80 || /[\u0000-\u001f\u007f]/.test(name) ||
               !Array.isArray(choices) || choices.length > services.size || !choices.every(id => services.has(id)) ||
@@ -110,11 +136,13 @@ export function handler(call, key, model = consult) {
       }
       if (result.ok !== true) throw Error('Unexpected response')
       if (action === 'logout') setSession('')
-      if (action === 'logout' || action === 'send') return reply(200,{})
+      if (action === 'resetPassword') res.setHeader('Set-Cookie',cookie+'=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax')
+      if (['logout','send','sendReset','resetPassword'].includes(action)) return reply(200,{})
       const {email, id, services:saved, name:display} = result
       if (!id || !email || !Array.isArray(saved) || (next && data.email !== email)) throw Error('Invalid profile')
       if (next) setSession(next)
-      return reply(200,{id, email, name:display, services:saved})
+      return reply(200,{id, email, name:display, services:saved,
+        hasPassword:!!result.hasPassword,canCreatePassword:!!result.canCreatePassword})
     } catch {
       return reply(503,{error:'unavailable'})
     }
