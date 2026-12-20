@@ -7,7 +7,7 @@ const HOUR = 3600000
 function doPost(event) {
   const output = value => ContentService.createTextOutput(JSON.stringify(value)).setMimeType(ContentService.MimeType.JSON)
   try {
-    if (event.postData.length > 5000) throw Error()
+    if (event.postData.length > 48000) throw Error()
     const q = JSON.parse(event.postData.contents)
     if (!q.key || hash_(q.key) !== KEY_HASH || Session.getEffectiveUser().getEmail() !== OWNER) throw Error()
     const lock = LockService.getScriptLock()
@@ -75,6 +75,9 @@ function challenge_(q, now) {
 }
 
 function process_(q, now) {
+  const chat = ['chat','ask','finish'].includes(q.action)
+  const guest = /^[a-f0-9]{64}$/.test(q.guest) ? 'g:' + q.guest : ''
+  if (chat && !q.session && guest) return conversations_(q, now, guest, '')
   if (q.action === 'send' || q.action === 'verify') {
     const answer = challenge_(q, now)
     if (answer) return answer
@@ -99,8 +102,10 @@ function process_(q, now) {
     values[6] = JSON.stringify(sessions.slice(-5))
     if (match) sheet.getRange(row, 5, 1, 3).setValues([values.slice(4)])
     else range.setNumberFormat('@').setValues([values])
+    if (guest) conversations_(q, now, guest, values[5])
   } else {
     if (!sessions.some(s => s.hash === q.session)) return {error:'session'}
+    if (chat) return conversations_(q, now, 'u:' + values[5], values[5])
     if (q.action === 'logout') {
       sheet.getRange(row, 7).setValue(JSON.stringify(sessions.filter(s => s.hash !== q.session)))
       return {ok:true}
@@ -115,4 +120,105 @@ function process_(q, now) {
     } else if (q.action !== 'current') return {error:'invalid'}
   }
   return {ok:true, id:values[5], email:values[0], name:values[1], services:values[2] ? values[2].split(', ') : []}
+}
+
+// Both phases run under the same script-wide lock as account verification.
+// Reserve before contacting OpenAI. Unknown outcomes retain the full reservation.
+const RESERVE = 20000 // microdollars for <=12k prompt bytes and 800 output tokens
+const MONTHLY = 4900000 // leave $0.10 headroom for setup
+function reserve_(q, now, owner, thread) {
+  const store = PropertiesService.getScriptProperties()
+  const day = new Date(now).toISOString().slice(0,10)
+  const month = day.slice(0,7)
+  const meter = 'cost-' + month
+  const total = Number(store.getProperty(meter) || '0')
+  if (!(total >= 0 && total + RESERVE <= MONTHLY)) return {error:'budget'}
+  // Keep an in-flight request from crossing a UTC billing boundary.
+  if (new Date(now + 90000).toISOString().slice(0,7) !== month) return {error:'busy'}
+  if (!(Number(store.getProperty('chatCleanup')) > now)) {
+    const entries = store.getProperties()
+    Object.keys(entries).forEach(k => {
+      if ((k.startsWith('rate-') && !k.startsWith('rate-' + day)) ||
+          (k.startsWith('pending-') && JSON.parse(entries[k]).until <= now)) store.deleteProperty(k)
+    })
+    store.setProperty('chatCleanup', String(now + HOUR))
+  }
+  const pending = 'pending-' + owner
+  if (JSON.parse(store.getProperty(pending) || '{}').until > now) return {error:'busy'}
+  const guest = owner.startsWith('g:')
+  const rate = 'rate-' + day + '-' + (guest ? q.source : owner)
+  const count = Number(store.getProperty(rate) || '0')
+  if (count >= (guest ? 6 : 30)) return {error:'limit'}
+  const ticket = Utilities.getUuid()
+  store.setProperty(meter, String(total + RESERVE))
+  store.setProperties({[rate]:String(count + 1),
+    [pending]:JSON.stringify({ticket,thread,meter,until:now + 90000})})
+  return {ok:true,ticket,thread}
+}
+
+function conversations_(q, now, owner, account) {
+  const book = SpreadsheetApp.openById(BOOK)
+  let sheet = book.getSheetByName('Conversations')
+  if (!sheet) {
+    sheet = book.insertSheet('Conversations')
+    sheet.appendRow(['Owner','Thread','Time (ms)','Turn (JSON)'])
+  }
+  const count = sheet.getLastRow() - 1
+  const rows = count > 0 ? sheet.getRange(2,1,count,q.action === 'verify' ? 3 : 4).getValues() : []
+  let claim = false
+  const groups = new Map()
+  const store = PropertiesService.getScriptProperties()
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const [id,thread,time,body] = rows[i]
+    if (String(id).startsWith('g:') && time <= now - 24 * HOUR) {
+      sheet.deleteRow(i + 2)
+      continue
+    }
+    if (id !== owner) continue
+    if (q.action === 'verify') {
+      claim = true
+      continue
+    }
+    if (!groups.has(thread)) groups.set(thread, [])
+    groups.get(thread).unshift({...JSON.parse(body),time})
+  }
+  if (q.action === 'verify') {
+    store.deleteProperty('pending-' + owner)
+    if (claim) {
+      sheet.getRange(2,1,sheet.getLastRow()-1,1).createTextFinder(owner)
+        .matchEntireCell(true).matchCase(true).replaceAllWith('u:' + account)
+    }
+    return
+  }
+  if (q.action !== 'chat' && q.account !== account) return {error:'session'}
+  let thread = q.thread
+  if (q.action === 'ask') {
+    if (thread && !groups.has(thread)) return {error:'missing'}
+    const turns = groups.get(thread) || []
+    if (turns.length >= 40) return {error:'full'}
+    const result = reserve_(q,now,owner,thread || Utilities.getUuid())
+    if (result.ok) result.turns = turns.slice(-5)
+    return result
+  }
+  if (q.action === 'finish') {
+    const pending = 'pending-' + owner
+    const item = JSON.parse(store.getProperty(pending) || '{}')
+    if (!(item.until > now && item.ticket === q.ticket && item.thread === thread)) return {error:'busy'}
+    store.deleteProperty(pending)
+    const turn = {question:q.question,answer:q.answer}
+    // Literal JSON always starts with a brace, including for formula-like messages.
+    sheet.appendRow([owner,thread,now,JSON.stringify(turn)])
+    if (!groups.has(thread)) groups.set(thread, [])
+    groups.get(thread).push({...turn,time:now})
+    const total = Number(store.getProperty(item.meter))
+    if (Number.isSafeInteger(q.cost) && q.cost > 0 && total >= RESERVE) {
+      store.setProperty(item.meter, String(total - RESERVE + q.cost))
+    }
+  }
+  const threads = Array.from(groups, ([id,list]) => ({
+    id,title:list[0].question.slice(0,72),time:list[list.length-1].time
+  })).sort((a,b) => b.time - a.time)
+  if (!thread && threads.length) thread = threads[0].id
+  if (thread && !groups.has(thread)) return {error:'missing'}
+  return {ok:true,account,threads,thread,turns:groups.get(thread) || []}
 }

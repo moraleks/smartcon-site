@@ -1,3 +1,4 @@
+import {showChat} from './chat.js'
 const en = document.documentElement.lang === 'en'
 const t = (ka, english) => en ? english : ka
 const services = [
@@ -15,6 +16,10 @@ const panel = $('panel')
 const accountEvents = typeof BroadcastChannel === 'function' ? new BroadcastChannel('smartcon-account') : null
 if (accountEvents) accountEvents.onmessage = () => location.reload()
 const errors = {
+  full:t('საუბარი დასრულებულია. დაიწყეთ ახალი ჩატი.', 'This conversation is full. Start a new chat.'),
+  budget:t('ამ თვის AI ლიმიტი ამოიწურა. მოგვწერეთ info@smartcon.ge-ზე.', 'Monthly AI limit reached. Contact info@smartcon.ge.'),
+  busy:t('პასუხი მზადდება. ცოტა ხანში განაახლეთ გვერდი.', 'A reply is in progress. Refresh in a moment.'),
+  missing:t('საუბარი ვერ მოიძებნა. განაახლეთ გვერდი.', 'Conversation unavailable. Refresh the page.'),
   invalid: t('შეამოწმეთ შეყვანილი მონაცემები.', 'Check your details.'),
   code: t('კოდი არასწორია ან ვადა გაუვიდა.', 'The code is incorrect or has expired.'),
   limit: t('გთხოვთ, ცოტა ხანში სცადოთ ხელახლა.', 'Please wait before trying again.'),
@@ -28,6 +33,7 @@ function message(text = '', error = false) {
   $('status').textContent = text
 }
 function render(html) {
+  document.querySelector('main').classList.remove('consulting')
   clearInterval(timer)
   message()
   panel.innerHTML = html
@@ -35,7 +41,7 @@ function render(html) {
 async function request(action, payload, done) {
   if (busy) return
   busy = true
-  message(t('დაელოდეთ…', 'Please wait…'))
+  message(action === 'ask' ? t('კონსულტანტი პასუხობს…','Preparing your reply…') : t('დაელოდეთ…', 'Please wait…'))
   const buttons = panel.querySelectorAll('button:enabled')
   buttons.forEach(b => b.disabled = true)
   try {
@@ -50,7 +56,10 @@ async function request(action, payload, done) {
         login()
         return
       }
-      if (data.error === 'session') login()
+      if (data.error === 'session') {
+        if (action === 'ask' || action === 'chat') return location.reload()
+        login()
+      }
       message(errors[data.error] || errors.unavailable, true)
       return
     }
@@ -68,7 +77,9 @@ function login(email = '') {
   render(`<h2>${t('შესვლა ან რეგისტრაცია','Sign in or register')}</h2>
     <p>${t('მიუთითეთ ელფოსტა და გამოგიგზავნით ერთჯერად კოდს. პირველი დადასტურებისას თქვენი კაბინეტი შეიქმნება.', 'We’ll email you a one-time code. Your first successful sign-in creates your account.')}</p>
     <form><label>${t('ელფოსტა','Email')}<input id="email" type="email" placeholder="name@example.com" required maxlength="254" autocomplete="email"></label>
-    <button class="btn">${t('კოდის მიღება','Send code')}</button></form>`)
+    <button class="btn">${t('კოდის მიღება','Send code')}</button></form>
+    <a class="chat-entry" href="#chat">${t('AI კონსულტაცია სტუმრად','Chat with AI as a guest')} →</a>
+    <p class="chat-note">${t('შესვლისას ამ ბრაუზერში ბოლო 24 საათის სტუმრის მიმოწერა თქვენს კაბინეტში შეინახება.', 'Signing in saves guest chats from the last 24 hours in this browser to your account.')}</p>`)
   $('email').value = email
   panel.querySelector('form').onsubmit = event => {
     event.preventDefault()
@@ -104,13 +115,17 @@ function verify(email) {
   $('resend').onclick = () => send(email)
   panel.querySelector('form').onsubmit = event => {
     event.preventDefault()
-    request('verify', {email, code:$('otp').value}, profile)
+    request('verify', {email, code:$('otp').value}, user => {
+      if (location.hash === '#signin') location.replace('#chat')
+      else profile(user)
+    })
   }
 }
 function profile(user) {
   const favorites = services.filter(([id]) => user.services.includes(id))
   render(`<h2>${t('ჩემი პროფილი','My profile')}</h2>
     <p id="address"></p><span class="verified">✓ ${t('ელფოსტა დადასტურებულია','Email verified')}</span>
+    <a class="chat-entry" href="#chat">${t('ჩემი საუბრები და AI კონსულტაცია','My chats and AI consultant')} →</a>
     <div class="shortcuts">${favorites.map(([id, slug, ka, english]) =>
       `<a href="${en ? '/en/services/'+slug : '/services/'+id}">${t(ka, english)} →</a>`).join('')}</div>
     <form><label>${t('სახელი (სურვილისამებრ)','Name (optional)')}<input id="name" maxlength="80" autocomplete="name"></label>
@@ -131,10 +146,16 @@ function profile(user) {
   }
 }
 function start() {
+  const chat = location.hash === '#chat'
+  document.querySelector('.language').hash = location.hash
   render(`<button class="text-button" id="retry">${t('ხელახლა ცდა','Retry')}</button>`)
   $('retry').onclick = start
-  request('current', {}, data => data.email ? profile(data) : login())
+  if (chat) {
+    const display = data => showChat({data,render,t,en,panel,request,display})
+    request('chat',{},display)
+  } else request('current', {}, data => data.email ? profile(data) : login())
 }
+window.addEventListener('hashchange', () => busy ? location.reload() : start())
 window.addEventListener('pageshow', event => { if (event.persisted) location.reload() })
 window.addEventListener('pagehide', () => render(''))
 start()
