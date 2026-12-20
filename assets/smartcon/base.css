@@ -191,6 +191,7 @@ body:has(dialog[open]){overflow:hidden}
 }
 
 @media(max-width:760px){.wrap{width:90%}
+.homepage .consultant-link{bottom:calc(16px + env(safe-area-inset-bottom))}
 .twocol,.thirds{grid-template-columns:1fr;gap:24px}
 .thirds .cardbody{font-size:18px}
 .hero .wrap{min-height:550px}
