@@ -1,4 +1,4 @@
-import {showChat} from './chat.js'
+import {openChat, closeChat} from './chat.js'
 const en = document.documentElement.lang === 'en'
 const t = (ka, english) => en ? english : ka
 const services = [
@@ -16,10 +16,6 @@ const panel = $('panel')
 const accountEvents = typeof BroadcastChannel === 'function' ? new BroadcastChannel('smartcon-account') : null
 if (accountEvents) accountEvents.onmessage = () => location.reload()
 const errors = {
-  full:t('საუბარი დასრულებულია. დაიწყეთ ახალი ჩატი.', 'This conversation is full. Start a new chat.'),
-  budget:t('ამ თვის AI ლიმიტი ამოიწურა. მოგვწერეთ info@smartcon.ge-ზე.', 'Monthly AI limit reached. Contact info@smartcon.ge.'),
-  busy:t('პასუხი მზადდება. ცოტა ხანში განაახლეთ გვერდი.', 'A reply is in progress. Refresh in a moment.'),
-  missing:t('საუბარი ვერ მოიძებნა. განაახლეთ გვერდი.', 'Conversation unavailable. Refresh the page.'),
   invalid: t('შეამოწმეთ შეყვანილი მონაცემები.', 'Check your details.'),
   code: t('კოდი არასწორია ან ვადა გაუვიდა.', 'The code is incorrect or has expired.'),
   limit: t('გთხოვთ, ცოტა ხანში სცადოთ ხელახლა.', 'Please wait before trying again.'),
@@ -33,7 +29,7 @@ function message(text = '', error = false) {
   $('status').textContent = text
 }
 function render(html) {
-  document.querySelector('main').classList.remove('consulting')
+  closeChat()
   clearInterval(timer)
   message()
   panel.innerHTML = html
@@ -41,7 +37,7 @@ function render(html) {
 async function request(action, payload, done) {
   if (busy) return
   busy = true
-  message(action === 'ask' ? t('კონსულტანტი პასუხობს…','Preparing your reply…') : t('დაელოდეთ…', 'Please wait…'))
+  message(t('დაელოდეთ…', 'Please wait…'))
   const buttons = panel.querySelectorAll('button:enabled')
   buttons.forEach(b => b.disabled = true)
   try {
@@ -57,7 +53,6 @@ async function request(action, payload, done) {
         return
       }
       if (data.error === 'session') {
-        if (action === 'ask' || action === 'chat') return location.reload()
         login()
       }
       message(errors[data.error] || errors.unavailable, true)
@@ -150,11 +145,17 @@ function start() {
   document.querySelector('.language').hash = location.hash
   render(`<button class="text-button" id="retry">${t('ხელახლა ცდა','Retry')}</button>`)
   $('retry').onclick = start
-  if (chat) {
-    const display = data => showChat({data,render,t,en,panel,request,display})
-    request('chat',{},display)
-  } else request('current', {}, data => data.email ? profile(data) : login())
+  request('current', {}, data => {
+    data.email ? profile(data) : login()
+    if (chat) openChat(panel.querySelector('.chat-entry'))
+  })
 }
+panel.addEventListener('click', event => {
+  const link = event.target.closest('.chat-entry')
+  if (!link) return
+  event.preventDefault()
+  openChat(link)
+})
 window.addEventListener('hashchange', () => busy ? location.reload() : start())
 window.addEventListener('pageshow', event => { if (event.persisted) location.reload() })
 window.addEventListener('pagehide', () => render(''))

@@ -1,94 +1,236 @@
-export function showChat({data, render, t, en, panel, request, display}) {
-  const {account, threads = [], thread = '', turns = []} = data
-  const suggestions = [
-    t('როგორ შევარჩიო კონდიციონერი?','How do I choose an AC unit?'),
-    t('როგორი ვენტილაცია სჭირდება ოფისს?','What ventilation does my office need?'),
-    t('რა სიმძლავრის მზის სადგური მჭირდება?','How large a solar system do I need?')
-  ]
-  render(`<div class="history">
-      <a class="chat-back" href="${account ? '#profile' : '#signin'}">← ${account ? t('ჩემი პროფილი','My profile') : t('შესვლა და შენახვა','Sign in to save')}</a>
-      <button class="btn" id="new-chat">＋ ${t('ახალი ჩატი','New chat')}</button>
-      <details open><summary>${t('ჩემი საუბრები','My conversations')} (${threads.length})</summary>
-      <div id="chats"></div></details>
-    </div>
-    <div class="conversation">
-      <div class="chat-heading"><div class="ai-badge">AI</div>
-        <div><h2>${t('Smartcon-ის კონსულტანტი','Smartcon consultant')}</h2>
-        <p>${account ? t('საუბრები ინახება თქვენს კაბინეტში','Chats saved to your account') :
-          t('სტუმარი · შესვლისას ბოლო 24 საათის მიმოწერა შეინახება','Guest · Sign in to save the last 24 hours of chat')}</p></div>
+const en = document.documentElement.lang === 'en'
+const t = (ka, english) => en ? english : ka
+const accountPath = en ? '/en/account' : '/account'
+const title = t('Smartcon-ის კონსულტანტი','Smartcon consultant')
+const suggestions = [
+  t('როგორ შევარჩიო კონდიციონერი?','How do I choose an AC unit?'),
+  t('როგორი ვენტილაცია სჭირდება ოფისს?','What ventilation does my office need?'),
+  t('რა სიმძლავრის მზის სადგური მჭირდება?','How large a solar system do I need?')
+]
+const errors = {
+  full:t('საუბარი დასრულებულია. დაიწყეთ ახალი ჩატი.', 'This conversation is full. Start a new chat.'),
+  budget:t('ამ თვის AI ლიმიტი ამოიწურა. მოგვწერეთ info@smartcon.ge-ზე.', 'Monthly AI limit reached. Contact info@smartcon.ge.'),
+  busy:t('პასუხი მზადდება. ცოტა ხანში სცადეთ ხელახლა.', 'A reply is in progress. Please try again shortly.'),
+  missing:t('საუბარი ვერ მოიძებნა.', 'Conversation unavailable.'),
+  limit:t('გთხოვთ, ცოტა ხანში სცადოთ ხელახლა.', 'Please wait before trying again.'),
+  unavailable:t('სერვისი დროებით მიუწვდომელია. სცადეთ მოგვიანებით.', 'Service temporarily unavailable. Try again later.')
+}
+
+let widget
+export function openChat(trigger) {
+  widget ??= createChat()
+  widget.open(trigger)
+}
+export function closeChat() {
+  widget?.destroy()
+  widget = null
+}
+
+// Never restore a previous account's messages from a cached page or another tab.
+window.addEventListener('pagehide', closeChat)
+if (typeof BroadcastChannel === 'function') {
+  const accountEvents = new BroadcastChannel('smartcon-account')
+  accountEvents.onmessage = closeChat
+}
+
+function createChat() {
+  const host = document.createElement('div')
+  host.id = 'smartcon-consultant'
+  host.hidden = true
+  const root = host.attachShadow({mode:'open'})
+  const icon = path => `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="${path}"/></svg>`
+  const resetLabel = t('ახალი ჩატი','New chat')
+  const closeLabel = t('ჩატის დახურვა','Close chat')
+  root.innerHTML = `<link rel="stylesheet" href="/assets/smartcon/chat.css">
+    <div class="window" role="dialog" aria-label="${title}">
+      <div class="top">
+        <div class="avatar">${icon('M10 2c1 6 2 7 8 8-6 1-7 2-8 8-1-6-2-7-8-8 6-1 7-2 8-8ZM19 14v7m-3.5-3.5h7M19 2v4m-2-2h4')}</div>
+        <div class="identity"><strong>${title}</strong><span>AI · ${t('ონლაინ','Online')}</span></div>
+        <button id="new" title="${resetLabel}" aria-label="${resetLabel}">${icon('M3 4v6h6M3 10a9 9 0 1 1 2 9')}</button>
+        <button id="close" title="${closeLabel}" aria-label="${closeLabel}">${icon('M5 5l14 14M19 5 5 19')}</button>
       </div>
-      <div id="transcript" role="log" aria-label="${t('მიმოწერა','Conversation')}"></div>
-      <form id="composer">
-        <textarea required maxlength="1200" rows="2" id="question" aria-label="${t('თქვენი კითხვა','Your question')}" placeholder="${t('დაწერეთ კითხვა…','Ask a question…')}"></textarea>
-        <button class="btn" aria-label="${t('გაგზავნა','Send')}"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
-      </form>
-      <p class="chat-note">${t('OpenAI იღებს კითხვასა და ამ საუბრის ბოლო შეტყობინებებს. ნუ დაწერთ პირად მონაცემებს. ტექნიკური გადაწყვეტილება გადაამოწმეთ ინჟინერთან.', 'OpenAI receives your question and recent messages in this chat. Avoid personal data. Confirm technical decisions with an engineer.')}</p>
-    </div>`)
-  document.querySelector('main').classList.add('consulting')
-  const get = id => document.getElementById(id)
-  const log = get('transcript')
-  const input = get('question')
-  const button = (parent, title, onClick) => {
+      <div class="tools">
+        <button id="history" aria-controls="threads" aria-expanded="false">${icon('M3 5h18M3 12h18M3 19h12')}${t('ჩემი საუბრები','My chats')}</button>
+        <a id="account"></a>
+      </div>
+      <div class="body">
+        <div id="log" role="log" aria-label="${t('მიმოწერა','Conversation')}"></div>
+        <div id="threads" hidden></div>
+      </div>
+      <div id="status" role="status"></div>
+      <button id="retry" hidden>${t('ხელახლა ცდა','Retry')}</button>
+      <div class="bottom">
+        <form>
+          <textarea rows="1" maxlength="1200" required aria-label="${t('თქვენი კითხვა','Your question')}" placeholder="${t('დაწერეთ კითხვა…','Ask a question…')}"></textarea>
+          <button type="submit" aria-label="${t('გაგზავნა','Send')}" disabled>${icon('M4 12h16m-7-7 7 7-7 7')}</button>
+        </form>
+        <p>${t('OpenAI იღებს კითხვასა და ამ საუბრის ბოლო შეტყობინებებს. ნუ დაწერთ პირად მონაცემებს. ტექნიკური გადაწყვეტილება გადაამოწმეთ ინჟინერთან.', 'OpenAI receives your question and recent messages in this chat. Avoid personal data. Confirm technical decisions with an engineer.')}</p>
+      </div>
+    </div>`
+  const get = selector => root.querySelector(selector)
+  const input = get('textarea'), log = get('#log'), list = get('#threads')
+  const status = get('#status'), history = get('#history'), account = get('#account')
+  const reset = get('#new'), close = get('#close'), retry = get('#retry')
+  const form = get('form'), send = get('[type=submit]')
+  let trigger, data, busy = false, loaded = false, destroyed = false
+  const focus = el => el?.focus({preventScroll:true})
+  function controls() {
+    send.disabled = busy || !data || !input.value.trim()
+    reset.disabled = history.disabled = busy || !data
+    input.readOnly = busy && !!data
+    account.toggleAttribute('inert', busy)
+  }
+  function toggleHistory(show) {
+    history.setAttribute('aria-expanded',String(show))
+    list.hidden = !show
+    log.hidden = show
+  }
+  function button(parent,text,click) {
     const item = document.createElement('button')
-    item.textContent = title
-    item.onclick = onClick
+    item.textContent = text
+    item.onclick = click
     parent.append(item)
     return item
   }
-  panel.querySelector('details').open = !matchMedia('(max-width:800px)').matches
-  get('new-chat').onclick = () => {
-    display({...data, thread:'',turns:[]})
-    get('question').focus()
+  function bubble(text,user=false) {
+    const item = document.createElement('div')
+    item.className = user ? 'outgoing' : 'incoming'
+    item.textContent = text
+    log.append(item)
+    return item
   }
-  for (const item of threads) {
-    const link = button(get('chats'), item.title, () => request('chat',{thread:item.id},display))
-    if (item.id === thread) link.setAttribute('aria-current','true')
-    const date = document.createElement('small')
-    date.textContent = new Date(item.time).toLocaleDateString(en?'en-GB':'ka-GE')
-    link.append(date)
+  function render(result) {
+    data = result
+    toggleHistory(false)
+    log.replaceChildren()
+    list.replaceChildren()
+    account.href = accountPath + (data.account ? '#profile' : '#signin')
+    account.textContent = data.account ? t('ჩემი პროფილი','My profile') : t('შესვლა და შენახვა','Sign in to save')
+    for (const item of data.threads) {
+      const link = button(list,item.title,()=>request('chat',{thread:item.id}))
+      if (item.id === data.thread) link.setAttribute('aria-current','true')
+      const date = document.createElement('small')
+      date.textContent = new Date(item.time).toLocaleDateString(en?'en-GB':'ka-GE')
+      link.append(date)
+    }
+    if (!data.threads.length) list.textContent = t('ჯერ არ გაქვთ საუბრები.','No conversations yet.')
+    if (!data.turns.length) {
+      const welcome = bubble('')
+      welcome.innerHTML = `<strong>${t('გამარჯობა!','Hello!')} 👋</strong> ${t('მე ვარ Smartcon-ის AI კონსულტანტი.','I’m Smartcon’s AI consultant.')}<br><br>${t('მომწერეთ, რა სივრცისთვის არჩევთ სისტემას და რა გჭირდებათ.','Tell me about your space and what you need.') }`
+      for (const text of suggestions) button(log,text,()=>{input.value=text;input.oninput();focus(input)})
+    }
+    for (const turn of data.turns) {
+      bubble(turn.question,true)
+      bubble(turn.answer)
+    }
+    log.scrollTop = data.turns.length ? log.lastElementChild.offsetTop - 14 : 0
+    controls()
   }
-  function bubble(text, user) {
-    const block = document.createElement('div')
-    block.className = user ? 'question' : 'answer'
-    const label = document.createElement('strong')
-    label.textContent = user ? t('თქვენ','You') : 'Smartcon AI'
-    block.append(label,text)
-    log.append(block)
-  }
-  if (!turns.length) {
-    const welcome = document.createElement('div')
-    welcome.className = 'welcome'
-    welcome.innerHTML = `<h3>${t('რით დაგეხმაროთ?','How can I help?')}</h3><p>${t('მომწერეთ, რა სივრცისთვის არჩევთ სისტემას და რა გჭირდებათ.', 'Tell me about your space and what you need.')}</p>`
-    for (const text of suggestions) button(welcome,text,() => {
-      input.value = text
-      input.focus()
-    })
-    log.append(welcome)
-  }
-  for (const turn of turns) {
-    bubble(turn.question,true)
-    bubble(turn.answer,false)
-  }
-  if (turns.length) log.scrollTop = log.lastElementChild.offsetTop - 8
-  const form = get('composer')
-  input.onkeydown = e => {
-    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !matchMedia('(pointer:coarse)').matches) {
-      e.preventDefault()
-      form.requestSubmit()
+  async function request(action,payload={}) {
+    if (busy) return
+    busy = true
+    retry.hidden = true
+    controls()
+    const asking = action === 'ask'
+    status.textContent = asking ? t('კონსულტანტი პასუხობს…','Preparing your reply…') : t('იტვირთება…','Loading…')
+    status.className = ''
+    if (asking) {
+      toggleHistory(false)
+      bubble(payload.question,true)
+      log.scrollTop = log.scrollHeight
+    }
+    try {
+      const response = await fetch('/api/account',{method:'POST',cache:'no-store',
+        headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...payload})})
+      const result = await response.json()
+      if (destroyed) return
+      if (!response.ok) {
+        if (result.error === 'session') {
+          data = null
+          log.replaceChildren()
+          list.replaceChildren()
+          account.removeAttribute('href')
+          account.textContent = ''
+          input.value = ''
+        }
+        throw new Error(result.error)
+      }
+      status.textContent = ''
+      if (asking || data) input.value = ''
+      render(result)
+      if (asking && !host.hidden && matchMedia('(pointer:fine)').matches) focus(input)
+    } catch (err) {
+      if (destroyed) return
+      if (asking && data) log.lastElementChild?.remove()
+      status.className = 'error'
+      status.textContent = errors[err.message] || errors.unavailable
+      retry.hidden = !!data
+    } finally {
+      busy = false
+      controls()
     }
   }
-  form.onsubmit = async e => {
+  function hide() {
+    host.hidden = true
+    trigger?.setAttribute('aria-expanded','false')
+    focus(trigger)
+  }
+  function fit() {
+    const vv = window.visualViewport
+    if (!vv || host.hidden) return
+    host.style.setProperty('--view-height',vv.height+'px')
+    host.style.setProperty('--keyboard',Math.max(0,window.innerHeight-vv.height-vv.offsetTop)+'px')
+  }
+  function reveal() {
+    if (!loaded || destroyed || !trigger) return
+    host.hidden = false
+    trigger.setAttribute('aria-expanded','true')
+    fit()
+    focus(matchMedia('(pointer:fine)').matches ? input : close)
+  }
+  close.onclick = hide
+  account.onclick = () => hide()
+  history.onclick = () => toggleHistory(list.hidden)
+  reset.onclick = () => {
+    input.value = status.textContent = ''
+    render({...data,thread:'',turns:[]})
+    focus(input)
+  }
+  retry.onclick = () => request('chat')
+  input.oninput = controls
+  input.onkeydown = e => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) {
+      e.preventDefault()
+      if (!send.disabled) form.requestSubmit()
+    }
+  }
+  form.onsubmit = e => {
     e.preventDefault()
-    const question = input.value.trim()
-    if (!question || input.readOnly) return
-    input.readOnly = true
-    try {
-      await request('ask',{account,thread,question,lang:en?'en':'ka'},result => {
-        display(result)
-        if (!matchMedia('(pointer:coarse)').matches) get('question').focus()
-      })
-    } finally {
-      input.readOnly = false
+    if (!send.disabled) request('ask',{account:data.account,thread:data.thread,question:input.value.trim(),lang:en?'en':'ka'})
+  }
+  const escape = e => {
+    if (host.hidden || e.key !== 'Escape' || e.defaultPrevented) return
+    if (!list.hidden) {toggleHistory(false);focus(history)}
+    else hide()
+  }
+  document.addEventListener('keydown',escape)
+  window.visualViewport?.addEventListener('resize',fit)
+  window.visualViewport?.addEventListener('scroll',fit)
+  get('link').onload = () => {loaded = true;reveal()}
+  document.body.append(host)
+  return {
+    open(el) {
+      trigger = el
+      reveal()
+      if (!data) request('chat')
+    },
+    destroy() {
+      destroyed = true
+      document.removeEventListener('keydown',escape)
+      window.visualViewport?.removeEventListener('resize',fit)
+      window.visualViewport?.removeEventListener('scroll',fit)
+      trigger?.setAttribute('aria-expanded','false')
+      host.remove()
     }
   }
 }
