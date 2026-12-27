@@ -73,7 +73,7 @@ function createChat({parent,onToggle} = {}) {
           <textarea rows="1" maxlength="1200" required aria-label="${t('თქვენი კითხვა','Your question')}" placeholder="${t('დაწერეთ კითხვა…','Ask a question…')}"></textarea>
           <button type="submit" aria-label="${t('გაგზავნა','Send')}" disabled>${icon('M4 12h16m-7-7 7 7-7 7')}</button>
         </form>
-        <p>${t('OpenAI იღებს კითხვასა და ამ საუბრის ბოლო შეტყობინებებს. ნუ დაწერთ პირად მონაცემებს. ტექნიკური გადაწყვეტილება გადაამოწმეთ ინჟინერთან.', 'OpenAI receives your question and recent messages in this chat. Avoid personal data. Confirm technical decisions with an engineer.')}</p>
+        <p>${t('OpenAI იღებს კითხვასა და ამ საუბრის ბოლო შეტყობინებებს. ნუ დაწერთ პირად მონაცემებს. ტექნიკური გადაწყვეტილება გადაამოწმეთ ინჟინერთან. <a href="/konfidencialuroba" target="_blank">კონფიდენციალურობა</a>', 'OpenAI receives your question and recent messages in this chat. Avoid personal data. Confirm technical decisions with an engineer. <a href="/en/privacy" target="_blank">Privacy</a>')}</p>
       </div>
     </div>`
   const get = selector => root.querySelector(selector)

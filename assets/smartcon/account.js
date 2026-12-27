@@ -186,7 +186,7 @@ function coldroomPage() {
 function phoneNumber(user) {
   render(`<h2>${t('ტელეფონის ნომერი','Phone number')}</h2>
     <p>${t('მიუთითეთ თქვენი მობილურის ნომერი. ის საჭიროა დეტალური კალკულატორისთვის და ინჟინერთან დასაკავშირებლად.','Enter your mobile number. It is needed for the detailed calculator and so that an engineer can contact you.')}</p>
-    <form><label>${t('მობილური *','Mobile *')}<input id="phone" type="tel" maxlength="24" placeholder="5XX XX XX XX" autocomplete="tel" required></label>
+    <form><label>${t('მობილური *','Mobile *')}<input id="phone" type="tel" maxlength="24" placeholder="5XX XX XX XX" autocomplete="tel" required></label>${privacyNote}
     <button class="btn">${t('შენახვა','Save')}</button></form>
     <button id="leave" class="text-button">${user.phone ? '← '+t('უკან','Back') : t('ანგარიშიდან გასვლა','Sign out')}</button>`)
   $('phone').value = user.phone
@@ -199,6 +199,7 @@ function phoneNumber(user) {
     })
   }
 }
+const privacyNote = `<p class="quiet">${t('როგორ ვიყენებთ თქვენს მონაცემებს:','How we use your data:')} <a href="${en ? '/en/privacy' : '/konfidencialuroba'}" target="_blank">${t('კონფიდენციალურობა','Privacy')}</a></p>`
 const emailField = `<label>${t('ელფოსტა','Email')}<input id="email" name="email" type="email" placeholder="name@example.com" required maxlength="254" autocomplete="username"></label>`
 const codeField = `<label>${t('ექვსნიშნა კოდი','Six-digit code')}
   <input id="otp" type="text" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" maxlength="6" required></label>`
@@ -219,7 +220,7 @@ function login(email = '', register = false) {
     ${location.hash === '#coldroom' ? `<p>${t('დეტალური კალკულატორი ხელმისაწვდომია რეგისტრაციის შემდეგ.','Register to use the detailed calculator.')}</p>` : ''}
     ${register ? `<p>${t('მიუთითეთ ელფოსტა და პაროლი. ანგარიში ელფოსტაზე მიღებული კოდით გააქტიურდება.', 'Enter your email and a password. A code sent to your email activates the account.')}</p>` : ''}
     <form>${emailField}${passwordField(register ? newPassword : t('პაროლი','Password'), register)}
-    <button class="btn">${register ? t('რეგისტრაცია','Register') : t('შესვლა','Sign in')}</button></form>
+    ${register ? privacyNote : ''}<button class="btn">${register ? t('რეგისტრაცია','Register') : t('შესვლა','Sign in')}</button></form>
     ${register ? '' : `<button class="text-button" id="forgot">${t('დაგავიწყდათ პაროლი?','Forgot password?')}</button>`}
     <a class="chat-entry" href="#chat">${t('ჰკითხეთ SmartAI-ს სტუმრად','Ask SmartAI as a guest')} →</a>
     <p class="chat-note">${t('შესვლისას ამ ბრაუზერში ბოლო 24 საათის სტუმრის მიმოწერა თქვენს კაბინეტში შეინახება.', 'Signing in saves guest chats from the last 24 hours in this browser to your account.')}</p>`)

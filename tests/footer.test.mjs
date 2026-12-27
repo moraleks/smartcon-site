@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {existsSync, globSync, readFileSync} from 'node:fs'
 import {footer} from '../tools/footer.mjs'
 
-const pages = ['index.html', ...globSync('{account,blog,en,news,services}/**/*.html')]
+const pages = ['index.html', ...globSync('{account,blog,en,konfidencialuroba,news,services}/**/*.html')]
 
 test('footer links lead to existing pages and sections', () => {
   for (const page of pages) {

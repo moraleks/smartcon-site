@@ -3,14 +3,14 @@ const requestText = document.documentElement.lang === 'en' ? {
   sending:'Sending…', sent:'Request received', close:'Close',
   thanks:'We will contact you on the phone number you provided.',
   failed:'We could not confirm that your request was sent. Please try again in a few minutes or write to ',
-  privacy:'Smartcon receives the details you enter so that we can contact you.',
+  privacy:'Smartcon receives the details you enter so that we can contact you. <a href="/en/privacy" target="_blank">Privacy</a>',
   city:'Enter your city or district.', phone:'Enter a phone number with 9–15 digits.',
   drawing:'Have a drawing or photo? Email it to '
 } : {
   sending:'იგზავნება…', sent:'მოთხოვნა მიღებულია', close:'დახურვა',
   thanks:'დაგიკავშირდებით მითითებულ ტელეფონის ნომერზე.',
   failed:'გაგზავნა ვერ დადასტურდა. სცადეთ რამდენიმე წუთში ან მოგვწერეთ: ',
-  privacy:'შევსებულ მონაცემებს მიიღებს Smartcon, რომ დაგიკავშირდეთ.',
+  privacy:'შევსებულ მონაცემებს მიიღებს Smartcon, რომ დაგიკავშირდეთ. <a href="/konfidencialuroba" target="_blank">კონფიდენციალურობა</a>',
   city:'მიუთითეთ ქალაქი ან რაიონი.', phone:'მიუთითეთ ტელეფონის ნომერი, 9–15 ციფრი.',
   drawing:'გაქვთ ნახაზი ან ფოტო? გამოგზავნეთ ელფოსტაზე: '
 }

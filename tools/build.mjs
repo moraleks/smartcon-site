@@ -5,7 +5,7 @@ import {footer} from './footer.mjs'
 
 // Keep Workspace scripts, local tests and tooling outside the web root.
 mkdirSync('dist', {recursive:true})
-for (const item of ['index.html','favicon.svg','robots.txt','sitemap.xml','assets','account','blog','en','news','services']) {
+for (const item of ['index.html','favicon.svg','robots.txt','sitemap.xml','assets','account','blog','en','konfidencialuroba','news','services']) {
   cpSync(item, 'dist/'+item, {recursive:true})
 }
 for (const file of readdirSync('dist', {recursive:true})) {
