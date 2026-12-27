@@ -104,6 +104,18 @@ function passwordLimit_(q,now) {
   return true
 }
 
+// Sheets reads a leading plus as a number or formula, even from rich text or in plain-text cells.
+// The apostrophe marks the value as text and is not part of it.
+function writePhone_(cell, phone) {
+  cell.setNumberFormat('General').setValue("'" + phone)
+}
+
+// Account numbers always start with a plus. Older rows lost it.
+function readPhone_(value) {
+  const digits = String(value ?? '').replace(/\D/g,'')
+  return digits && '+' + digits
+}
+
 function process_(q, now) {
   if (q.action === 'request') return requests_(q, now)
   const chat = ['chat','ask','finish'].includes(q.action)
@@ -136,6 +148,7 @@ function process_(q, now) {
   const range = sheet.getRange(row, 1, 1, 11)
   const stamp = new Date(now).toISOString()
   const values = match ? range.getValues()[0] : [q.email, '', '', stamp, stamp, Utilities.getUuid(), '[]','','','','']
+  values[8] = readPhone_(values[8])
   if (byEmail && values[0] !== q.email) throw Error()
   if (lookup) return {ok:true,verifier:values[7] || ''}
   if (reset || register || q.action === 'createPassword') {
@@ -201,13 +214,13 @@ function process_(q, now) {
         // A new number has to be verified again, so clear the verification time.
         values[8] = q.phone
         values[9] = ''
-        sheet.getRange(row,9).setRichTextValue(SpreadsheetApp.newRichTextValue().setText(q.phone).build())
+        writePhone_(sheet.getRange(row,9),q.phone)
         sheet.getRange(row,10).setValue('')
       }
     } else if (q.action !== 'current') return {error:'invalid'}
   }
   return {ok:true, id:values[5], email:values[0], name:values[1], services:values[2] ? values[2].split(', ') : [],
-    phone:String(values[8] || ''),phoneVerified:!!values[9],
+    phone:values[8],phoneVerified:!!values[9],
     admin:values[10] === 'admin',hasPassword:!!values[7],canCreatePassword:!values[7] && sessions.some(s=>s.hash === q.session && s.setupUntil > now)}
 }
 
@@ -373,9 +386,10 @@ function requests_(q, now) {
   const all = read('requests',24 * HOUR)
   if (mine.count >= 10 || all.count >= 200) return {error:'limit'}
   if (last + 1 > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(),100)
-  // Plain-text cells keep the plus sign of phone numbers. Rich text keeps formula-like text literal.
+  // Rich text keeps formula-like text literal.
   sheet.getRange(last + 1,1,1,width).setNumberFormat('@').setRichTextValues([[new Date(now).toISOString(),q.id,...text,'']
     .map(v => SpreadsheetApp.newRichTextValue().setText(v).build())])
+  writePhone_(sheet.getRange(last + 1,6),q.phone)
   SpreadsheetApp.flush()
   mine.count++
   all.count++
@@ -404,7 +418,7 @@ function mailRequests_(sheet, now) {
   if (MailApp.getRemainingDailyQuota() <= 50) return
   const body = waiting.map(({row}) => {
     const [time,,kind,service,city,phone,building,estimate,notes] = row.map(String)
-    return [kind + ' · ' + service, '', 'ტელეფონი: ' + phone, 'ქალაქი: ' + city, building && 'ობიექტი: ' + building,
+    return [kind + ' · ' + service, '', 'ტელეფონი: ' + phone.replace(/^[^+\d]+/,''), 'ქალაქი: ' + city, building && 'ობიექტი: ' + building,
       'დრო: ' + Utilities.formatDate(new Date(time),'Asia/Tbilisi','dd.MM.yyyy HH:mm'),
       estimate && '\nწინასწარი გამოთვლა\n' + estimate, notes && '\nაღწერა\n' + notes].filter((v,i) => v || i === 1).join('\n')
   }).join('\n\n――――――――――\n\n')
