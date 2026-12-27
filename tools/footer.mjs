@@ -21,9 +21,10 @@ const words = {
 // Reads the services from the page's own main menu, so the two lists always match.
 function services(html) {
   const menu = html.match(/<div class="dropdown" id="drop"[^>]*>(.*?)<\/div>/s)?.[1] ?? ''
-  const links = [...menu.matchAll(/<a href="([^"]+)"[^>]*>(?:<svg.*?<\/svg>)?([^<]+)<\/a>/gs)]
-  if (!links.length) throw new Error('No services found in the main menu')
-  return links.map(([, href, name]) => [href, name.trim()])
+  const links = [...menu.matchAll(/<a href="([^"]+)"[^>]*>(.*?)<\/a>/gs)]
+    .map(([, href, label]) => [href, label.replace(/<[^>]+>/g, '').trim()])
+  if (!links.length || links.some(([, name]) => !name)) throw new Error('Cannot read the services in the main menu')
+  return links
 }
 
 const column = (title, links, extra = '') => `<div${extra}><h2>${title}</h2><ul>${

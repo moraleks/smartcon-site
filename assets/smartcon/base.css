@@ -354,3 +354,9 @@ html[lang="ka"] :is(.kicker,.eyebrow){text-transform:none;letter-spacing:.01em}
  .footer-end{padding-right:0}
 }
 @media(max-width:520px){.site-footer{font-size:14px}.footer-services ul{columns:1}}
+
+/* Fire alarms and networks: the second icon marks the network half of the photo */
+.cardicon.second{left:calc(50% + 16px)}
+@media(max-width:760px){.cardicon.second{left:calc(50% + 10px)}}
+@media(max-width:520px){.cardicon.second{left:calc(50% + 8px)}}
+.dropdown .also{margin-left:-5px}
