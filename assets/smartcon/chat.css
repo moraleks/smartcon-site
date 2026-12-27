@@ -75,6 +75,9 @@ p{font-size:11px;line-height:1.45;color:#526577;margin:10px 2px 0}
 :host form:focus-within{border-color:#d95f00}
 :host form button{background:#ff7a1a;color:#1d1208}
 :host form button:disabled{background:#ffdcc2;color:#8a5a38}
+#invite{padding:8px 14px;font-size:12px;line-height:1.5;color:#7a3200;background:#fff0e5}
+#invite .register{font-weight:650;text-decoration:underline}
+.incoming .register{display:block;width:fit-content;margin-top:12px;padding:9px 16px;border-radius:10px;background:#ff7a1a;color:#1d1208;font-weight:650}
 /* In the cabinet the chat stays beside the page on wide screens and is a popup on narrow ones */
 :host([docked]) .top{padding-block:15px}
 :host([docked]) .identity strong{font-size:18px}

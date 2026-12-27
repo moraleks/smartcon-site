@@ -80,7 +80,7 @@ async function request(action, payload, done, failed) {
   done(data)
 }
 function signedIn(user) {
-  if (location.hash === '#signin') history.replaceState(null,'','#chat')
+  if (['#signin','#register'].includes(location.hash)) history.replaceState(null,'','#chat')
   home(user)
 }
 const icon = path => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`
@@ -335,7 +335,7 @@ function start() {
   render(`<button class="text-button" id="retry">${t('ხელახლა ცდა','Retry')}</button>`)
   $('retry').onclick = start
   request('current', {}, data => {
-    data.email ? home(data) : login('',location.hash === '#coldroom')
+    data.email ? home(data) : login('',['#coldroom','#register'].includes(location.hash))
     if (chat && !data.email) openChat(panel.querySelector('.chat-entry[href="#chat"]') || panel)
   })
 }

@@ -67,6 +67,7 @@ function createChat({parent,onToggle} = {}) {
         <div id="threads" hidden></div>
       </div>
       <div id="status" role="status"></div>
+      <div id="invite" hidden><span></span><a class="register" href="${accountPath}#register">${t('რეგისტრაცია','Register')}</a></div>
       <button id="retry" hidden>${t('ხელახლა ცდა','Retry')}</button>
       <div class="bottom">
         <form>
@@ -80,6 +81,7 @@ function createChat({parent,onToggle} = {}) {
   const input = get('textarea'), log = get('#log'), list = get('#threads')
   const status = get('#status'), history = get('#history'), account = get('#account')
   const reset = get('#new'), close = get('#close'), retry = get('#retry')
+  const invite = get('#invite')
   const form = get('form'), send = get('[type=submit]')
   let trigger, data, busy = false, loaded = false, destroyed = false
   const focus = el => el?.focus({preventScroll:true})
@@ -123,6 +125,10 @@ function createChat({parent,onToggle} = {}) {
       link.append(date)
     }
     if (!data.threads.length) list.textContent = t('ჯერ არ გაქვთ საუბრები.','No conversations yet.')
+    invite.hidden = data.left === undefined
+    if (!invite.hidden) invite.firstChild.textContent = data.left
+      ? t(`რეგისტრაციამდე დარჩენილია ${data.left} პასუხი. `,`${data.left} ${data.left === 1 ? 'answer' : 'answers'} left before you register. `)
+      : t('უფასო პასუხები ამოიწურა. ','You have used your free answers. ')
     if (!data.turns.length) {
       const welcome = bubble('')
       welcome.innerHTML = `<strong>${t('გამარჯობა!','Hello!')} 👋</strong> ${t('მე ვარ SmartAI, სმარტკონის AI ასისტენტი. მზად ვარ, დაგეხმაროთ საინჟინრო გადაწყვეტილებებში.','I’m SmartAI, Smartcon’s AI assistant. I’m ready to help you with engineering decisions.')}<br><br>${t('მომწერეთ თქვენი კითხვა და რა გჭირდებათ, და გიპასუხებთ.','Send me your question and what you need, and I’ll reply.')}`
@@ -170,6 +176,21 @@ function createChat({parent,onToggle} = {}) {
       if (asking && !host.hidden && matchMedia('(pointer:fine)').matches) focus(input)
     } catch (err) {
       if (destroyed) return
+      // Answer every further guest question with the invitation, without calling the AI.
+      if (asking && data && err.message === 'register') {
+        status.textContent = input.value = ''
+        render({...data,left:0})
+        bubble(payload.question,true)
+        const answer = bubble(t('პასუხების მისაღებად დარეგისტრირდით ჩვენს ვებგვერდზე. საუბარს პირად კაბინეტში გააგრძელებთ.','To get more answers, register on our website. You can continue this conversation in your account.'))
+        const link = document.createElement('a')
+        link.className = 'register'
+        link.href = accountPath + '#register'
+        link.textContent = t('რეგისტრაცია','Register')
+        link.onclick = () => hide()
+        answer.append(link)
+        log.scrollTop = log.scrollHeight
+        return
+      }
       if (asking && data) log.lastElementChild?.remove()
       status.className = 'error'
       status.textContent = errors[err.message] || errors.unavailable
@@ -201,7 +222,7 @@ function createChat({parent,onToggle} = {}) {
     if (!quiet) focus(matchMedia('(pointer:fine)').matches ? input : close)
   }
   close.onclick = hide
-  account.onclick = () => hide()
+  account.onclick = invite.lastChild.onclick = () => hide()
   history.onclick = () => toggleHistory(list.hidden)
   reset.onclick = () => {
     input.value = status.textContent = ''
