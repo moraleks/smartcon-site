@@ -4,7 +4,7 @@ const words = {
     home: '', lead: 'საინჟინრო სისტემების პროექტირება, მონტაჟი და სერვისი სახლისა და ბიზნესისთვის.',
     services: 'მომსახურება',
     company: 'კომპანია', about: 'ჩვენ შესახებ', projects: 'პროექტები', blog: 'ბლოგი', news: 'სიახლეები',
-    online: 'ონლაინ', tools: 'კალკულატორები', coldroom: 'სამაცივრე კამერის გათვლა', chat: 'SmartAI კონსულტანტი', account: 'პირადი კაბინეტი',
+    online: 'ონლაინ', tools: 'კალკულატორები', coldroom: 'სამაცივრო საკნის კალკულატორი', chat: 'SmartAI კონსულტანტი', account: 'პირადი კაბინეტი',
     contact: 'კონტაქტი', quote: 'ფასის მოთხოვნა', call: 'კონსულტაცია', faq: 'ხშირად დასმული კითხვები',
     rights: 'ყველა უფლება დაცულია.', note: 'სადემონსტრაციო დიზაინი · ფოტოები საილუსტრაციოა', top: 'ზემოთ'
   },
@@ -12,7 +12,7 @@ const words = {
     home: '/en', lead: 'Design, installation and servicing of engineering systems for homes and businesses.',
     services: 'Services',
     company: 'Company', about: 'About us', projects: 'Projects', blog: 'Blog', news: 'News',
-    online: 'Online', tools: 'Calculators', coldroom: 'Cold room sizing', chat: 'SmartAI consultant', account: 'My account',
+    online: 'Online', tools: 'Calculators', coldroom: 'Cold-room calculator', chat: 'SmartAI consultant', account: 'My account',
     contact: 'Contact', quote: 'Request a quote', call: 'Consultation', faq: 'Frequently asked questions',
     rights: 'All rights reserved.', note: 'Demo site · Photos are for illustration only', top: 'Back to top'
   }

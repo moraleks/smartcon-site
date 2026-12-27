@@ -15,7 +15,7 @@
 
 .layout h2,.sectionhead h2{font-size:clamp(27px,2.3vw,39px)}
 .layout .sub{font-size:16px}
-#scope{padding:68px 0}
+#scope,.scope{padding:68px 0}
 .description ol{list-style:none;counter-reset:n;padding:0;margin:26px 0 0}
 .description li{counter-increment:n;position:relative;border-top:1px solid var(--line);padding:22px 0 22px 54px}
 .description li:before{content:"0"counter(n);position:absolute;left:0;top:23px;display:grid;place-items:center;width:37px;height:37px;border-radius:50%;background:#e4efff;color:#124d99;font-weight:600;font-size:14px;line-height:1}
@@ -23,12 +23,12 @@
 .description h3{font-size:18px}
 .description details{border-top:1px solid var(--line)}
 .estimate{padding:clamp(22px,2.2vw,36px);border-radius:18px;border:1px solid #d7e3f2;background:#f4f8fd;position:sticky;top:106px}
-.estimate .kicker,#reset{display:flex;gap:8px;align-items:center;margin:0}
+.estimate .kicker,.reset,#reset{display:flex;gap:8px;align-items:center;margin:0}
 .estimate .kicker .i{width:21px;height:21px}
 .estimate h3{font-size:23px;margin:20px 0 0}
 .estimate .row{gap:6px}
-#reset{font-size:13px;color:var(--muted);padding:7px 0 7px 5px}
-#reset:hover{color:var(--blue)}
+.reset,#reset{font-size:13px;color:var(--muted);padding:7px 0 7px 5px}
+.reset:hover,#reset:hover{color:var(--blue)}
 .estimate .quiet{margin-top:10px}
 .estimate label{display:flex;flex-direction:column;justify-content:flex-end}
 .estimate .fields{gap:16px}
@@ -99,7 +99,7 @@ input[aria-invalid=true]{border-color:#c83528}
 .intro .actions{margin-top:23px;display:grid;grid-template-columns:1fr 1fr;width:100%}
 .intro .actions .btn{font-size:13px;padding:0 6px}
 .layout h2,.sectionhead h2{font-size:25px}
-#scope{padding:36px 0}
+#scope,.scope{padding:36px 0}
 .layout .sub,.description li p{font-size:14px}
 .description li{padding:18px 0 18px 43px}
 .description li:before{top:18px;width:31px;height:31px}
@@ -137,3 +137,7 @@ summary{font-size:15px}
 .intro .actions .btn{font-size:14px}
 .others a{font-size:13px}
 }
+section.block.scope{padding:68px 0}
+.scope.tint .estimate{background:white}
+.include+.include{margin-top:8px}
+@media(max-width:760px){section.block.scope{padding:36px 0}#network-calc{scroll-margin-top:4px}}

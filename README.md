@@ -3,7 +3,7 @@
 Bilingual website. Vercel builds main with `npm run build`, serves `dist` and runs the Node function in `api/account.mjs`.
 
 - Homepage: index.html
-- Services: services/<slug>/index.html nine public URLs, plus English versions in en/services
+- Services: services/<slug>/index.html eight public URLs, plus English versions in en/services. `saxandzro-qselebi` replaced `saxandzro` and `qselebi`; `vercel.json` redirects the old addresses and `api/account.mjs` maps the old IDs in saved profiles
 - Styles and client scripts: assets/smartcon/base.css, service.css, home.js and one script per service
 - Footer: `tools/footer.mjs`. The build puts it in place of `<!-- footer -->` in every page and fails when a page has no marker. The service links come from each page's main menu, so change services there.
 - Contact links: `/#contact` and `/#quote` (`/en#...` in English) open the request form on the homepage.

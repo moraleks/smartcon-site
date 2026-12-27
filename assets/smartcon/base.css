@@ -4,7 +4,7 @@
 @font-face{font-family:Noto;src:url(/assets/smartcon/latin.woff2) format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212,U+2215,U+FEFF,U+FFFD}
 @font-face{font-family:Noto;src:url(/assets/smartcon/lari.woff2) format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+20BE}
 
-:root{--img0:url(/assets/smartcon/photo-0.webp);--img1:url(/assets/smartcon/photo-1.webp);--img2:url(/assets/smartcon/photo-2.webp);--img3:url(/assets/smartcon/photo-3.webp);--img4:url(/assets/smartcon/photo-4.webp);--img5:url(/assets/smartcon/photo-5.webp);--img6:url(/assets/smartcon/photo-6.webp);--img7:url(/assets/smartcon/photo-7.webp);--img8:url(/assets/smartcon/photo-8.webp);--img9:url(/assets/smartcon/photo-9.webp);--img10:url(/assets/smartcon/photo-10.webp);--img11:url(/assets/smartcon/photo-11.webp);--img12:url(/assets/smartcon/photo-12.webp);--imgH:url(/assets/smartcon/photo-H.webp);--ink:#0a2137;--blue:#155bb1;--sky:#78baff;--muted:#526577;--line:#dce5ef;--pale:#f3f7fc;--rad:14px}
+:root{--img0:url(/assets/smartcon/photo-0.webp);--img1:url(/assets/smartcon/photo-1.webp);--img2:url(/assets/smartcon/photo-2.webp);--img3:url(/assets/smartcon/photo-3.webp);--img4:url(/assets/smartcon/photo-4.webp);--img5:url(/assets/smartcon/photo-5.webp);--img6:url(/assets/smartcon/photo-6.webp);--img7:url(/assets/smartcon/photo-7.webp);--img8:url(/assets/smartcon/photo-8.webp);--img9:url(/assets/smartcon/photo-9.webp);--img10:url(/assets/smartcon/photo-10.webp);--img11:url(/assets/smartcon/photo-11.webp);--img12:url(/assets/smartcon/photo-12.webp);--img13:url(/assets/smartcon/photo-13.webp);--imgH:url(/assets/smartcon/photo-H.webp);--ink:#0a2137;--blue:#155bb1;--sky:#78baff;--muted:#526577;--line:#dce5ef;--pale:#f3f7fc;--rad:14px}
 
 *{box-sizing:border-box}
 body,h1,h2,h3,p,figure{margin:0}
@@ -342,13 +342,6 @@ html[lang="ka"] .hero .engineering-title{--title-scale:.64}
 @media(max-width:520px){.top .account-link{width:36px;height:36px}.top .menu{width:36px;flex:none}}
 @media(max-width:410px){header .top{width:96%;gap:3px}.top .logo{font-size:22px;gap:2px}.top .logo svg{width:26px}}
 @media(max-width:340px){.top .account-link{display:none}}
-
-/* The ninth service fills the last row */
-#servicesGrid .card:last-child{grid-column:1/-1;flex-direction:row}
-#servicesGrid .card:last-child .pic{width:calc((100% - 66px)/4);aspect-ratio:1.61;flex:none}
-@media(max-width:1190px){#servicesGrid .card:last-child .pic{width:calc((100% - 45px)/4)}}
-@media(max-width:1020px){#servicesGrid .card:last-child .pic{width:calc(50% - 6px)}}
-#servicesGrid small{color:var(--muted);display:block;font-size:13px;font-weight:450;margin-top:5px}
 
 /* Georgian has no capitals in running text: uppercase swaps in differently drawn letters */
 html[lang="ka"] :is(.kicker,.eyebrow){text-transform:none;letter-spacing:.01em}
