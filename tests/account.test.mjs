@@ -130,7 +130,7 @@ test('guest chats transfer on verification only, persist on sign-out, and stay p
   const ask={action:'ask',question:'=1+1',account:'',turns:[{role:'system',content:'spoof'}]}
   const first=await run(ask)
   assert.equal(first.status,200)
-  const guest=first['Set-Cookie'].split(';')[0]
+  const guest=first['Set-Cookie'][0].split(';')[0]
   const thread=first.value.thread
   assert.equal(prompts[0].store,false)
   assert.deepEqual(prompts[0].input,[{role:'user',content:ask.question}])
@@ -170,6 +170,41 @@ test('guest chats transfer on verification only, persist on sign-out, and stay p
   assert.equal(restored.value.turns.length,2)
 })
 
+test('a guest gets five answers, then only the invitation to register',async()=>{
+  let calls=0
+  const {run,props,advance,send}=fixture(async()=>{calls++;return {answer:'ok',cost:900}})
+  const ask={action:'ask',question:'Office cooling',account:''}
+  assert.equal((await run({action:'chat'})).value.left,5)
+  let cookie=''
+  for (let i=0;i<5;i++) {
+    const result=await run(ask,cookie)
+    assert.equal(result.status,200)
+    assert.equal(result.value.left,4-i)
+    const set=[result['Set-Cookie']].flat().map(value=>value.split(';')[0])
+    cookie=i ? cookie.split('; ')[0]+'; '+set[0] : set.join('; ')
+  }
+  const spent=props['cost-2026-12']
+  for (let i=0;i<2;i++) {
+    const refused=await run(ask,cookie)
+    assert.equal(refused.status,403)
+    assert.deepEqual(refused.value,{error:'register'})
+  }
+  assert.equal(calls,5)
+  assert.equal(props['cost-2026-12'],spent)
+  assert.equal((await run({action:'chat'},cookie)).value.left,0)
+  // The count outlives the daily limit, and a different address does not reset it.
+  advance(2*86400000)
+  assert.equal((await run(ask,cookie,undefined,'127.0.0.2')).value.error,'register')
+  // An edited count is ignored; the per-address limit still applies.
+  assert.equal((await run({action:'chat'},cookie.replace('asked=5','asked=1'))).value.left,5)
+  const email='guest@example.com'
+  const login=await run({action:'verify',email,code:await send(email)},cookie)
+  const session=login['Set-Cookie'][0].split(';')[0]
+  const next=await run({...ask,account:login.value.id},session+'; '+cookie)
+  assert.equal(next.status,200)
+  assert.ok(!('left' in JSON.parse(JSON.stringify(next.value))))
+})
+
 test('monthly cap, failed reservations, daily limit, and guest expiry',async()=>{
   let calls=0
   const {run,props,advance,chats}=fixture(async()=>{
@@ -184,7 +219,7 @@ test('monthly cap, failed reservations, daily limit, and guest expiry',async()=>
   assert.equal((await run(ask,guest)).value.error,'busy')
   advance(91000)
   for(let i=0;i<5;i++) assert.equal((await run(ask,guest)).status,200)
-  assert.equal((await run(ask,guest)).value.error,'limit')
+  assert.equal((await run(ask,guest)).value.error,'register')
   assert.equal(props['cost-2026-12'],'25500')
   advance(86400001)
   assert.equal((await run({action:'chat'},guest)).value.threads.length,0)
@@ -251,7 +286,7 @@ test('password setup requires recent verification, reset is single-use and revok
   assert.equal((await run(create,first)).value.error,'reverify')
   assert.deepEqual((await run({...login,password:replacement})).value,missing.value)
   const ask=await run({action:'ask',account:'',question:'Office ventilation'})
-  const guest=ask['Set-Cookie'].split(';')[0]
+  const guest=ask['Set-Cookie'][0].split(';')[0]
   const second=await run(login,guest)
   assert.equal(second.value.id,signed.value.id)
   const cookie=second['Set-Cookie'][0].split(';')[0]
