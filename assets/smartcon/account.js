@@ -1,4 +1,5 @@
 import {openChat, closeChat, dockChat} from './chat.js'
+import {pricesPage, forgetPrices} from './prices.js'
 import {coldroomHtml, startColdroom} from './coldroom-detail.js'
 const en = document.documentElement.lang === 'en'
 const t = (ka, english) => en ? english : ka
@@ -23,6 +24,7 @@ const errors = {
   code: t('კოდი არასწორია ან ვადა გაუვიდა.', 'The code is incorrect or has expired.'),
   limit: t('გთხოვთ, ცოტა ხანში სცადოთ ხელახლა.', 'Please wait before trying again.'),
   session: t('სესია დასრულდა. შედით ხელახლა.', 'Your session has ended. Sign in again.'),
+  stale: t('ფასები სხვა ფანჯარაში შეიცვალა. განაახლეთ გვერდი და სცადეთ ხელახლა.', 'The prices were changed in another window. Reload the page and try again.'),
   unavailable: t('სერვისი დროებით მიუწვდომელია. სცადეთ მოგვიანებით.', 'Service temporarily unavailable. Try again later.')
 }
 let timer, busy = false, member = null
@@ -37,18 +39,19 @@ function render(html) {
   message()
   panel.innerHTML = html
 }
-async function request(action, payload, done) {
+async function request(action, payload, done, failed) {
   if (busy) return
   busy = true
   message(t('დაელოდეთ…', 'Please wait…'))
   const buttons = panel.querySelectorAll('button:enabled')
   buttons.forEach(b => b.disabled = true)
+  let data
   try {
     const response = await fetch('/api/account', {
       method:'POST', headers:{'Content-Type':'application/json'}, cache:'no-store',
       body:JSON.stringify({ action, ...payload })
     })
-    const data = await response.json()
+    data = await response.json()
     if (!response.ok) {
       if (data.error === 'session' && action === 'logout') {
         accountEvents?.postMessage('logout')
@@ -59,17 +62,21 @@ async function request(action, payload, done) {
         login()
       }
       message(errors[data.error] || errors.unavailable, true)
+      failed?.()
       return
     }
     message()
     if (['register','passwordLogin','resetPassword','logout'].includes(action)) accountEvents?.postMessage(action)
-    done(data)
   } catch {
     message(errors.unavailable, true)
+    failed?.()
+    return
   } finally {
     busy = false
     buttons.forEach(b => b.disabled = false)
   }
+  // The next page may send its own request, so finish this one first.
+  done(data)
 }
 function signedIn(user) {
   if (location.hash === '#signin') history.replaceState(null,'','#chat')
@@ -82,6 +89,7 @@ const icons = {
   coldroom:'M5 3h14v18H5zM8 7h8M8 12h1m3 0h1m3 0h0M8 16h1m3 0h1m3 0h0',
   profile:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1',
   services:'M4 7h16v13H4zM9 7V4h6v3M4 12h16',
+  prices:'M4 4h9l7 7-9 9-7-7ZM8 8h0',
   logout:'M10 4H4v16h6M9 12h12m-4-4 4 4-4 4'
 }
 // Add a section here and in home() when it is ready. The menu lists only what works.
@@ -90,13 +98,14 @@ const sections = [
   ['coldroom',t('სამაცივრო საკნის კალკულატორი','Cold-room calculator')],
   ['profile',t('ჩემი პროფილი','My profile')]
 ]
+const adminSections = [['prices',t('ფასები','Prices')]]
 function enterCabinet() {
   if (!$('menu')) {
     document.body.classList.add('cabinet')
     document.querySelector('main > section').insertAdjacentHTML('beforebegin',`<h1 id="greeting"></h1>
       <nav id="menu" aria-label="${t('კაბინეტის მენიუ','Account menu')}">
       <button id="ask" aria-expanded="false">${icon(icons.chat)}${t('სმარტაი','SmartAI')}</button>
-      ${sections.map(([id,label]) => `<a href="#${id}">${icon(icons[id])}${label}</a>`).join('')}
+      ${[...sections,...member.admin ? adminSections : []].map(([id,label]) => `<a href="#${id}">${icon(icons[id])}${label}</a>`).join('')}
       <button id="logout">${icon(icons.logout)}${t('გასვლა','Sign out')}</button></nav>`)
     document.querySelector('main > section').insertAdjacentHTML('afterend','<div id="dock"></div>')
     $('ask').onclick = () => openChat($('ask'))
@@ -106,6 +115,7 @@ function enterCabinet() {
   $('greeting').textContent = t('მოგესალმებით','Welcome') + (member.name ? ', '+member.name : '')
 }
 function leaveCabinet() {
+  forgetPrices()
   closeChat()
   document.body.classList.remove('cabinet','chat-open')
   for (const id of ['greeting','menu','dock']) $(id)?.remove()
@@ -123,6 +133,10 @@ function home(user) {
   enterCabinet()
   if (location.hash === '#coldroom') coldroomPage()
   else if (location.hash === '#profile') profile(user)
+  else if (location.hash === '#prices' && user.admin) {
+    pricesPage(render, request, message)
+    current('prices')
+  }
   else overview(user)
   if (location.hash === '#chat') openChat($('ask'))
 }
@@ -151,7 +165,7 @@ function coldroomPage() {
   try { room = JSON.parse(sessionStorage.getItem('smartcon-coldroom')) || {} } catch {}
   render(coldroomHtml)
   current('coldroom')
-  startColdroom(room)
+  startColdroom(room, (entered, done) => request('estimate', {room:entered, account:member.id}, done))
 }
 function phoneNumber(user) {
   render(`<h2>${t('ტელეფონის ნომერი','Phone number')}</h2>
