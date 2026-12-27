@@ -3,6 +3,12 @@
   "trailingSlash": false,
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "redirects": [
+    {"source": "/services/saxandzro", "destination": "/services/saxandzro-qselebi", "permanent": true},
+    {"source": "/services/qselebi", "destination": "/services/saxandzro-qselebi#networks", "permanent": true},
+    {"source": "/en/services/fire-alarms", "destination": "/en/services/fire-alarms-networks", "permanent": true},
+    {"source": "/en/services/structured-cabling", "destination": "/en/services/fire-alarms-networks#networks", "permanent": true}
+  ],
   "headers": [
     {"source": "/(.*)", "headers": [
       {"key":"X-Content-Type-Options","value":"nosniff"},

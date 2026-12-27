@@ -85,7 +85,7 @@ test('email verification, isolated profiles, repeat sign-in and revoked sessions
   assert.match(first['Set-Cookie'],/HttpOnly; Secure; SameSite=Lax/)
   const cookie=first['Set-Cookie'].split(';')[0]
   assert.equal((await run(verify)).value.error,'code')
-  const edit={action:'save',account:first.value.id,name:'ანა',services:['qselebi']}
+  const edit={action:'save',account:first.value.id,name:'ანა',services:['saxandzro','qselebi']}
   assert.equal((await run(edit,cookie)).value.name,'ანა')
   const second='other@example.com'
   const other=await run({action:'verify',email:second,code:await send(second)})
@@ -98,7 +98,7 @@ test('email verification, isolated profiles, repeat sign-in and revoked sessions
   advance(61000)
   const repeat=await run({...verify,code:await send(email)})
   assert.equal(repeat.value.id,first.value.id)
-  assert.equal(repeat.value.services[0],'qselebi')
+  assert.deepEqual(repeat.value.services,['saxandzro-qselebi'])
   assert.equal(rows.length,3)
   advance(401*86400000)
   assert.equal((await run(edit,repeat['Set-Cookie'])).status,401)

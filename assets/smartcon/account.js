@@ -7,8 +7,7 @@ const services = [
   ['ventilacia','ventilation','ვენტილაცია','Ventilation'],
   ['samacivro','commercial-refrigeration','სამაცივრე სისტემები','Refrigeration systems'],
   ['eleqtroba','electrical-bms','ელექტროობა','Electrical systems'],
-  ['saxandzro','fire-alarms','სახანძრო სიგნალიზაცია','Fire alarms'],
-  ['qselebi','structured-cabling','კაბელირება და ქსელები','Cabling and networks'],
+  ['saxandzro-qselebi','fire-alarms-networks','სახანძრო სიგნალიზაცია და ქსელები','Fire alarms and networks'],
   ['videokamerebi','cctv-security','ვიდეომეთვალყურეობა და უსაფრთხოება','CCTV and security'],
   ['mzis-sadgurebi','solar-power','მზის ელექტროსადგურები','Solar power systems'],
   ['chkviani-shenobebi','smart-buildings','ჭკვიანი შენობები','Smart buildings']
