@@ -125,12 +125,6 @@ section:has(#price-form) #status:not(:empty){position:sticky;bottom:76px;padding
  #menu a,#menu button{font-size:14px;padding:10px 12px;gap:9px}
 }
 
-/* Calculator results as files */
-.downloads[hidden],.downloads [hidden]{display:none}
-.downloads>div{display:flex;flex-wrap:wrap;gap:10px}
-.downloads .btn{flex:1 1 150px;width:auto;min-height:48px}
-.downloads .download-hint{margin-top:10px;font-size:13px}
-.calc-result .download-error{color:#ffd7a0}
 /* Documents */
 #add-project{grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:12px;margin-top:18px}
 #add-project .btn,.rename .btn{width:auto;min-height:50px}
@@ -160,3 +154,19 @@ section:has(#price-form) #status:not(:empty){position:sticky;bottom:76px;padding
 .project-actions{display:flex;flex-wrap:wrap;gap:4px 22px;padding:8px 0 14px}
 .rename{grid-template-columns:minmax(0,1fr) auto;gap:12px;margin:8px 0 18px}
 .used{margin-top:14px;font-size:13px}
+
+/* Saved and downloaded calculator results */
+.downloads[hidden],.save[hidden],.save [hidden],#c-hint[hidden]{display:none}
+.downloads>div{display:flex;flex-wrap:wrap;gap:10px}
+.downloads .btn{flex:1 1 150px;width:auto;min-height:48px}
+#c-hint{margin-top:10px;font-size:13px}
+.calc-result .downloads p:not(:empty){margin-top:10px;color:#ffd7a0}
+.save form{margin:0;gap:14px}
+.save .save-status{color:white}
+.save-status:not(:empty){margin-top:10px}
+.save-status a{color:var(--sky);font-weight:600}
+.save select,.save input{color:var(--ink)}
+.project .results{margin-bottom:18px}
+.project .project-name{font-size:16px;color:var(--ink);margin-top:6px}
+.result-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:0 16px}
+@container(max-width:560px){.results li{display:block}.result-actions{justify-content:flex-start;margin-top:4px}}

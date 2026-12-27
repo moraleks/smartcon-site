@@ -56,6 +56,15 @@ The older tools/build.py generator and assets/site.* belong to the previous desi
 - Deleting a file or project moves it to the Drive trash, where it stays for 30 days.
 - The Apps Script project needs both script files and `workspace/appsscript.json`. That file lists every permission the script has, so add new ones there. `drive.file` covers only files the script created. Deploy the script before the site.
 
+## Saved and downloaded calculator results
+
+- A customer can save a cold-room result to one of their projects and download any result as an Excel or Word file. Saved results appear in the project at `#documents`, and administrators see them at `#files`.
+- `workspace/Results.gs` keeps them in the `Results` tab: inputs, figures and estimate as JSON. Deleting a result or its project erases that JSON. Limits: 100 results per account and 60 saves in 24 hours. It uses `projects_` and `table_` from `Files.gs`, needs no extra Google permission, and has to be deployed before the site.
+- `api/results.mjs` recalculates the figures from the inputs. An estimate is accepted only with the seal that the server added when it gave the price, so a page cannot save a price of its own.
+- `office.js` writes the files in the browser without libraries. The font is Sylfaen, because Windows has it and it holds Georgian letters. The files show quantities and one total, never unit prices or markup, and say that the figures are preliminary.
+- To add a calculator: add it to `lib/calculators.mjs` (input check and formula) and to `calculators` in `results.js` (title, main figure, report), then use `save-result.js` and `download.js` on its page.
+- `assets/smartcon/report-logo.png` is the logo in the files, drawn from the site's mark at four times its printed size.
+
 ## AI consultations
 
 - The consultant opens in place on public and account pages. Direct links to `/account#chat` or `/en/account#chat` open the same popup. The Smartcon production project on Vercel needs a sensitive `OPENAI_API_KEY` with Responses write access to its dedicated OpenAI project. The browser never receives this key.

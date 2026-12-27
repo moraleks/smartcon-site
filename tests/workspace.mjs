@@ -50,7 +50,7 @@ export function workspace() {
     SpreadsheetApp:{flush(){},openById:() => ({getSheetByName:name => sheets[name] ? sheet(sheets[name]) : null,insertSheet:name => sheet(sheets[name]=[])})}
   })
   // One context keeps the shared constants visible in both files, as in Apps Script.
-  vm.runInContext(code+'\n'+fs.readFileSync('workspace/Files.gs','utf8'),ctx)
+  vm.runInContext(code+'\n'+fs.readFileSync('workspace/Files.gs','utf8')+'\n'+fs.readFileSync('workspace/Results.gs','utf8'),ctx)
   // Drive's resumable upload endpoint.
   async function send(address,{headers,body}) {
     const item = pending.get(address)

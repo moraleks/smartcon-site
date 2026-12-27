@@ -1,7 +1,9 @@
 // Detailed cold-room calculator, shown in the account to signed-in visitors with a phone number.
 import {number} from './office.js'
-import {words, warnings, needs, coldroomReport} from './coldroom-report.js'
+import {words, warnings, needs} from './coldroom-report.js'
 import {downloadHtml, bindDownloads} from './download.js'
+import {saveHtml, bindSave} from './save-result.js'
+import {calculators} from './results.js'
 const {products, limits, thicknesses, defaults, load} = coldroom
 const en = document.documentElement.lang === 'en'
 const t = (ka, english) => en ? english : ka
@@ -31,15 +33,17 @@ export const coldroomHtml = `<h2>${t('სამაცივრო საკნ�
   <div class="calc-result"><p>${w.capacity}</p>
     <strong id="c-kw" role="status"></strong><p id="c-warn"></p><div id="c-out"></div>
     <div id="c-price"><h3>${w.price}</h3><div id="c-sum" role="status"></div>
-    <button type="button" class="btn" id="c-ask">${t('ფასის დათვლა','Calculate the price')}</button></div>
-    ${downloadHtml(t('ფაილში ფასიც რომ ჩაიწეროს, ჯერ დააჭირეთ „ფასის დათვლა“.','To include the price in the file, press “Calculate the price” first.'))}</div></div>`
+    <button type="button" class="btn" id="c-ask">${t('ფასის დათვლა','Calculate the price')}</button>
+    <p id="c-hint">${t('დათვლილი ფასი შენახულ შედეგსა და ფაილშიც ჩაიწერება.','The calculated price is added to the saved result and the file.')}</p></div>
+    ${saveHtml}${downloadHtml}</div></div>`
 
-// estimate(room, done) asks the server for the price of the entered room.
-export function startColdroom(room = {}, estimate) {
+// estimate(room, done) asks the server for the price of the entered room. saved holds every input of a saved result.
+export function startColdroom(room = {}, estimate, signedOut, saved) {
   const $ = id => document.getElementById('c-'+id)
-  let own = {}, entered, price
-  const downloads = bindDownloads(document.querySelector('.calc-result'), () => ({name:t('სამაცივრო საკანი','cold room'),
-    report:coldroomReport({room:entered,result:load(entered),estimate:price,date:Date.now()},products,en)}))
+  let own = {}, entered, price, seal
+  const downloads = bindDownloads(document.querySelector('.calc-result'), () => [calculators.coldroom.file,
+    calculators.coldroom.report({input:entered,result:load(entered),estimate:price,date:Date.now()})])
+  const saving = bindSave(document.querySelector('.calc-result'), () => entered && {calculator:'coldroom',input:entered,estimate:price,seal}, signedOut)
   const read = id => {
     const text = $(id).value.trim().replace(',','.').replace('−','-')
     return /^-?\d+(\.\d+)?$/.test(text) ? Number(text) : NaN
@@ -66,8 +70,10 @@ export function startColdroom(room = {}, estimate) {
     $('out').replaceChildren()
     // A price belongs to one set of inputs, so any change clears it.
     entered = problem ? null : x
-    price = undefined
-    downloads.show(!problem,true)
+    price = seal = undefined
+    downloads.show(!problem)
+    saving.show(!problem)
+    $('hint').hidden = false
     $('sum').replaceChildren()
     $('price').hidden = !!problem
     $('ask').hidden = false
@@ -98,12 +104,14 @@ export function startColdroom(room = {}, estimate) {
   document.getElementById('coldroom').onsubmit = event => event.preventDefault()
   $('ask').onclick = () => {
     const asked = entered
-    estimate(asked, ({estimate:sum}) => {
+    estimate(asked, ({estimate:sum,seal:proof}) => {
       if (asked !== entered) return
       $('ask').hidden = true
       const units = {m2:m+'²',kw,pc:w.pc}
       price = sum
-      downloads.show(true,false)
+      seal = proof
+      saving.show(true)
+      $('hint').hidden = true
       $('sum').innerHTML = sum ? `<dl>${sum.lines.map(line => `<dt></dt><dd>${fmt(line.quantity)} ${units[line.unit]}</dd>`).join('')}
         <dt class="sum">${w.total}</dt><dd class="sum">${fmt(sum.total)} ₾</dd></dl>
         <p>${w.afterVisit}</p>`
@@ -113,4 +121,14 @@ export function startColdroom(room = {}, estimate) {
   }
   $('reset').onclick = () => reset()
   reset(room)
+  if (saved) {
+    for (const [id] of numbers) $(id).value = saved[id]
+    $('prod').value = saved.prod
+    $('place').value = saved.to+(saved.sun ? 's' : '')
+    $('door').value = saved.door
+    $('mm').value = saved.mm
+    $('floor').value = saved.floor ? '1' : '0'
+    own = Object.fromEntries(derived.map(id => [id,true]))
+    update()
+  }
 }

@@ -148,6 +148,7 @@ function documents_(q, now, values) {
       f.values[7] = 'deleted'
       files.write(f.row,f.values)
     })
+    deleteResults_(account,q.project)
     chosen.values[5] = 'deleted'
     projects.write(chosen.row,chosen.values)
     return {ok:true}

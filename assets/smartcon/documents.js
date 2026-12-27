@@ -1,10 +1,11 @@
 // Customer documents, grouped by project. The server checks the account on every request.
+import {customerResults, allResults, deleteResult, dropProject, resultRows, resultAction} from './results.js'
 const en = document.documentElement.lang === 'en'
 const t = (ka, english) => en ? english : ka
 const formats = ['pdf','dwg','dxf','jpg','jpeg','png','webp','heic','doc','docx','xls','xlsx']
 const MB = 1024*1024
 const maxSize = 50*MB
-const texts = {
+export const texts = {
   type:t('ეს ფაილი არ მიიღება. ატვირთეთ ნახაზი, ფოტო ან დოკუმენტი.','This file is not accepted. Upload a drawing, photo or document.'),
   size:t('ფაილი 50 მბ-ზე დიდია.','The file is larger than 50 MB.'),
   full:t('ადგილი აღარ არის. წაშალეთ ძველი ფაილები ან პროექტები.','There is no space left. Delete old files or projects.'),
@@ -50,6 +51,15 @@ export async function customerData() {
   const result = data || await api({action:'list'})
   if (mine !== generation) throw Error('session')
   return data ||= result
+}
+// Call after customerData().
+export async function addProject(name) {
+  const mine = generation
+  const {project} = await api({action:'addProject',account:data.account,name})
+  if (mine !== generation) throw Error('session')
+  data.projects.push(project)
+  open.add(project.id)
+  return project
 }
 // XMLHttpRequest reports progress while a piece is being sent.
 function put(item, from, piece) {
@@ -117,11 +127,12 @@ async function work(signedOut) {
 
 export function documentsPage(render, message, signedOut) {
   render(`<h2>${t('ჩემი დოკუმენტები','My documents')}</h2>
-    <div class="ready"><p>${t('შექმენით პროექტი და ატვირთეთ ნახაზები, ფოტოები და დოკუმენტები. მათ ხედავთ მხოლოდ თქვენ და Smartcon-ის გუნდი.','Create a project and upload drawings, photos and documents. Only you and the Smartcon team can see them.')}</p>
+    <div class="ready"><p>${t('შექმენით პროექტი და ატვირთეთ ნახაზები, ფოტოები და დოკუმენტები. კალკულატორის შედეგებსაც აქ შეინახავთ. ყველაფერს ხედავთ მხოლოდ თქვენ და Smartcon-ის გუნდი.','Create a project and upload drawings, photos and documents. Calculator results are saved here too. Only you and the Smartcon team can see them.')}</p>
     <form id="add-project"><label>${t('ახალი პროექტის სახელი','New project name')}<input id="project-name" maxlength="80" required autocomplete="off"></label>
     <button class="btn">${t('დამატება','Add')}</button></form></div>
     <div id="projects"></div>`)
   const root = document.getElementById('projects')
+  let results = []
   const problem = error => {
     if (error.message === 'session') signedOut()
     else message(texts[error.message] || texts.unavailable,true)
@@ -131,7 +142,7 @@ export function documentsPage(render, message, signedOut) {
     message()
     const mine = generation
     try {
-      const result = await api({account:data.account,...body})
+      const result = await (typeof body === 'function' ? body() : api({account:data.account,...body}))
       if (mine !== generation) return
       done(result)
       draw()
@@ -144,11 +155,7 @@ export function documentsPage(render, message, signedOut) {
   document.getElementById('add-project').onsubmit = event => {
     event.preventDefault()
     const field = document.getElementById('project-name')
-    if (data) change({action:'addProject',name:field.value}, ({project}) => {
-      data.projects.push(project)
-      open.add(project.id)
-      field.value = ''
-    }, event.submitter)
+    if (data) change(() => addProject(field.value), () => { field.value = '' }, event.submitter)
   }
 
   function add(project, files) {
@@ -171,8 +178,10 @@ export function documentsPage(render, message, signedOut) {
     root.innerHTML = data.projects.slice().reverse().map(project => {
       const files = data.files.filter(file => file.project === project.id).reverse()
       const sending = uploads.filter(item => item.project === project.id)
+      const calculated = results.filter(entry => entry.project === project.id).reverse()
       return `<details class="project" data-id="${project.id}" ${open.has(project.id) || sending.length ? 'open' : ''}>
-        <summary><span>${escape(project.name)}</span><small>${files.length} ${t('ფაილი',files.length === 1 ? 'file' : 'files')}</small></summary>
+        <summary><span>${escape(project.name)}</span><small>${counts(files,calculated)}</small></summary>
+        ${resultRows(calculated)}
         <label class="drop"><input type="file" multiple accept="${formats.map(f => '.'+f).join(',')}">
           <b>${t('აირჩიეთ ფაილები','Choose files')}</b><span>${t('ან ჩააგდეთ აქ. თითო ფაილი 50 მბ-მდე.','or drop them here. Up to 50 MB each.')}</span></label>
         <ul class="docs">${sending.map(item => `<li class="${item.error ? 'failed' : ''}"><span class="doc-name">${escape(item.file.name)}
@@ -203,6 +212,7 @@ export function documentsPage(render, message, signedOut) {
   root.onclick = event => {
     const button = event.target.closest('button')
     if (!button) return
+    if (resultAction(button,results,data.projects,problem)) return
     const project = button.closest('.project').dataset.id
     if (button.dataset.stop) {
       const item = uploads.find(i => i.key === button.dataset.stop)
@@ -217,11 +227,16 @@ export function documentsPage(render, message, signedOut) {
         data.used -= data.files[gone].size
         data.files.splice(gone,1)
       }, button)
+    } else if ('erase' in button.dataset) {
+      const {result} = button.closest('[data-result]').dataset
+      if (confirmed(button)) change(() => deleteResult(data.account,result), () => { results = results.filter(entry => entry.id !== result) }, button)
     } else if ('drop' in button.dataset) {
       if (confirmed(button)) change({action:'deleteProject',project}, () => {
         for (const item of uploads.filter(i => i.project === project)) { item.cancelled = true; item.xhr?.abort() }
         uploads = uploads.filter(i => i.project !== project)
         data.projects = data.projects.filter(p => p.id !== project)
+        dropProject(project)
+        results = results.filter(entry => entry.project !== project)
         data.files = data.files.filter(file => file.project !== project)
         data.used = data.files.reduce((sum,file) => sum+file.size,0)
       }, button)
@@ -241,32 +256,56 @@ export function documentsPage(render, message, signedOut) {
     }
   }
 
-  if (data) return draw()
-  message(t('დაელოდეთ…','Please wait…'))
   const mine = generation
-  customerData().then(() => {
+  message(t('დაელოდეთ…','Please wait…'))
+  // Documents stay usable when the results cannot be loaded.
+  const calculated = customerResults().then(list => { results = list }, error => error)
+  if (data) draw()
+  customerData().then(async () => {
+    draw()
+    const error = await calculated
+    if (mine !== generation) return
+    if (error) return root.isConnected && problem(error)
     if (!open.size && data.projects.length) open.add(data.projects.at(-1).id)
     if (root.isConnected) message()
     draw()
   }, error => { if (mine === generation && root.isConnected) problem(error) })
 }
 
-// For the administrator: which customer sent what.
+const counts = (files, results) => [
+  results.length && results.length+' '+t('გამოთვლა',results.length === 1 ? 'result' : 'results'),
+  (files.length || !results.length) && files.length+' '+t('ფაილი',files.length === 1 ? 'file' : 'files')].filter(Boolean).join(' · ')
+
+// For the administrator: which customer sent or calculated what.
 export function customerFilesPage(render, message, signedOut) {
   render(`<h2>${t('კლიენტების დოკუმენტები','Customer documents')}</h2><div id="customer-files"></div>`)
   const root = document.getElementById('customer-files')
   message(t('დაელოდეთ…','Please wait…'))
-  api({action:'all'}).then(({customers}) => {
+  Promise.all([api({action:'all'}),allResults()]).then(([{customers:senders},calculating]) => {
     if (!root.isConnected) return
     message()
-    const newest = customer => customer.files.reduce((last,file) => file.time > last ? file.time : last,'')
+    // The two lists overlap: a customer may have files, results or both.
+    const customers = senders.map(customer => ({...customer,results:[]}))
+    for (const customer of calculating) {
+      const same = customers.find(c => c.email === customer.email)
+      if (same) same.results = customer.results
+      else customers.push({...customer,files:[]})
+    }
+    const newest = ({files,results}) => [...files,...results].reduce((last,item) => item.time > last ? item.time : last,'')
     customers.sort((a,b) => newest(b).localeCompare(newest(a)))
     root.innerHTML = customers.map(customer => `<details class="project"><summary><span>${escape(customer.name || customer.email)}
         <small class="contact">${[customer.name && customer.email,customer.phone].filter(Boolean).map(escape).join(' · ')}</small></span>
-        <small>${customer.files.length} ${t('ფაილი',customer.files.length === 1 ? 'file' : 'files')} · ${day(newest(customer))}</small></summary>
-      ${customer.projects.map(project => [project,customer.files.filter(file => file.project === project.id).reverse()]).filter(([,files]) => files.length)
-        .map(([project,files]) => `<h3>${escape(project.name)}</h3><ul class="docs">${files.map(file => fileRow(file)).join('')}</ul>`).join('')}</details>`).join('')
-      || `<div class="ready"><p>${t('ჯერ არავის აუტვირთავს დოკუმენტი.','Nobody has uploaded a document yet.')}</p></div>`
+        <small>${counts(customer.files,customer.results)} · ${day(newest(customer))}</small></summary>
+      ${customer.projects.map(project => {
+        const own = list => list.filter(item => item.project === project.id).reverse()
+        const files = own(customer.files), rows = resultRows(own(customer.results),false)
+        return files.length || rows ? `<h3 class="project-name">${escape(project.name)}</h3>${rows}${files.length ? `<ul class="docs">${files.map(file => fileRow(file)).join('')}</ul>` : ''}` : ''
+      }).join('')}</details>`).join('')
+      || `<div class="ready"><p>${t('ჯერ არავის აუტვირთავს დოკუმენტი და არ შეუნახავს გამოთვლა.','Nobody has uploaded a document or saved a calculation yet.')}</p></div>`
+    root.onclick = event => {
+      const button = event.target.closest('button')
+      if (button) resultAction(button,customers.flatMap(c => c.results),customers.flatMap(c => c.projects),() => message(texts.unavailable,true))
+    }
   }, error => {
     if (!root.isConnected) return
     if (error.message === 'session') signedOut()
