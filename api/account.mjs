@@ -11,7 +11,10 @@ import { consult, prompt } from '../lib/consultant.mjs'
 import { estimate, clean, defaults } from '../lib/estimate.mjs'
 import coldroom from '../assets/smartcon/coldroom.js'
 
-const services = new Set(['kondicireba','ventilacia','samacivro','eleqtroba','saxandzro','qselebi','videokamerebi','mzis-sadgurebi','chkviani-shenobebi'])
+const services = new Set(['kondicireba','ventilacia','samacivro','eleqtroba','saxandzro-qselebi','videokamerebi','mzis-sadgurebi','chkviani-shenobebi'])
+// Fire alarms and networks were separate services. Older profiles and open pages still hold their IDs.
+const merged = {saxandzro:'saxandzro-qselebi', qselebi:'saxandzro-qselebi'}
+const current = ids => [...new Set(ids.map(id => Object.hasOwn(merged,id) ? merged[id] : id))]
 // Georgian mobiles may omit the country code; other countries need it.
 export function mobile(text) {
   if (typeof text !== 'string' || text.length > 24) return ''
@@ -155,9 +158,9 @@ export function handler(call, key, model = consult) {
         }
         if (action === 'save') {
           if (typeof name !== 'string' || name.length > 80 || /[\u0000-\u001f\u007f]/.test(name) ||
-              !Array.isArray(choices) || choices.length > services.size || !choices.every(id => services.has(id)) ||
+              !Array.isArray(choices) || choices.length > services.size + 1 || !current(choices).every(id => services.has(id)) ||
               typeof account !== 'string') return invalid()
-          Object.assign(data, {name:name.trim(), services:[...new Set(choices)], account})
+          Object.assign(data, {name:name.trim(), services:current(choices), account})
         }
       } else return invalid()
 
@@ -175,7 +178,7 @@ export function handler(call, key, model = consult) {
       if (!id || !email || !Array.isArray(saved) || (next && data.email !== email)) throw Error('Invalid profile')
       if (next) setSession(next)
       else res.setHeader('Set-Cookie', sessionCookie(token))
-      return reply(200,{id, email, name:display, services:saved,
+      return reply(200,{id, email, name:display, services:current(saved),
         phone:result.phone,phoneVerified:!!result.phoneVerified,
         admin:result.admin === true,hasPassword:!!result.hasPassword,canCreatePassword:!!result.canCreatePassword})
     } catch {

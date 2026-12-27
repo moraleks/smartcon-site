@@ -6,8 +6,7 @@ const services=[
 ['Ventilation','Wind','Supply and extract ventilation for offices, kitchens and industrial facilities. Share your floor plan and the number of occupants.'],
 ['Refrigeration systems','Snowflake','Commercial refrigerators and cold rooms. We select equipment based on the product, daily throughput and storage temperature.',1],
 ['Electrical systems','Zap','Electrical wiring, distribution boards and lighting. Tell us the floor area and the equipment you plan to connect.'],
-['Fire alarms','Flame','Fire detection, alarms and low-current systems. Tell us the building type and number of floors so we can review your project.'],
-['Cabling and networks','Network','Structured cabling, network cabinets and workstation connections. Tell us how many rooms and workstations you have.'],
+['Fire alarms and networks','Flame','Fire detection and alarms, low-current systems, network cabling and cabinets. Tell us the building type and the number of floors and workstations.'],
 ['CCTV and security','Cctv','Cameras, video storage and access control. Tell us which areas you need to secure.'],
 ['Solar power systems','Sun','Rooftop and ground-mounted solar panels. For an initial estimate, share your location, available space and annual energy use.',2],
 ['Smart buildings','Building2','Building automation. Heating, ventilation, lighting and energy use managed from one system. Tell us the building type and what you want to control.']
@@ -27,7 +26,7 @@ function showSlide(n){
  current=(n+3)%3
  const [a,b,c,img]=slides[current]
  $('home').style.setProperty('--hero','var(--img'+img+')')
- $('intro').innerHTML='<div class="reveal"><div class="eyebrow">Design · Installation · Service</div><h1>'+a+'<br><span>'+b+'</span></h1><p>'+c+'</p><div class="actions"><button class="btn" data-quote="'+['',8,7][current]+'">Request a quote '+icon('ArrowUpRight')+'</button><a class="btn outline" href="#tools" data-tool="'+(current===2?2:0)+'">'+icon('Calculator')+' Calculators</a></div></div>'
+ $('intro').innerHTML='<div class="reveal"><div class="eyebrow">Design · Installation · Service</div><h1>'+a+'<br><span>'+b+'</span></h1><p>'+c+'</p><div class="actions"><button class="btn" data-quote="'+['',7,6][current]+'">Request a quote '+icon('ArrowUpRight')+'</button><a class="btn outline" href="#tools" data-tool="'+(current===2?2:0)+'">'+icon('Calculator')+' Calculators</a></div></div>'
  if(current===0) $('intro').querySelector('h1').classList.add('engineering-title')
  $('current').textContent='0'+(current+1)
  $('bar').style.width=(current+1)*100/3+'%'
@@ -57,7 +56,7 @@ addEventListener('scroll',active,{passive:true});active()
 const tools=[
  ['Air conditioner capacity','AirVent',['Floor area (m²)','Cooling load (W/m²)'],[35,100],([a,b])=>a*b/1000,'kW','The load shown is an example. Actual capacity depends on ceiling height, sun exposure and insulation.',0],
  ['Cold room volume','Snowflake',['Length (m)','Width (m)','Height (m)'],[5,4,3],([a,b,c])=>a*b*c,'m³','This is the internal volume. To size the refrigeration unit, we also need the product quantity and temperature.',2],
- ['Solar energy output','Sun',['Capacity (kWp)','Annual yield (kWh/kWp)'],[10,1300],([a,b])=>a*b,'kWh/year','The annual yield shown is an example. Replace it with an estimate for your location.',7]
+ ['Solar energy output','Sun',['Capacity (kWp)','Annual yield (kWh/kWp)'],[10,1300],([a,b])=>a*b,'kWh/year','The annual yield shown is an example. Replace it with an estimate for your location.',6]
 ]
 let tool=0,summary=''
 $('toolList').innerHTML=tools.map(([name,ic],i)=>'<button class="tool" data-tool="'+i+'">'+icon(ic)+name+icon('ChevronRight')+'</button>').join('')
