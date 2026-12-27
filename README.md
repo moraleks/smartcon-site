@@ -5,7 +5,9 @@ Bilingual website. Vercel builds main with `npm run build`, serves `dist` and ru
 - Homepage: index.html
 - Services: services/<slug>/index.html eight public URLs, plus English versions in en/services. `saxandzro-qselebi` replaced `saxandzro` and `qselebi`; `vercel.json` redirects the old addresses and `api/account.mjs` maps the old IDs in saved profiles
 - Styles and client scripts: assets/smartcon/base.css, service.css, home.js and one script per service
-- Static photos, icons and Georgian font: see assets/smartcon and LICENSES.txt
+- Footer: `tools/footer.mjs`. The build puts it in place of `<!-- footer -->` in every page and fails when a page has no marker. The service links come from each page's main menu, so change services there.
+- Contact links: `/#contact` and `/#quote` (`/en#...` in English) open the request form on the homepage.
+- Static photos, icons and fonts: see assets/smartcon and LICENSES.txt. All text uses Noto Sans, split into Georgian, Latin and lari files. Only the Smartcon wordmark differs.
 - Serve `dist` to check static pages. Account actions need the server function and Workspace configuration.
 
 ## Accounts

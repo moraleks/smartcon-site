@@ -109,3 +109,10 @@ document.addEventListener('click',e=>{
  if(b.hasAttribute('data-contact'))quote(-1,'',true)
  if(b.hasAttribute('data-tool')){if(modal.open)modal.close();calculator(+b.dataset.tool)}
 })
+// Links to #quote and #contact, also from other pages, open the request form.
+function openRequest(){
+ if(location.hash!=='#quote'&&location.hash!=='#contact')return
+ quote(-1,'',location.hash==='#contact')
+ history.replaceState(null,'',location.pathname+location.search)
+}
+addEventListener('hashchange',openRequest);openRequest()
