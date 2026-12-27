@@ -3,7 +3,7 @@
 Bilingual website. Vercel builds main with `npm run build`, serves `dist` and runs the Node function in `api/account.mjs`.
 
 - Homepage: index.html
-- Services: services/<slug>/index.html using the existing eight public URLs
+- Services: services/<slug>/index.html nine public URLs, plus English versions in en/services
 - Styles and client scripts: assets/smartcon/base.css, service.css, home.js and one script per service
 - Static photos, icons and Georgian font: see assets/smartcon and LICENSES.txt
 - Serve `dist` to check static pages. Account actions need the server function and Workspace configuration.

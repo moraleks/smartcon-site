@@ -5,11 +5,12 @@ const services=[
 ['Heating and air conditioning','AirVent','We consider room size, use and insulation when choosing a room air conditioner, central heating or a multi-zone system.',0],
 ['Ventilation','Wind','Supply and extract ventilation for offices, kitchens and industrial facilities. Share your floor plan and the number of occupants.'],
 ['Refrigeration systems','Snowflake','Commercial refrigerators and cold rooms. We select equipment based on the product, daily throughput and storage temperature.',1],
-['Electrical systems and BMS','Zap','Electrical wiring, distribution boards and building automation. Manage climate, lighting and energy use in one system.'],
+['Electrical systems','Zap','Electrical wiring, distribution boards and lighting. Tell us the floor area and the equipment you plan to connect.'],
 ['Fire alarms','Flame','Fire detection, alarms and low-current systems. Tell us the building type and number of floors so we can review your project.'],
 ['Cabling and networks','Network','Structured cabling, network cabinets and workstation connections. Tell us how many rooms and workstations you have.'],
 ['CCTV and security','Cctv','Cameras, video storage and access control. Tell us which areas you need to secure.'],
-['Solar power systems','Sun','Rooftop and ground-mounted solar panels. For an initial estimate, share your location, available space and annual energy use.',2]
+['Solar power systems','Sun','Rooftop and ground-mounted solar panels. For an initial estimate, share your location, available space and annual energy use.',2],
+['Smart buildings','Building2','Building automation. Heating, ventilation, lighting and energy use managed from one system. Tell us the building type and what you want to control.']
 ]
 const projects=[
 ['Hotel','Climate control · Automation · Security','Individual room temperature controls, ventilation for shared spaces and central building monitoring.'],
@@ -26,7 +27,7 @@ function showSlide(n){
  current=(n+3)%3
  const [a,b,c,img]=slides[current]
  $('home').style.setProperty('--hero','var(--img'+img+')')
- $('intro').innerHTML='<div class="reveal"><div class="eyebrow">Design · Installation · Service</div><h1>'+a+'<br><span>'+b+'</span></h1><p>'+c+'</p><div class="actions"><button class="btn" data-quote="'+['',3,7][current]+'">Request a quote '+icon('ArrowUpRight')+'</button><a class="btn outline" href="#tools" data-tool="'+(current===2?2:0)+'">'+icon('Calculator')+' Calculators</a></div></div>'
+ $('intro').innerHTML='<div class="reveal"><div class="eyebrow">Design · Installation · Service</div><h1>'+a+'<br><span>'+b+'</span></h1><p>'+c+'</p><div class="actions"><button class="btn" data-quote="'+['',8,7][current]+'">Request a quote '+icon('ArrowUpRight')+'</button><a class="btn outline" href="#tools" data-tool="'+(current===2?2:0)+'">'+icon('Calculator')+' Calculators</a></div></div>'
  if(current===0) $('intro').querySelector('h1').classList.add('engineering-title')
  $('current').textContent='0'+(current+1)
  $('bar').style.width=(current+1)*100/3+'%'
@@ -93,10 +94,10 @@ modal.onclick=e=>{if(e.target===modal)modal.close()}
 function detail(i){
  const proj=i>=8,t=proj?projects[i-8]:services[i]
  show(pic(i)+'<div class="kicker">'+(proj?'Sample project':'Services')+'</div><h2 id="dialogTitle">'+t[0]+'</h2><p class="sub">'+t[2]+'</p><button class="btn" id="ask">'+(proj?'Request a similar project':'Request a quote')+icon('ArrowUpRight')+'</button>'+(t[3]!==undefined?'<a class="link" href="#tools" data-tool="'+t[3]+'">Open calculator '+icon('Calculator')+'</a>':''))
- $('ask').onclick=()=>quote(proj?8:i,proj?t[0]+' — '+t[1]:'')
+ $('ask').onclick=()=>quote(proj?services.length:i,proj?t[0]+' — '+t[1]:'')
 }
 function quote(id=-1,note='',call=false){
- show('<div class="kicker">Smartcon</div><h2 id="dialogTitle">'+(call?'Request a call':'Request a quote')+'</h2><form id="lead"><div class="fields"><label class="all">Service<select id="which">'+[...services.map(s=>s[0]),'Multiple systems','I need a consultation'].map((s,i)=>'<option '+((id<0?9:id)===i?'selected':'')+'>'+s+'</option>').join('')+'</select></label><label>City or district<input required placeholder="e.g. Tbilisi" maxlength="70"></label><label>Phone<input type="tel" required placeholder="+995 5XX XX XX XX" pattern="[+0-9 ()\\-]{9,22}" autocomplete="off"></label><label class="all">Additional information<textarea rows="3" id="notes" placeholder="Briefly describe the site"></textarea></label></div><label class="upload">'+icon('Paperclip')+'<span id="filename">Attach a drawing (optional)</span><input type="file" id="drawing" accept=".pdf,.dwg,.dxf,.png,.jpg,.jpeg"></label><p class="quiet">Demo form. Your details and file stay on your device.</p><button class="btn">Submit request '+icon('ArrowRight')+'</button></form>')
+ show('<div class="kicker">Smartcon</div><h2 id="dialogTitle">'+(call?'Request a call':'Request a quote')+'</h2><form id="lead"><div class="fields"><label class="all">Service<select id="which">'+[...services.map(s=>s[0]),'Multiple systems','I need a consultation'].map((s,i)=>'<option '+((id<0?services.length+1:id)===i?'selected':'')+'>'+s+'</option>').join('')+'</select></label><label>City or district<input required placeholder="e.g. Tbilisi" maxlength="70"></label><label>Phone<input type="tel" required placeholder="+995 5XX XX XX XX" pattern="[+0-9 ()\\-]{9,22}" autocomplete="off"></label><label class="all">Additional information<textarea rows="3" id="notes" placeholder="Briefly describe the site"></textarea></label></div><label class="upload">'+icon('Paperclip')+'<span id="filename">Attach a drawing (optional)</span><input type="file" id="drawing" accept=".pdf,.dwg,.dxf,.png,.jpg,.jpeg"></label><p class="quiet">Demo form. Your details and file stay on your device.</p><button class="btn">Submit request '+icon('ArrowRight')+'</button></form>')
  $('notes').value=note
  $('drawing').onchange=e=>$('filename').textContent=e.target.files[0]?.name||'Attach a drawing'
  $('lead').onsubmit=e=>{e.preventDefault();show('<div class="success">'+icon('CircleCheck')+'<h2 id="dialogTitle">Form complete</h2><p class="sub">This is a demo. Your request has not been sent.</p><button class="btn" id="done">Close</button></div>');$('done').onclick=()=>modal.close()}
