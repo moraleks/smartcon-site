@@ -4,7 +4,7 @@
 .trail{display:flex;align-items:center;gap:9px;font-size:13px;color:#cedce6;margin-bottom:clamp(36px,3.3vw,54px)}
 .trail .i{width:13px;color:#8da0af}
 .trail a:hover{color:var(--sky)}
-.intro .eyebrow{color:var(--sky);font:650 13px/1.4 Arial;letter-spacing:.12em}
+.intro .eyebrow{color:var(--sky);font-weight:650;font-size:13px;line-height:1.4;letter-spacing:.12em}
 .eyebrow span{opacity:.6}
 .intro h1{font-size:clamp(37px,3.38vw,56px);line-height:1.22;letter-spacing:-.04em;font-weight:735;margin:15px 0 18px;text-wrap:balance}
 .intro p{max-width:540px;line-height:1.75;color:#deebf3;font-size:clamp(16px,1.12vw,18px)}
@@ -18,7 +18,7 @@
 #scope{padding:68px 0}
 .description ol{list-style:none;counter-reset:n;padding:0;margin:26px 0 0}
 .description li{counter-increment:n;position:relative;border-top:1px solid var(--line);padding:22px 0 22px 54px}
-.description li:before{content:"0"counter(n);position:absolute;left:0;top:23px;display:grid;place-items:center;width:37px;height:37px;border-radius:50%;background:#e4efff;color:#124d99;font:600 14px Arial}
+.description li:before{content:"0"counter(n);position:absolute;left:0;top:23px;display:grid;place-items:center;width:37px;height:37px;border-radius:50%;background:#e4efff;color:#124d99;font-weight:600;font-size:14px;line-height:1}
 .description li p{font-size:15px;color:var(--muted);margin-top:7px;line-height:1.8}
 .description h3{font-size:18px}
 .description details{border-top:1px solid var(--line)}

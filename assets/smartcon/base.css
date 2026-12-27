@@ -1,5 +1,8 @@
 
-@font-face{font-family:Noto;src:url(/assets/smartcon/georgian.woff2) format('woff2');font-weight:100 900;font-display:swap}
+/* Noto Sans in three files: Georgian, Latin with digits and punctuation, and the lari sign */
+@font-face{font-family:Noto;src:url(/assets/smartcon/georgian.woff2) format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0589,U+10A0-10FF,U+1C90-1CBF,U+2D00-2D2F}
+@font-face{font-family:Noto;src:url(/assets/smartcon/latin.woff2) format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Noto;src:url(/assets/smartcon/lari.woff2) format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+20BE}
 
 :root{--img0:url(/assets/smartcon/photo-0.webp);--img1:url(/assets/smartcon/photo-1.webp);--img2:url(/assets/smartcon/photo-2.webp);--img3:url(/assets/smartcon/photo-3.webp);--img4:url(/assets/smartcon/photo-4.webp);--img5:url(/assets/smartcon/photo-5.webp);--img6:url(/assets/smartcon/photo-6.webp);--img7:url(/assets/smartcon/photo-7.webp);--img8:url(/assets/smartcon/photo-8.webp);--img9:url(/assets/smartcon/photo-9.webp);--img10:url(/assets/smartcon/photo-10.webp);--img11:url(/assets/smartcon/photo-11.webp);--img12:url(/assets/smartcon/photo-12.webp);--imgH:url(/assets/smartcon/photo-H.webp);--ink:#0a2137;--blue:#155bb1;--sky:#78baff;--muted:#526577;--line:#dce5ef;--pale:#f3f7fc;--rad:14px}
 
@@ -65,7 +68,7 @@ nav{gap:clamp(17px,2.45vw,46px);height:100%}
 .hero p{font-size:clamp(16px,1.25vw,20px);max-width:550px;color:#edf3f8;line-height:1.78}
 .actions{margin-top:32px;gap:14px;flex-wrap:wrap}
 .controls{position:absolute;bottom:31px;width:100%}
-.step{font:600 14px Arial;letter-spacing:.04em;gap:14px}
+.step{font-weight:600;font-size:14px;letter-spacing:.04em;gap:14px}
 .step span{opacity:.72;font-weight:400}
 .progress{height:2px;background:#ffffff47;width:108px}
 .progress b{display:block;background:var(--sky);width:33.33%;height:100%;transition:width .25s}
@@ -125,13 +128,19 @@ details[open] .i{transform:rotate(45deg)}
 details p{padding-bottom:20px;color:var(--muted)}
 .faq{align-items:start}
 
-.contact{background:var(--ink);color:white}
-.contact .sub{color:#c5d4df;max-width:500px}
-.contact .actions{margin-top:0}
-.contact .kicker{color:var(--sky)}
-footer{padding:28px 0;font-size:13px;color:#456070}
-footer .logo{color:var(--ink);font-size:25px}
-footer .logo svg{width:34px}
+.site-footer{background:var(--ink);color:#d3e0eb;font-size:15px;line-height:1.6;padding:52px 0 34px}
+.site-footer .logo{color:white;font-size:29px}
+.site-footer .logo svg{width:38px}
+.site-footer a:hover{color:var(--sky)}
+.footer-top{display:flex;align-items:center;justify-content:space-between;gap:24px 40px;padding-bottom:36px}
+.footer-top p{max-width:430px;color:inherit;font-size:inherit}
+.footer-links{display:grid;grid-template-columns:2.35fr 1fr 1.2fr 1.2fr;gap:36px 32px;padding:38px 0 42px;border:solid #ffffff2b;border-width:1px 0}
+.site-footer h2{font-size:16px;font-weight:650;line-height:1.5;letter-spacing:0;color:white;margin:0 0 14px}
+.site-footer ul{list-style:none;margin:0;padding:0}
+.site-footer li{break-inside:avoid}
+.site-footer li a{display:inline-block;padding:5px 0;overflow-wrap:anywhere}
+.footer-services ul{columns:2;column-gap:32px}
+.footer-end{display:flex;flex-wrap:wrap;gap:8px 32px;padding:24px 230px 0 0;font-size:13px;color:#a9bccc}
 .mobilebar{display:none}
 .consultant-link{display:flex;align-items:center;gap:10px;background:#1055ae;color:white;font-weight:600;font-size:14px;padding:14px 20px;border-radius:32px;position:fixed;bottom:24px;right:24px;z-index:9;box-shadow:0 6px 24px #02285140;border:1px solid #ffffff59}
 .consultant-link:hover{background:#073d83;transform:translateY(-2px)}
@@ -185,7 +194,6 @@ body:has(dialog[open]){overflow:hidden}
 .fields label{font-size:13px}
 .box{padding:21px}
 .thirds .cardbody{font-size:16px}
-.contact .row{align-items:flex-start;flex-direction:column}
 .process{gap:13px}
 .hero:after{background:linear-gradient(90deg,#041627ed,#061d35a3 53%,#061a3124),linear-gradient(0deg,#04162880,transparent 35%)}
 }
@@ -220,12 +228,6 @@ section.block,.block#services{padding:46px 0}
 .cardicon{width:36px;height:36px;top:10px;left:10px;font-size:15px}
 .aboutimg{min-height:260px;aspect-ratio:1.5}
 .tools{margin-top:15px}
-.contact .actions{width:100%}
-.contact .btn{flex:1;min-width:165px}
-.contact .wrap{gap:25px}
-footer{padding:24px 0 92px}
-footer .row{flex-wrap:wrap;gap:10px}
-footer small{width:100%;order:3}
 .mobilebar{display:flex;position:fixed;bottom:0;width:100%;padding:9px 5% calc(9px + env(safe-area-inset-bottom));background:white;gap:8px;z-index:10;box-shadow:0 -5px 14px #0a213713}
 .mobilebar .btn{min-height:46px;padding:0 10px;font-size:13px;gap:8px;flex:1}
 .pad{padding:26px 20px}
@@ -294,7 +296,7 @@ footer small{width:100%;order:3}
 .calcIndex a{padding:9px 2px;display:flex;gap:10px;justify-content:space-between;align-items:center;font-size:14px}
 .calcIndex a:hover{color:var(--blue)}
 
-.language{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;min-width:44px;font:600 13px/1 Arial,sans-serif;letter-spacing:.02em;color:var(--blue);flex:none}
+.language{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;min-width:44px;font-weight:600;font-size:13px;line-height:1;letter-spacing:.02em;color:var(--blue);flex:none}
 .language svg{width:17px;height:17px}
 .language:hover{color:#0c3b7a}
 @media(min-width:1021px) and (max-width:1380px){.top{gap:8px}.top nav{gap:clamp(13px,1.45vw,20px)}}
@@ -347,3 +349,15 @@ html[lang="ka"] .hero .engineering-title{--title-scale:.64}
 @media(max-width:1190px){#servicesGrid .card:last-child .pic{width:calc((100% - 45px)/4)}}
 @media(max-width:1020px){#servicesGrid .card:last-child .pic{width:calc(50% - 6px)}}
 #servicesGrid small{color:var(--muted);display:block;font-size:13px;font-weight:450;margin-top:5px}
+
+/* Georgian has no capitals in running text: uppercase swaps in differently drawn letters */
+html[lang="ka"] :is(.kicker,.eyebrow){text-transform:none;letter-spacing:.01em}
+
+@media(max-width:1120px){.footer-links{grid-template-columns:repeat(3,1fr)}.footer-services{grid-column:1/-1}}
+@media(max-width:760px){
+ .site-footer{padding:38px 0 calc(140px + env(safe-area-inset-bottom))}
+ .footer-top{flex-direction:column;align-items:flex-start;padding-bottom:28px}
+ .footer-links{grid-template-columns:1fr 1fr;gap:30px 20px;padding:28px 0 32px}
+ .footer-end{padding-right:0}
+}
+@media(max-width:520px){.site-footer{font-size:14px}.footer-services ul{columns:1}}
