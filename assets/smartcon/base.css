@@ -142,8 +142,8 @@ details p{padding-bottom:20px;color:var(--muted)}
 .footer-services ul{columns:2;column-gap:32px}
 .footer-end{display:flex;flex-wrap:wrap;gap:8px 32px;padding:24px 230px 0 0;font-size:13px;color:#a9bccc}
 .mobilebar{display:none}
-.consultant-link{display:flex;align-items:center;gap:10px;background:#1055ae;color:white;font-weight:600;font-size:14px;padding:14px 20px;border-radius:32px;position:fixed;bottom:24px;right:24px;margin-bottom:var(--covered,0px);z-index:9;box-shadow:0 6px 24px #02285140;border:1px solid #ffffff59}
-.consultant-link:hover{background:#073d83;transform:translateY(-2px)}
+.consultant-link{display:flex;align-items:center;gap:10px;background:#ff7a1a;color:#1d1208;font-weight:600;font-size:14px;padding:14px 20px;border-radius:32px;position:fixed;bottom:24px;right:24px;margin-bottom:var(--covered,0px);z-index:9;box-shadow:0 6px 24px #7a320047;border:1px solid #ffffff8c}
+.consultant-link:hover{background:#ff8f3d;transform:translateY(-2px)}
 .consultant-link .i{width:22px;height:22px}
 @media(max-width:760px){.consultant-link{bottom:calc(74px + env(safe-area-inset-bottom));right:5%;font-size:12px;padding:11px 14px;gap:7px}}
 
