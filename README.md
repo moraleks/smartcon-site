@@ -46,6 +46,12 @@ The older tools/build.py generator and assets/site.* belong to the previous desi
 - Each save appends the whole list to the `Prices` tab, which is created on the first save. The last row is current. To go back, delete the rows after the wanted one. Until the first save, the empty starting list in `lib/estimate.mjs` is used.
 - Sources: air changes, 10% margin, 16/18 running hours, 13° ground and the sun allowance from Heatcraft's load tables; food properties from the NZIFST tables; respiration from Kader. Stock (200 kg/m³), daily intake (10%), door factors, the fan and defrost share, and working hours are assumptions to be confirmed by an engineer. Freezer results are 5–26% above Heatcraft's selection table; chilled rooms have not been compared.
 
+## Privacy page
+
+- `konfidencialuroba/index.html` and `en/privacy/index.html` describe what the site really collects, who receives it and for how long. The footer, request forms, registration, phone form and chat link to them.
+- Update both when a change adds a form field, stored data, a cookie, a retention period or an outside service, and change the date at the top.
+- Text in `<mark>` is a detail that only the owner can supply. Do not publish the pages while any remains.
+
 ## Analytics
 
 - `assets/smartcon/analytics.js` holds the Google Analytics measurement ID and is loaded by every public page. It runs only on smartcon.ge. Add its script tag to new pages.

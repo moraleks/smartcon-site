@@ -49,6 +49,7 @@ textarea{border:0;resize:none;min-width:0;flex:1;background:white;outline:0;padd
 form button{display:grid;place-items:center;height:38px;width:38px;flex:none;border-radius:12px;background:#135cbb;color:white}
 form button:disabled{background:#e4eaf1;color:#788b9e;opacity:1}
 p{font-size:11px;line-height:1.45;color:#526577;margin:10px 2px 0}
+p a{text-decoration:underline}
 @media(max-width:500px){:host{--edge:8px}.top{padding:13px 12px 15px}.identity strong{font-size:14px}.tools{font-size:11px}}
 @media(max-height:520px){.top{padding:6px 10px 9px}.identity span{display:none}.bottom{padding:6px 10px}.tools{padding:5px 12px}p{margin-top:6px;font-size:10px}}
 /* Cabinet chat: orange, beside the page on wide screens and a popup on narrow ones */

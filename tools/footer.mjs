@@ -6,7 +6,7 @@ const words = {
     company: 'კომპანია', about: 'ჩვენ შესახებ', projects: 'პროექტები', blog: 'ბლოგი', news: 'სიახლეები',
     online: 'ონლაინ', tools: 'კალკულატორები', coldroom: 'სამაცივრო საკნის კალკულატორი', chat: 'SmartAI კონსულტანტი', account: 'პირადი კაბინეტი',
     contact: 'კონტაქტი', quote: 'ფასის მოთხოვნა', call: 'კონსულტაცია', faq: 'ხშირად დასმული კითხვები',
-    rights: 'ყველა უფლება დაცულია.', note: 'ფოტოები და პროექტები საილუსტრაციოა', top: 'ზემოთ'
+    rights: 'ყველა უფლება დაცულია.', privacy: ['/konfidencialuroba', 'კონფიდენციალურობა'], note: 'ფოტოები და პროექტები საილუსტრაციოა', top: 'ზემოთ'
   },
   en: {
     home: '/en', lead: 'Design, installation and servicing of engineering systems for homes and businesses.',
@@ -14,7 +14,7 @@ const words = {
     company: 'Company', about: 'About us', projects: 'Projects', blog: 'Blog', news: 'News',
     online: 'Online', tools: 'Calculators', coldroom: 'Cold-room calculator', chat: 'SmartAI consultant', account: 'My account',
     contact: 'Contact', quote: 'Request a quote', call: 'Consultation', faq: 'Frequently asked questions',
-    rights: 'All rights reserved.', note: 'Photos and projects are for illustration only', top: 'Back to top'
+    rights: 'All rights reserved.', privacy: ['/en/privacy', 'Privacy'], note: 'Photos and projects are for illustration only', top: 'Back to top'
   }
 }
 
@@ -45,6 +45,6 @@ ${column(t.company, [[section('about'), t.about], [section('projects'), t.projec
 ${column(t.online, [[section('tools'), t.tools], [t.home + '/account#coldroom', t.coldroom], [t.home + '/account#chat', t.chat], [t.home + '/account', t.account]])}
 ${column(t.contact, [[quote, t.quote], [section('contact'), t.call], [section('faq'), t.faq], ['mailto:info@smartcon.ge', 'info@smartcon.ge']])}
 </div>
-<div class="footer-end"><span>© ${new Date().getFullYear()} Smartcon. ${t.rights}</span><span>${t.note}</span>${top}</div>
+<div class="footer-end"><span>© ${new Date().getFullYear()} Smartcon. ${t.rights}</span><a href="${t.privacy[0]}">${t.privacy[1]}</a><span>${t.note}</span>${top}</div>
 </div></footer>`
 }
