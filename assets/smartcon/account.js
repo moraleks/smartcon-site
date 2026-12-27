@@ -6,11 +6,12 @@ const services = [
   ['kondicireba','heating-air-conditioning','გათბობა და კონდიცირება','Heating and air conditioning'],
   ['ventilacia','ventilation','ვენტილაცია','Ventilation'],
   ['samacivro','commercial-refrigeration','სამაცივრე სისტემები','Refrigeration systems'],
-  ['eleqtroba','electrical-bms','ელექტროობა და BMS','Electrical systems and BMS'],
+  ['eleqtroba','electrical-bms','ელექტროობა','Electrical systems'],
   ['saxandzro','fire-alarms','სახანძრო სიგნალიზაცია','Fire alarms'],
   ['qselebi','structured-cabling','კაბელირება და ქსელები','Cabling and networks'],
   ['videokamerebi','cctv-security','ვიდეომეთვალყურეობა და უსაფრთხოება','CCTV and security'],
-  ['mzis-sadgurebi','solar-power','მზის ელექტროსადგურები','Solar power systems']
+  ['mzis-sadgurebi','solar-power','მზის ელექტროსადგურები','Solar power systems'],
+  ['chkviani-shenobebi','smart-buildings','ჭკვიანი შენობები','Smart buildings']
 ]
 const $ = id => document.getElementById(id)
 const panel = $('panel')

@@ -9,7 +9,7 @@ async function verifier(password, salt = randomBytes(16).toString('hex')) {
 }
 import { consult, prompt } from '../lib/consultant.mjs'
 
-const services = new Set(['kondicireba','ventilacia','samacivro','eleqtroba','saxandzro','qselebi','videokamerebi','mzis-sadgurebi'])
+const services = new Set(['kondicireba','ventilacia','samacivro','eleqtroba','saxandzro','qselebi','videokamerebi','mzis-sadgurebi','chkviani-shenobebi'])
 // Georgian mobiles may omit the country code; other countries need it.
 export function mobile(text) {
   if (typeof text !== 'string' || text.length > 24) return ''
