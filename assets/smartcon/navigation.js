@@ -27,6 +27,17 @@
   consultant.append(english ? 'Ask SmartAI' : 'ჰკითხეთ SmartAI-ს')
   // The account pages have their own way into the chat.
   if (!document.body.classList.contains('account-page')) document.body.append(consultant)
+  // Some phone browsers draw their toolbar over the bottom of the page. Lift the chat button above it,
+  // as the chat popup does. A larger gap is the keyboard, where the button should stay out of the way.
+  const view = window.visualViewport
+  function lift() {
+    const covered = window.innerHeight - view.height - view.offsetTop
+    document.documentElement.style.setProperty('--covered', (view.scale === 1 && covered > 0 && covered < 160 ? covered : 0) + 'px')
+  }
+  if (view) {
+    lift()
+    for (const type of ['resize','scroll']) view.addEventListener(type, lift)
+  }
   const toggle = byId('toggle')
   const menus = [byId('serviceMenu'), byId('mediaMenu')]
   const panel = button => byId(button.getAttribute('aria-controls'))
