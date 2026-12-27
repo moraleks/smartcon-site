@@ -141,3 +141,6 @@ section.block.scope{padding:68px 0}
 .scope.tint .estimate{background:white}
 .include+.include{margin-top:8px}
 @media(max-width:760px){section.block.scope{padding:36px 0}#network-calc{scroll-margin-top:4px}}
+.symbol.second{left:calc(50% - 29px)}
+@media(max-width:1020px){.symbol.second{left:calc(50% - 23px)}}
+@media(max-width:760px){.symbol.first{right:calc(50% + 16px)}.symbol.second{left:auto}}

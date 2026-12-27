@@ -340,3 +340,9 @@ html[lang="ka"] .hero .engineering-title{--title-scale:.64}
 @media(max-width:520px){.top .account-link{width:36px;height:36px}.top .menu{width:36px;flex:none}}
 @media(max-width:410px){header .top{width:96%;gap:3px}.top .logo{font-size:22px;gap:2px}.top .logo svg{width:26px}}
 @media(max-width:340px){.top .account-link{display:none}}
+
+/* Fire alarms and networks: the second icon marks the network half of the photo */
+.cardicon.second{left:calc(50% + 16px)}
+@media(max-width:760px){.cardicon.second{left:calc(50% + 10px)}}
+@media(max-width:520px){.cardicon.second{left:calc(50% + 8px)}}
+.dropdown .also{margin-left:-5px}
