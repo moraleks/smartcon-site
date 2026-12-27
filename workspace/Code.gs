@@ -8,8 +8,8 @@ const SESSION = 400 * 24 * HOUR // browsers cap cookies at 400 days; renewed as 
 // Run once from the editor as the owner: grants access and writes the column headings.
 function setup() {
   MailApp.getRemainingDailyQuota()
-  SpreadsheetApp.openById(BOOK).getSheetByName('Accounts').getRange(1, 1, 1, 10).setValues([[
-    'ელფოსტა', 'სახელი', 'მომსახურებები', 'რეგისტრაცია (UTC)', 'ბოლო შესვლა (UTC)', 'ანგარიშის ID', 'სესიების ჰეშები', 'Password verifier', 'ტელეფონი', 'ტელეფონი დადასტურდა (UTC)'
+  SpreadsheetApp.openById(BOOK).getSheetByName('Accounts').getRange(1, 1, 1, 11).setValues([[
+    'ელფოსტა', 'სახელი', 'მომსახურებები', 'რეგისტრაცია (UTC)', 'ბოლო შესვლა (UTC)', 'ანგარიშის ID', 'სესიების ჰეშები', 'Password verifier', 'ტელეფონი', 'ტელეფონი დადასტურდა (UTC)', 'როლი'
   ]])
 }
 
@@ -55,7 +55,7 @@ function challenge_(q, now) {
 
   if (!(Number(properties.getProperty('cleanup')) > now)) {
     const entries = properties.getProperties()
-    Object.keys(entries).filter(k => /^(mail|ip|pwip|pwmail)-/.test(k)).forEach(k => {
+    Object.keys(entries).filter(k => /^(mail|ip|pwip|pwmail|est)-/.test(k)).forEach(k => {
       if (JSON.parse(entries[k]).expires <= now) properties.deleteProperty(k)
     })
     properties.setProperty('cleanup', String(now + HOUR))
@@ -124,12 +124,12 @@ function process_(q, now) {
   if (!match && q.action === 'passwordLogin') return {error:'credentials'}
   if (!match && !login) return {error:'session'}
   const columns = sheet.getMaxColumns()
-  if (columns < 10) sheet.insertColumnsAfter(columns,10 - columns)
+  if (columns < 11) sheet.insertColumnsAfter(columns,11 - columns)
   const row = match ? match.getRow() : count + 2
   if (row > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), 100)
-  const range = sheet.getRange(row, 1, 1, 10)
+  const range = sheet.getRange(row, 1, 1, 11)
   const stamp = new Date(now).toISOString()
-  const values = match ? range.getValues()[0] : [q.email, '', '', stamp, stamp, Utilities.getUuid(), '[]','','','']
+  const values = match ? range.getValues()[0] : [q.email, '', '', stamp, stamp, Utilities.getUuid(), '[]','','','','']
   if (byEmail && values[0] !== q.email) throw Error()
   if (lookup) return {ok:true,verifier:values[7] || ''}
   if (reset || register || q.action === 'createPassword') {
@@ -169,6 +169,7 @@ function process_(q, now) {
       sheet.getRange(row, 7).setValue(JSON.stringify(sessions))
     }
     if (chat) return conversations_(q, now, 'u:' + values[5], values[5])
+    if (['estimate','prices','savePrices'].includes(q.action)) return prices_(q, now, values)
     if (q.action === 'logout') {
       sheet.getRange(row, 7).setValue(JSON.stringify(sessions.filter(s => s.hash !== q.session)))
       return {ok:true}
@@ -200,7 +201,37 @@ function process_(q, now) {
   }
   return {ok:true, id:values[5], email:values[0], name:values[1], services:values[2] ? values[2].split(', ') : [],
     phone:String(values[8] || ''),phoneVerified:!!values[9],
-    hasPassword:!!values[7],canCreatePassword:!values[7] && sessions.some(s=>s.hash === q.session && s.setupUntil > now)}
+    admin:values[10] === 'admin',hasPassword:!!values[7],canCreatePassword:!values[7] && sessions.some(s=>s.hash === q.session && s.setupUntil > now)}
+}
+
+// Each save adds a row to the Prices tab. The last row is the current list and older rows are its history.
+// Visitors never receive the list: the server uses it and returns the total.
+function prices_(q, now, values) {
+  const admin = values[10] === 'admin'
+  if (q.action !== 'estimate') {
+    if (!admin) return {error:'admin'}
+  } else {
+    if (values[5] !== q.account) return {error:'session'}
+    if (!values[8]) return {error:'phone'}
+    // The daily limit slows down attempts to work out single prices from many estimates.
+    const store = PropertiesService.getScriptProperties()
+    const key = 'est-' + values[5]
+    let item = JSON.parse(store.getProperty(key) || '{}')
+    if (!(item.expires > now)) item = {count:0,expires:now + 24 * HOUR}
+    if (!admin && item.count >= 30) return {error:'limit'}
+    item.count++
+    store.setProperty(key,JSON.stringify(item))
+  }
+  const book = SpreadsheetApp.openById(BOOK)
+  const sheet = book.getSheetByName('Prices')
+  const last = sheet ? sheet.getLastRow() : 0
+  const [version,,list] = last ? sheet.getRange(last,1,1,3).getValues()[0] : [0,'','']
+  if (q.action !== 'savePrices') return {ok:true,version:Number(version),items:list ? JSON.parse(list) : null}
+  if (q.version !== Number(version)) return {error:'stale'}
+  if (!Array.isArray(q.items)) return {error:'invalid'}
+  // Literal JSON always starts with a bracket, so names cannot become formulas.
+  ;(sheet || book.insertSheet('Prices')).appendRow([now,values[5],JSON.stringify(q.items)])
+  return {ok:true,version:now}
 }
 
 // Both phases run under the same script-wide lock as account verification.

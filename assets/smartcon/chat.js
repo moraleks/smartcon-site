@@ -235,7 +235,7 @@ function createChat({parent,onToggle} = {}) {
   }
   if (parent) dockWidth.addEventListener('change',resized)
   let quiet = false
-  get('link').onload = () => {loaded = true;reveal(quiet)}
+  get('link').onload = () => {loaded = true;if (!quiet || beside()) reveal(quiet)}
   ;(parent || document.body).append(host)
   return {
     open(el) {
@@ -246,8 +246,8 @@ function createChat({parent,onToggle} = {}) {
     },
     dock(el) {
       trigger = el
-      if (!beside()) return
       quiet = true
+      if (!beside()) return
       reveal(true)
       if (!data) request('chat')
     },

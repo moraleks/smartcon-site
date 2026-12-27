@@ -11,7 +11,7 @@ Bilingual website. Vercel builds main with `npm run build`, serves `dist` and ru
 ## Accounts
 
 - Visitors register with an email and password; a code sent to that email activates the account. They sign in with the email and password. The password is held only in the page until the code is confirmed. Confirming a registration for an existing email replaces its password and signs out its other sessions. Run `npm test` for offline tests with simulated Google services.
-- The private Accounts sheet stores email, name, services, creation and last login timestamps, user ID and session hashes in columns A–G. Column H holds the optional salted PBKDF2-SHA256 verifier, column I the phone number and column J the time it was verified. Keep that order and restrict access to the owner.
+- The private Accounts sheet stores email, name, services, creation and last login timestamps, user ID and session hashes in columns A–G. Column H holds the optional salted PBKDF2-SHA256 verifier, column I the phone number and column J the time it was verified, and column K the role. Keep that order and restrict access to the owner.
 - The API still accepts the older code-only sign-in (`send`, `verify`, `createPassword`), which the pages no longer offer. Password changes require a dedicated recovery code. Recovery invalidates all sessions for that account. Passwords need at least six characters. Password sign-in allows eight attempts per email and 30 per source per 15 minutes.
 - The Apps Script project "Smartcon Accounts" in the info@smartcon.ge Drive uses `workspace/Code.gs`. For a new spreadsheet, add an `Accounts` tab and run `setup` once in the script editor. Its deployed copy has the spreadsheet ID and SHA-256 hexadecimal digest of the random server key in place of the two placeholders. Deploy as the owner, info@smartcon.ge. Only requests carrying the server key are processed.
 - Vercel production secrets are `SMARTCON_WORKSPACE_URL` (the Google web app /exec URL) and `SMARTCON_WORKSPACE_KEY` (a random 32-byte key encoded as 64 hex characters). Keep these out of client assets, logs and version control. Update the existing Google deployment when the script changes.
@@ -24,8 +24,12 @@ The older tools/build.py generator and assets/site.* belong to the previous desi
 ## Cold-room calculator
 
 - `assets/smartcon/coldroom.js` holds the heat-load calculation. The refrigeration service pages show an approximate capacity range from the room size and product. The detailed calculator at `/account#coldroom` (`coldroom-detail.js`) opens after sign-in and needs a phone number on the account.
-- The gate is in the page: the formula itself is public client code. Keep prices out of these files. Return them from the API to signed-in accounts when they are added.
+- The gate is in the page: the formula itself is public client code. Keep prices out of these files.
 - A phone number is required after registration. It is stored unverified. Column J is empty until a verification step is added, and changing the number clears it. Deploy `workspace/Code.gs` before the site, because the older script rejects the `phone` action.
+- Cost estimate: signed-in accounts with a phone number can request one. `api/account.mjs` checks the inputs, reads the price list and returns item names, quantities and one rounded total (`lib/estimate.mjs`), never prices or percentages. Each account gets 30 estimates a day.
+- When a needed price is empty, no listed size is big enough or the product freezes in the room, the page says an engineer will price it.
+- Administrators edit prices and items at `/account#prices` (`prices.js`). An account is an administrator when column K of its row in the Accounts tab says `admin`. Only someone with access to the spreadsheet can set it, and the Apps Script checks it on every price request.
+- Each save appends the whole list to the `Prices` tab, which is created on the first save. The last row is current. To go back, delete the rows after the wanted one. Until the first save, the empty starting list in `lib/estimate.mjs` is used.
 - Sources: air changes, 10% margin, 16/18 running hours, 13° ground and the sun allowance from Heatcraft's load tables; food properties from the NZIFST tables; respiration from Kader. Stock (200 kg/m³), daily intake (10%), door factors, the fan and defrost share, and working hours are assumptions to be confirmed by an engineer. Freezer results are 5–26% above Heatcraft's selection table; chilled rooms have not been compared.
 
 ## Analytics
