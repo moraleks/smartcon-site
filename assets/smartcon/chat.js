@@ -34,7 +34,9 @@ export function closeChat() {
 
 // Never restore a previous account's messages from a cached page or another tab.
 window.addEventListener('pagehide', closeChat)
-if (typeof BroadcastChannel === 'function') {
+// Account pages manage the chat themselves: this event also reaches the page that sent it,
+// where it would close the cabinet's new chat right after sign-in.
+if (typeof BroadcastChannel === 'function' && !document.body.classList.contains('account-page')) {
   const accountEvents = new BroadcastChannel('smartcon-account')
   accountEvents.onmessage = closeChat
 }
