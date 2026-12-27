@@ -5,6 +5,14 @@ const OWNER = 'info@smartcon.ge'
 const HOUR = 3600000
 const SESSION = 400 * 24 * HOUR // browsers cap cookies at 400 days; renewed as the visitor returns
 
+// Run once from the editor as the owner: grants access and writes the column headings.
+function setup() {
+  MailApp.getRemainingDailyQuota()
+  SpreadsheetApp.openById(BOOK).getSheetByName('Accounts').getRange(1, 1, 1, 8).setValues([[
+    'ელფოსტა', 'სახელი', 'მომსახურებები', 'რეგისტრაცია (UTC)', 'ბოლო შესვლა (UTC)', 'ანგარიშის ID', 'სესიების ჰეშები', 'Password verifier'
+  ]])
+}
+
 function doPost(event) {
   const output = value => ContentService.createTextOutput(JSON.stringify(value)).setMimeType(ContentService.MimeType.JSON)
   try {
