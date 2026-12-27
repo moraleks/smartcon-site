@@ -24,7 +24,7 @@
     openChat(consultant)
   }
   consultant.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-6 4zM7 9h10M7 13h6"/></svg>'
-  consultant.append(english ? 'Ask SmartAI' : 'ჰკითხეთ სმარტაის')
+  consultant.append(english ? 'Ask SmartAI' : 'ჰკითხეთ SmartAI-ს')
   // The account pages have their own way into the chat.
   if (!document.body.classList.contains('account-page')) document.body.append(consultant)
   const toggle = byId('toggle')
