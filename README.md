@@ -55,8 +55,18 @@ The older tools/build.py generator and assets/site.* belong to the previous desi
 
 - `assets/smartcon/account.js` draws the left menu, the content and the chat after sign-in. To add a section, extend `sections` and the routes in `home()`. List only sections that work.
 - Account pages carry their own copy of the public header. When the main menu changes, update `account/index.html` and `en/account/index.html` too.
-- Routes are `#overview`, `#coldroom`, `#profile` and `#chat`. A signed-in visitor without a phone number sees the phone form first.
+- Routes are `#overview`, `#coldroom`, `#documents`, `#profile` and `#chat`, plus `#prices` and `#files` for administrators. A signed-in visitor without a phone number sees the phone form first.
 - The consultant is called SmartAI in both languages. In the cabinet it uses orange styles and stays beside the content from 1180px wide. On narrower screens it opens as a popup from the menu. On public pages it keeps the blue styles.
+
+## Customer documents
+
+- At `/account#documents` customers create projects and upload files into them. At `/account#files` an administrator sees which customer sent what. The page code is in `documents.js`, the server in `api/documents.mjs` and the storage rules in `workspace/Files.gs`.
+- Files are stored in the info@smartcon.ge Drive: `Smartcon - მომხმარებლების დოკუმენტები` / customer email / project. The `Projects` and `Files` tabs of the spreadsheet record who owns what. A folder can be moved or renamed in Drive. Do not share these folders by link.
+- The Apps Script checks the session and owner on every request, including each piece of a download. The Google token never leaves the script. The page holds only an encrypted ticket, valid for one file, size and session.
+- Vercel accepts 4.5 MB per request, so files travel in 4 MB pieces through a Drive resumable upload. An interrupted upload continues from the last piece while the page stays open.
+- Limits: 50 MB per file, 500 MB, 200 files and 30 projects per account, 1000 MB of uploads per account in 24 hours, 500 GB in total. Accepted: PDF, DWG, DXF, JPG, PNG, WEBP, HEIC, DOC, DOCX, XLS, XLSX. The server compares the first bytes with the extension. Files are always sent as downloads.
+- Deleting a file or project moves it to the Drive trash, where it stays for 30 days.
+- The Apps Script project needs both script files and `workspace/appsscript.json`. That file lists every permission the script has, so add new ones there. `drive.file` covers only files the script created. Deploy the script before the site.
 
 ## AI consultations
 
