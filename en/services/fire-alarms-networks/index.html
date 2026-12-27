@@ -89,7 +89,7 @@
 <div class="wrap layout">
 <div class="requestInfo"><div class="kicker">Fire alarms and networks</div>
 <h2>Request a quote</h2>
-<p class="sub">Tell us the building type and the number of floors and workstations. If you have a design, attach the plans and equipment list.</p>
+<p class="sub">Tell us the building type and the number of floors and workstations. If you have a design, email us the plans and equipment list.</p>
 <div class="contextPic" style="background-image:var(--img13)" role="img" aria-label="Smoke detector and network cables"></div>
 </div>
 <form class="box" id="order" novalidate autocomplete="off">
@@ -101,9 +101,7 @@
 <label>Phone *<input required type="tel" id="tel" maxlength="24" placeholder="+995 5XX XX XX XX" autocomplete="tel"></label>
 <label class="all">Building type<select id="building"><option>To be confirmed</option><option>Apartment or house</option><option>Hotel</option><option>Shop</option><option>Café or restaurant</option><option>Office</option><option>Warehouse</option><option>Industrial facility</option><option>Other</option></select></label>
 <label class="all">Additional information<textarea id="notes" rows="3" maxlength="3000" placeholder="Briefly describe your project"></textarea></label></div>
-<label class="upload"><i data-i="Paperclip"></i><span id="fileLabel">Attach a drawing or photo</span><input id="file" type="file" accept=".pdf,.dwg,.dxf,.png,.jpg,.jpeg,.webp"></label>
-<p class="quiet">Demo form. Your details and file stay on your device. You can save the completed request as a text file.</p>
-<button class="btn" type="submit">Prepare request <i data-i="ArrowRight"></i></button>
+<button class="btn" type="submit">Send request <i data-i="ArrowRight"></i></button>
 </form>
 </div></section>
 <section class="block"><div class="wrap"><div class="row sectionhead"><h2>Related services</h2><a class="link" href="/en#services">All services <i data-i="ArrowRight"></i></a></div>
@@ -112,11 +110,10 @@
 <!-- footer -->
 <div class="mobilebar"><a href="#calc" class="btn navy"><i data-i="Calculator"></i> Calculator</a><a class="btn" href="#quote">Request a quote <i data-i="ArrowUpRight"></i></a></div>
 <dialog id="modal" aria-labelledby="dialogTitle"><button class="circle close" aria-label="Close" id="close"><i data-i="X"></i></button>
-<div class="pad"><div class="kicker">Smartcon</div><h2 id="dialogTitle">Your request</h2><div id="review"></div><p class="quiet">This is a demo. Your request has not been sent. The saved text includes only the name of the attachment.</p>
-<a class="btn" id="download" download="Smartcon-fire-networks.txt">Save (.txt) <i data-i="Download"></i></a>
-<button class="link" id="edit">Edit</button></div>
+<div class="pad"><div class="success"><svg class="i" aria-hidden="true"><use href="#iCircleCheck"/></svg><h2 id="dialogTitle"></h2><p class="sub" id="thanks"></p><button class="btn" id="done">Close</button></div></div>
 </dialog>
 
+<script src="/assets/smartcon/request.js"></script>
 <script src="/assets/smartcon/saxandzro-qselebi.js"></script>
 <script src="/assets/smartcon/navigation.js"></script>
 <script src="/assets/smartcon/language.js"></script>
