@@ -21,13 +21,14 @@ function doPost(event) {
     if (!q.key || hash_(q.key) !== KEY_HASH || Session.getEffectiveUser().getEmail() !== OWNER) throw Error()
     const lock = LockService.getScriptLock()
     if (!lock.tryLock(8000)) return output({error:'limit'})
+    let result
     try {
-      const result = process_(q, Date.now())
+      result = process_(q, Date.now())
       SpreadsheetApp.flush()
-      return output(result)
     } finally {
       lock.releaseLock()
     }
+    return output(result.drive ? transfer_(result) : result)
   } catch {
     return output({error:'unavailable'})
   }
@@ -170,6 +171,7 @@ function process_(q, now) {
     }
     if (chat) return conversations_(q, now, 'u:' + values[5], values[5])
     if (['estimate','prices','savePrices'].includes(q.action)) return prices_(q, now, values)
+    if (q.action.startsWith('doc')) return documents_(q, now, values)
     if (q.action === 'logout') {
       sheet.getRange(row, 7).setValue(JSON.stringify(sessions.filter(s => s.hash !== q.session)))
       return {ok:true}

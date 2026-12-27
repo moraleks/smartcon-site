@@ -21,16 +21,16 @@ export function mobile(text) {
   const number = text.trim().replace(/[\s().-]/g,'').replace(/^00/,'+').replace(/^5(?=\d{8}$)/,'+9955').replace(/^995(?=5\d{8}$)/,'+995')
   return /^\+(?:9955\d{8}|(?!995)[1-9]\d{7,14})$/.test(number) ? number : ''
 }
-const cookie = '__Host-smartcon'
+export const cookie = '__Host-smartcon'
 const sessionAge = 400*86400 // the longest browsers allow; renewed on each authenticated request
-const errors = { invalid:400, code:400, phone:400, credentials:401, reverify:403, session:401, limit:429, budget:429, admin:403, stale:409, missing:404, full:409, busy:409, unavailable:503 }
-const origins = ['https://smartcon.ge', 'https://www.smartcon.ge']
+export const errors = { invalid:400, code:400, phone:400, credentials:401, reverify:403, session:401, limit:429, budget:429, admin:403, stale:409, missing:404, exists:409, size:413, type:415, full:409, busy:409, unavailable:503 }
+export const origins = ['https://smartcon.ge', 'https://www.smartcon.ge']
 // Let a protected, staged production build test its own same-origin requests.
 if (process.env.VERCEL_URL && process.env.VERCEL_ENV === 'production') {
   origins.push('https://' + process.env.VERCEL_URL)
 }
 
-async function workspace(body) {
+export async function workspace(body) {
   const url = process.env.SMARTCON_WORKSPACE_URL?.trim()
   if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) throw Error('Missing endpoint')
   const response = await fetch(url, {
