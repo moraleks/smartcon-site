@@ -1,7 +1,7 @@
 // Google Analytics visit counts. Production only, so previews and local checks stay out of the reports.
 // Account pages do not load this file: their Content-Security-Policy blocks third-party scripts.
 (() => {
-  const id = 'G-XXXXXXXXXX'
+  const id = 'G-B7MV8S7JF3'
   if (!['smartcon.ge', 'www.smartcon.ge'].includes(location.hostname)) return
   window.dataLayer = window.dataLayer || []
   window.gtag = function () { dataLayer.push(arguments) }

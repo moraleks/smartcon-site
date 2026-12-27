@@ -21,6 +21,11 @@ The photography and example projects are illustrative. Calculators provide preli
 
 The older tools/build.py generator and assets/site.* belong to the previous design. Do not run that generator over these pages.
 
+## Analytics
+
+- `assets/smartcon/analytics.js` holds the Google Analytics measurement ID and is loaded by every public page. It runs only on smartcon.ge. Add its script tag to new pages.
+- Account pages leave it out: their Content-Security-Policy blocks third-party scripts.
+
 ## AI consultations
 
 - The consultant opens in place on public and account pages. Direct links to `/account#chat` or `/en/account#chat` open the same popup. The Smartcon production project on Vercel needs a sensitive `OPENAI_API_KEY` with Responses write access to its dedicated OpenAI project. The browser never receives this key.
