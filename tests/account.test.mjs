@@ -51,7 +51,7 @@ function fixture(model) {
     PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k],getProperties:()=>({...props}),
       setProperty:(k,v)=>props[k]=v,setProperties:v=>Object.assign(props,v),deleteProperty:k=>delete props[k]})},
     MailApp:{sendEmail:m=>mail.push(m),getRemainingDailyQuota:()=>100},
-    SpreadsheetApp:{flush(){},openById:()=>({getSheetByName:key=>sheets[key],insertSheet:key=>sheets[key]=makeSheet(chats)}),newRichTextValue:()=>({setText:s=>({build:()=>s})})}
+    SpreadsheetApp:{flush(){},openById:()=>({getSheetByName:key=>sheets[key],insertSheet:key=>sheets[key]=makeSheet(key==='Prices'?[]:chats)}),newRichTextValue:()=>({setText:s=>({build:()=>s})})}
   })
   vm.runInContext(source,ctx)
   const call=body=>{
@@ -71,7 +71,7 @@ function fixture(model) {
     assert.deepEqual(result.value,{})
     return mail.at(-1).body.match(/\b\d{6}\b/)[0]
   }
-  return {run,send,rows,call,props,chats,mail,formulas,advance:ms=>now+=ms}
+  return {run,send,rows,sheets,call,props,chats,mail,formulas,advance:ms=>now+=ms}
 }
 test('email verification, isolated profiles, repeat sign-in and revoked sessions',async()=>{
   const {run,send,rows,advance}=fixture()
@@ -365,4 +365,42 @@ test('a phone number is normalized, stored as text on its own account and loses 
   const changed=await run({...save,phone:'599000000'},cookie)
   assert.deepEqual([changed.value.phone,changed.value.phoneVerified],['+995599000000',false])
   assert.equal((await run({action:'current'},cookie)).value.phone,'+995599000000')
+})
+
+test('only an administrator edits prices, and estimates need a phone number',async()=>{
+  const {run,send,rows,sheets}=fixture()
+  const join=async email=>{
+    const signed=await run({action:'verify',email,code:await send(email)})
+    return {cookie:signed['Set-Cookie'].split(';')[0],account:signed.value.id,admin:signed.value.admin}
+  }
+  const owner=await join('owner@example.org'), visitor=await join('visitor@example.org')
+  assert.equal(owner.admin,false)
+  rows[1][10]='admin'
+  assert.equal((await run({action:'current'},owner.cookie)).value.admin,true)
+  assert.equal((await run({action:'current'},visitor.cookie)).value.admin,false)
+  assert.equal((await run({action:'prices'})).status,401)
+  assert.equal((await run({action:'prices'},visitor.cookie)).status,403)
+  const start=(await run({action:'prices'},owner.cookie)).value
+  assert.equal(start.version,0)
+  const items=start.items.map(item=>({...item,price:item.rule==='percent'?null:77}))
+  const save={action:'savePrices',items,version:0}
+  assert.equal((await run({...save,admin:true},visitor.cookie)).status,403)
+  assert.equal(sheets.Prices,undefined)
+  assert.equal((await run({...save,items:[{name:'x'}]},owner.cookie)).status,400)
+  const saved=await run(save,owner.cookie)
+  assert.equal(saved.status,200)
+  assert.equal((await run(save,owner.cookie)).value.error,'stale')
+  assert.deepEqual((await run({action:'prices'},owner.cookie)).value,{items,version:saved.value.version})
+
+  const room={L:5,W:4,H:3,prod:'mix',ti:3,tp:10,stock:12000,day:1200,mm:80,run:16,to:32,sun:false,door:2,floor:true,hrs:24,man:2,lit:4,safe:10}
+  const ask={action:'estimate',room,account:visitor.account}
+  assert.equal((await run(ask)).status,401)
+  assert.equal((await run(ask,visitor.cookie)).value.error,'phone')
+  await run({action:'phone',phone:'599123456',account:visitor.account},visitor.cookie)
+  assert.equal((await run({...ask,room:{...room,L:'5'}},visitor.cookie)).status,400)
+  const result=await run(ask,visitor.cookie)
+  assert.ok(result.value.estimate.total>0)
+  assert.ok(!JSON.stringify(result.value).includes('77'))
+  for(let i=1;i<30;i++) await run(ask,visitor.cookie)
+  assert.equal((await run(ask,visitor.cookie)).value.error,'limit')
 })

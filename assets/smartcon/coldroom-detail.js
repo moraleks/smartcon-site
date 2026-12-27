@@ -1,5 +1,5 @@
 // Detailed cold-room calculator, shown in the account to signed-in visitors with a phone number.
-const {products, defaults, load} = coldroom
+const {products, limits, thicknesses, defaults, load} = coldroom
 const en = document.documentElement.lang === 'en'
 const t = (ka, english) => en ? english : ka
 const fmt = (v, digits = 1) => {
@@ -7,15 +7,15 @@ const fmt = (v, digits = 1) => {
   return en ? text : text.replace(/,/g,' ').replace('.',',')
 }
 const kw = t('კვტ','kW'), m = t('მ','m'), kg = t('კგ','kg'), hours = t('სთ','h')
-// id, label, min, max
+// id, label
 const numbers = [
-  ['L',t('სიგრძე','Length')+', '+m,1,60],['W',t('სიგანე','Width')+', '+m,1,60],['H',t('სიმაღლე','Height')+', '+m,1.8,12],
-  ['ti',t('შენახვის ტემპერატურა','Storage temperature')+', °',-30,15],
-  ['tp',t('შემოსული პროდუქტის ტემპერატურა','Incoming product temperature')+', °',-30,60],
-  ['day',t('დღეში შემოდის','Arrives per day')+', '+kg,0,1e6],['stock',t('სულ ინახება','Total stored')+', '+kg,0,1e7],
-  ['hrs',t('გაგრილების დრო','Cooling time')+', '+hours,1,72],['man',t('ადამიანის მუშაობა დღეში','People working per day')+', '+hours,0,200],
-  ['lit',t('განათება დღეში','Lighting per day')+', '+hours,0,24],['run',t('აგრეგატის მუშაობა დღეში','Unit running per day')+', '+hours,8,24],
-  ['safe',t('მარაგი','Safety margin')+', %',0,50]
+  ['L',t('სიგრძე','Length')+', '+m],['W',t('სიგანე','Width')+', '+m],['H',t('სიმაღლე','Height')+', '+m],
+  ['ti',t('შენახვის ტემპერატურა','Storage temperature')+', °'],
+  ['tp',t('შემოსული პროდუქტის ტემპერატურა','Incoming product temperature')+', °'],
+  ['day',t('დღეში შემოდის','Arrives per day')+', '+kg],['stock',t('სულ ინახება','Total stored')+', '+kg],
+  ['hrs',t('გაგრილების დრო','Cooling time')+', '+hours],['man',t('ადამიანის მუშაობა დღეში','People working per day')+', '+hours],
+  ['lit',t('განათება დღეში','Lighting per day')+', '+hours],['run',t('აგრეგატის მუშაობა დღეში','Unit running per day')+', '+hours],
+  ['safe',t('მარაგი','Safety margin')+', %']
 ]
 const derived = ['ti','tp','day','stock','mm','run']
 const input = id => {
@@ -32,17 +32,20 @@ export const coldroomHtml = `<h2>${t('სამაცივრო საკნ�
       ${select('place',t('სად დგას საკანი','Where the room stands'),[['25',t('შენობაში, გრილ სივრცეში','Indoors, cool space')],['32',t('შენობაში, კონდიციონერის გარეშე','Indoors, no air conditioning')],['35',t('ცხელ სამზარეულოში','In a hot kitchen')],['35s',t('გარეთ, მზეზე','Outdoors, in the sun')]])}
       ${select('door',t('კარი რამდენად ხშირად იღება','How often the door opens'),[['1',t('იშვიათად','Rarely')],['2',t('ჩვეულებრივად','Normally')],['3',t('ძალიან ხშირად','Very often')]])}</div>
     <details><summary>${t('დამატებითი მონაცემები','More settings')}</summary><div class="fields">
-      ${select('mm',t('პანელის სისქე, მმ','Panel thickness, mm'),[60,80,100,120,150,200].map(v => [v,v]))}
+      ${select('mm',t('პანელის სისქე, მმ','Panel thickness, mm'),thicknesses.map(v => [v,v]))}
       ${select('floor',t('იატაკი','Floor'),[['1',t('თბოიზოლაციით','Insulated')],['0',t('თბოიზოლაციის გარეშე','Not insulated')]])}
       ${input('hrs')}${input('man')}${input('lit')}${input('run')}${input('safe')}</div></details>
     <button type="button" class="text-button" id="c-reset">${t('საწყისი მონაცემები','Reset')}</button>
   </form>
   <div class="calc-result"><p>${t('საჭირო სამაცივრო სიმძლავრე','Required refrigeration capacity')}</p>
-    <strong id="c-kw" role="status"></strong><p id="c-warn"></p><div id="c-out"></div></div></div>`
+    <strong id="c-kw" role="status"></strong><p id="c-warn"></p><div id="c-out"></div>
+    <div id="c-price"><h3>${t('ხარჯთაღრიცხვა','Cost estimate')}</h3><div id="c-sum" role="status"></div>
+    <button type="button" class="btn" id="c-ask">${t('ფასის დათვლა','Calculate the price')}</button></div></div></div>`
 
-export function startColdroom(room = {}) {
+// estimate(room, done) asks the server for the price of the entered room.
+export function startColdroom(room = {}, estimate) {
   const $ = id => document.getElementById('c-'+id)
-  let own = {}
+  let own = {}, entered
   const read = id => {
     const text = $(id).value.trim().replace(',','.').replace('−','-')
     return /^-?\d+(\.\d+)?$/.test(text) ? Number(text) : NaN
@@ -58,7 +61,8 @@ export function startColdroom(room = {}) {
     let problem = ''
     const x = {prod:$('prod').value,to:parseInt($('place').value),sun:$('place').value.endsWith('s'),
       door:Number($('door').value),mm:Number($('mm').value),floor:$('floor').value === '1'}
-    for (const [id,label,min,max] of numbers) {
+    for (const [id,label] of numbers) {
+      const [min,max] = limits[id]
       x[id] = read(id)
       const valid = x[id] >= min && x[id] <= max
       $(id).setAttribute('aria-invalid',!valid)
@@ -66,6 +70,11 @@ export function startColdroom(room = {}) {
     }
     $('warn').textContent = problem
     $('out').replaceChildren()
+    // A price belongs to one set of inputs, so any change clears it.
+    entered = problem ? null : x
+    $('sum').replaceChildren()
+    $('price').hidden = !!problem
+    $('ask').hidden = false
     if (problem) { $('kw').textContent = '—'; return }
     const r = load(x), notes = []
     if (r.freezes) notes.push(t('პროდუქტი აქ იყინება. ამას ჩვეულებრივ ცალკე საყინულე დანადგარი სჭირდება.','The product freezes here. That usually needs a separate freezing unit.'))
@@ -100,6 +109,19 @@ export function startColdroom(room = {}) {
     update()
   })
   document.getElementById('coldroom').onsubmit = event => event.preventDefault()
+  $('ask').onclick = () => {
+    const asked = entered
+    estimate(asked, ({estimate:sum}) => {
+      if (asked !== entered) return
+      $('ask').hidden = true
+      const units = {m2:m+'²',kw,pc:t('ცალი','pc')}
+      $('sum').innerHTML = sum ? `<dl>${sum.lines.map(line => `<dt></dt><dd>${fmt(line.quantity)} ${units[line.unit]}</dd>`).join('')}
+        <dt class="sum">${t('სულ, დაახლოებით','Total, approximately')}</dt><dd class="sum">${fmt(sum.total)} ₾</dd></dl>
+        <p>${t('საბოლოო ფასს ინჟინერი ობიექტის ნახვის შემდეგ დაადასტურებს.','An engineer confirms the final price after seeing the site.')}</p>`
+        : `<p>${t('ასეთი საკნის ფასს ინჟინერი ინდივიდუალურად დაითვლის. დაგვიკავშირდით.','An engineer prices a room like this individually. Please contact us.')}</p>`
+      sum?.lines.forEach((line, i) => { $('sum').querySelectorAll('dt')[i].textContent = en && line.en || line.name })
+    })
+  }
   $('reset').onclick = () => reset()
   reset(room)
 }

@@ -8,6 +8,8 @@ async function verifier(password, salt = randomBytes(16).toString('hex')) {
   return 'pbkdf2-sha256:600000:'+salt+':'+hash.toString('hex')
 }
 import { consult, prompt } from '../lib/consultant.mjs'
+import { estimate, clean, defaults } from '../lib/estimate.mjs'
+import coldroom from '../assets/smartcon/coldroom.js'
 
 const services = new Set(['kondicireba','ventilacia','samacivro','eleqtroba','saxandzro-qselebi','videokamerebi','mzis-sadgurebi','chkviani-shenobebi'])
 // Fire alarms and networks were separate services. Older profiles and open pages still hold their IDs.
@@ -21,7 +23,7 @@ export function mobile(text) {
 }
 const cookie = '__Host-smartcon'
 const sessionAge = 400*86400 // the longest browsers allow; renewed on each authenticated request
-const errors = { invalid:400, code:400, phone:400, credentials:401, reverify:403, session:401, limit:429, budget:429, missing:404, full:409, busy:409, unavailable:503 }
+const errors = { invalid:400, code:400, phone:400, credentials:401, reverify:403, session:401, limit:429, budget:429, admin:403, stale:409, missing:404, full:409, busy:409, unavailable:503 }
 const origins = ['https://smartcon.ge', 'https://www.smartcon.ge']
 // Let a protected, staged production build test its own same-origin requests.
 if (process.env.VERCEL_URL && process.env.VERCEL_ENV === 'production') {
@@ -57,7 +59,7 @@ export function handler(call, key, model = consult) {
 
     try {
       const payload = req.body
-      if (!payload || typeof payload !== 'object' || JSON.stringify(payload).length > 8192) return invalid()
+      if (!payload || typeof payload !== 'object' || JSON.stringify(payload).length > (payload.action === 'savePrices' ? 24000 : 8192)) return invalid()
       const {action, name, services:choices, account} = payload
       const token = req.headers.cookie?.match(/(?:^|;\s*)__Host-smartcon=([0-9a-f]{64})(?:;|$)/)?.[1]
       if (!token && action === 'current') return reply(200, {})
@@ -92,6 +94,22 @@ export function handler(call, key, model = consult) {
         if (!result.ok || !Array.isArray(result.threads) || !Array.isArray(result.turns)) throw Error()
         if (token) res.setHeader('Set-Cookie', sessionCookie(token))
         return reply(200,{threads:result.threads,turns:result.turns,thread:result.thread,account:result.account})
+      }
+      if (['estimate','prices','savePrices'].includes(action)) {
+        if (!token) return reply(401,{error:'session'})
+        const items = action === 'savePrices' ? clean(payload.items) : undefined
+        if (action === 'estimate' && (!coldroom.valid(payload.room) || typeof account !== 'string')) return invalid()
+        if (action === 'savePrices' && (!items || !Number.isSafeInteger(payload.version))) return invalid()
+        // The Workspace script checks the administrator role stored with the account.
+        const result = await call({...data,session:digest('session:'+token),account,items,version:payload.version})
+        if (result.error) return reply(errors[result.error] || 503,{error:result.error})
+        if (result.ok !== true || !Number.isSafeInteger(result.version)) throw Error()
+        res.setHeader('Set-Cookie', sessionCookie(token))
+        if (action === 'savePrices') return reply(200,{version:result.version})
+        const list = result.items || defaults
+        if (action === 'prices') return reply(200,{items:list,version:result.version})
+        // The price list stays here. The visitor gets item names, quantities and the total.
+        return reply(200,{estimate:estimate(payload.room,list)})
       }
       let next
       const passwordAction = ['passwordLogin','register','createPassword','resetPassword'].includes(action)
@@ -162,7 +180,7 @@ export function handler(call, key, model = consult) {
       else res.setHeader('Set-Cookie', sessionCookie(token))
       return reply(200,{id, email, name:display, services:current(saved),
         phone:result.phone,phoneVerified:!!result.phoneVerified,
-        hasPassword:!!result.hasPassword,canCreatePassword:!!result.canCreatePassword})
+        admin:result.admin === true,hasPassword:!!result.hasPassword,canCreatePassword:!!result.canCreatePassword})
     } catch {
       return reply(503,{error:'unavailable'})
     }

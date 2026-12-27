@@ -65,6 +65,21 @@ legend{padding:0;font-size:14px;font-weight:600;margin-bottom:8px}
 .heat progress::-moz-progress-bar{background:var(--sky)}
 .calc-result dl{display:grid;grid-template-columns:1fr auto;gap:8px 14px;margin:0 0 18px;font-size:14px}
 .calc-result dd{margin:0;font-weight:650;text-align:right}
+.calc-result .sum{border-top:1px solid #ffffff33;padding-top:10px;font-size:18px;font-weight:700}
+#c-price[hidden],#c-ask[hidden]{display:none}
+
+.price-row{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:0 16px;padding:14px 0 0;align-items:end;border-bottom:1px solid var(--line)}
+.price-row details{grid-column:1/-1;border:0}
+.price-row summary{padding:9px 0 11px;font-size:13px;justify-content:flex-start;color:var(--blue);cursor:pointer}
+.price-row .fields label{align-content:end}
+.price-row [hidden]{display:none}
+.price-row [aria-invalid=true]{border-color:#c83528}
+.price-row .fields{margin:4px 0 8px}
+.price-row .remove{color:#a12722}
+#price-add{justify-self:start}
+#price-form{gap:0}
+#price-form .btn{position:sticky;bottom:12px;margin-top:12px}
+section:has(#price-form) #status:not(:empty){position:sticky;bottom:76px;padding:12px 16px;border-radius:10px;background:white;box-shadow:0 6px 24px #0a294426}
 
 /* Signed-in cabinet: menu, content, chat */
 .cabinet{--orange:#ff7a1a}
@@ -105,6 +120,7 @@ legend{padding:0;font-size:14px;font-weight:600;margin-bottom:8px}
 }
 @media(max-width:800px){
  .cabinet main.wrap{grid-template-columns:minmax(0,1fr);max-width:640px;gap:18px}
+ .price-row{grid-template-columns:minmax(0,1fr) 112px}
  #menu{position:static;grid-template-columns:1fr 1fr}
  #menu a,#menu button{font-size:14px;padding:10px 12px;gap:9px}
 }
