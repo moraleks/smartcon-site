@@ -3,6 +3,7 @@ const $=id=>document.getElementById(id)
 const icon=n=>'<svg class="i" aria-hidden="true"><use href="#i'+n+'"/></svg>'
 document.querySelectorAll('[data-i]').forEach(e=>e.outerHTML=icon(e.dataset.i))
 const fields=Array.from($('calcFields').querySelectorAll('input'))
+const choice=$('calcFields').querySelector('select')
 const format=x=>x>0&&x<.001?'< 0.001':x.toLocaleString('en-GB',{maximumFractionDigits:3})
 let summary='',bad=null
 function refresh(){
@@ -41,9 +42,10 @@ function calc(){
    el.className='error';el.textContent=message;out.append(el)
  }else{
    const lines=item.fields.map(([label,unit],i)=>label+' — '+fields[i].value.trim()+' '+unit)
+   if(choice)lines.push(item.choice+' — '+choice.selectedOptions[0].text)
    results.forEach((v,i)=>{
      const [label,unit]=item.results[i]
-     const value=format(v)+' '+unit
+     const value=(typeof v==='string'?v:format(v))+' '+unit
      const row=document.createElement('div'),strong=document.createElement('strong')
      if(i)row.className='secondary';else strong.className='resultMain'
      strong.textContent=value;row.append(label+' ',strong);out.append(row)
@@ -53,7 +55,8 @@ function calc(){
  }
  refresh()
 }
-$('reset').onclick=()=>{fields.forEach((e,i)=>e.value=item.fields[i][2]);$('include').checked=false;calc()}
+if($('detail'))$('detail').onclick=()=>{try{sessionStorage.setItem('smartcon-coldroom',JSON.stringify({...Object.fromEntries(['L','W','H'].map((k,i)=>[k,Number(fields[i].value.trim().replace(',','.'))])),prod:choice.value}))}catch{}}
+$('reset').onclick=()=>{fields.forEach((e,i)=>e.value=item.fields[i][2]);if(choice)choice.selectedIndex=0;$('include').checked=false;calc()}
 $('calcFields').addEventListener('input',()=>{$('include').checked=true;calc()})
 $('include').onchange=refresh
 $('add').onclick=e=>{

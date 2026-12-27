@@ -61,11 +61,12 @@
 </div>
 <div class="estimate" id="calc">
 <div class="row"><div class="kicker"><i data-i="Calculator"></i> კალკულატორი</div><button id="reset"><i data-i="RotateCcw"></i> საწყისი</button></div>
-<h3>კამერის შიდა მოცულობა</h3>
+<h3>რა სიმძლავრის აგრეგატი დაგჭირდებათ</h3>
 <p class="quiet">მოცემულია მაგალითი. შეცვალეთ მონაცემები თქვენი ობიექტის მიხედვით.</p>
-<div class="fields" id="calcFields"><label >შიდა სიგრძე<span class="inputunit" style="--unit:24px"><input maxlength="14" value="5" aria-label="შიდა სიგრძე (მ)" inputmode="decimal"><small>მ</small></span></label><label >შიდა სიგანე<span class="inputunit" style="--unit:24px"><input maxlength="14" value="4" aria-label="შიდა სიგანე (მ)" inputmode="decimal"><small>მ</small></span></label><label class="all">შიდა სიმაღლე<span class="inputunit" style="--unit:24px"><input maxlength="14" value="3" aria-label="შიდა სიმაღლე (მ)" inputmode="decimal"><small>მ</small></span></label></div>
+<div class="fields" id="calcFields"><label >შიდა სიგრძე<span class="inputunit" style="--unit:24px"><input maxlength="14" value="5" aria-label="შიდა სიგრძე (მ)" inputmode="decimal"><small>მ</small></span></label><label >შიდა სიგანე<span class="inputunit" style="--unit:24px"><input maxlength="14" value="4" aria-label="შიდა სიგანე (მ)" inputmode="decimal"><small>მ</small></span></label><label class="all">შიდა სიმაღლე<span class="inputunit" style="--unit:24px"><input maxlength="14" value="3" aria-label="შიდა სიმაღლე (მ)" inputmode="decimal"><small>მ</small></span></label><label class="all">პროდუქტი<select id="product"><option value="mix">შერეული პროდუქტი</option><option value="meat">ახალი ხორცი</option><option value="fish">ახალი თევზი</option><option value="milk">რძე და რძის ნაწარმი</option><option value="fruit">ვაშლი და მსგავსი ხილი</option><option value="veg">კომბოსტო, სტაფილო და მსგავსი</option><option value="drink">სასმელი</option><option value="frozen">გაყინული პროდუქტი</option><option value="ice">ნაყინი</option></select></label></div>
 <div class="results" role="status" id="out"></div>
-<p class="quiet">შიდა სიგრძე × სიგანე × სიმაღლე. მოცულობით ვერ განისაზღვრება კომპრესორის სიმძლავრე. ამისთვის საჭიროა პროდუქტისა და მუშაობის რეჟიმის მონაცემები.</p>
+<p class="quiet">სავარაუდო შედეგია, ტიპური ტემპერატურისა და ბრუნვის მიხედვით. დეტალური ანგარიში და საჭირო მასალების სია რეგისტრაციის შემდეგ იხსნება.</p>
+<a id="detail" class="btn" href="/account#coldroom">დეტალური კალკულატორი <i data-i="ArrowRight"></i></a>
 <a id="add" class="btn navy" href="#quote">შედეგის დამატება მოთხოვნაში <i data-i="ArrowDown"></i></a>
 </div></div></section>
 <section class="block tint" id="quote">
@@ -100,6 +101,7 @@
 <button class="link" id="edit">რედაქტირება</button></div>
 </dialog>
 
+<script src="/assets/smartcon/coldroom.js"></script>
 <script src="/assets/smartcon/samacivro.js"></script>
 <script src="/assets/smartcon/navigation.js"></script>
 <script src="/assets/smartcon/language.js"></script>

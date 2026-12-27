@@ -61,11 +61,12 @@
 </div>
 <div class="estimate" id="calc">
 <div class="row"><div class="kicker"><i data-i="Calculator"></i> Calculator</div><button id="reset"><i data-i="RotateCcw"></i> Reset</button></div>
-<h3>Cold room volume</h3>
+<h3>What size of refrigeration unit you need</h3>
 <p class="quiet">The figures are examples. Enter the values for your site.</p>
-<div class="fields" id="calcFields"><label >Internal length<span class="inputunit" style="--unit:24px"><input maxlength="14" value="5" aria-label="Internal length (m)" inputmode="decimal"><small>m</small></span></label><label >Internal width<span class="inputunit" style="--unit:24px"><input maxlength="14" value="4" aria-label="Internal width (m)" inputmode="decimal"><small>m</small></span></label><label class="all">Internal height<span class="inputunit" style="--unit:24px"><input maxlength="14" value="3" aria-label="Internal height (m)" inputmode="decimal"><small>m</small></span></label></div>
+<div class="fields" id="calcFields"><label >Internal length<span class="inputunit" style="--unit:24px"><input maxlength="14" value="5" aria-label="Internal length (m)" inputmode="decimal"><small>m</small></span></label><label >Internal width<span class="inputunit" style="--unit:24px"><input maxlength="14" value="4" aria-label="Internal width (m)" inputmode="decimal"><small>m</small></span></label><label class="all">Internal height<span class="inputunit" style="--unit:24px"><input maxlength="14" value="3" aria-label="Internal height (m)" inputmode="decimal"><small>m</small></span></label><label class="all">Product<select id="product"><option value="mix">Mixed food</option><option value="meat">Fresh meat</option><option value="fish">Fresh fish</option><option value="milk">Milk and dairy</option><option value="fruit">Apples and similar fruit</option><option value="veg">Cabbage, carrots and similar</option><option value="drink">Drinks</option><option value="frozen">Frozen food</option><option value="ice">Ice cream</option></select></label></div>
 <div class="results" role="status" id="out"></div>
-<p class="quiet">Internal length × width × height. Sizing the compressor also requires information about the product and operating conditions.</p>
+<p class="quiet">Approximate result, based on typical temperatures and throughput. Register to open the detailed calculation and the list of what you will need.</p>
+<a id="detail" class="btn" href="/en/account#coldroom">Detailed calculator <i data-i="ArrowRight"></i></a>
 <a id="add" class="btn navy" href="#quote">Add estimate to request <i data-i="ArrowDown"></i></a>
 </div></div></section>
 <section class="block tint" id="quote">
@@ -100,7 +101,8 @@
 <button class="link" id="edit">Edit</button></div>
 </dialog>
 
-<script>const item={"slug":"refrigeration","title":"Commercial refrigeration and cold rooms","fields":[["Internal length","m",5],["Internal width","m",4],["Internal height","m",3]],"results":[["Cold room volume","m³"],["Floor area","m²"]]}, compute=([l,w,h])=>[l*w*h,l*w]</script>
+<script>const item={"slug":"refrigeration","title":"Commercial refrigeration and cold rooms","fields":[["Internal length","m",5,undefined,60],["Internal width","m",4,undefined,60],["Internal height","m",3,undefined,12]],"choice":"Product","results":[["Approximate refrigeration capacity","kW"],["Cold room volume","m³"],["Floor area","m²"]]}, compute=([L,W,H])=>[coldroom.range({L,W,H,prod:$('product').value}).map(format).join('–'),L*W*H,L*W]</script>
+<script src="/assets/smartcon/coldroom.js"></script>
 <script src="/assets/smartcon/service-en.js"></script>
 <script src="/assets/smartcon/navigation.js"></script>
 <script src="/assets/smartcon/language.js"></script>

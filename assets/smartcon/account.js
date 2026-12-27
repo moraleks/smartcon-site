@@ -1,4 +1,5 @@
 import {openChat, closeChat} from './chat.js'
+import {coldroomHtml, startColdroom} from './coldroom-detail.js'
 const en = document.documentElement.lang === 'en'
 const t = (ka, english) => en ? english : ka
 const services = [
@@ -18,6 +19,7 @@ if (accountEvents) accountEvents.onmessage = () => location.reload()
 const errors = {
   credentials:t('ელფოსტა ან პაროლი არასწორია.', 'Incorrect email or password.'),
   invalid: t('შეამოწმეთ შეყვანილი მონაცემები.', 'Check your details.'),
+  phone: t('მიუთითეთ მობილურის ნომერი, მაგალითად 5XX XX XX XX.', 'Enter a mobile number, for example 5XX XX XX XX.'),
   code: t('კოდი არასწორია ან ვადა გაუვიდა.', 'The code is incorrect or has expired.'),
   limit: t('გთხოვთ, ცოტა ხანში სცადოთ ხელახლა.', 'Please wait before trying again.'),
   session: t('სესია დასრულდა. შედით ხელახლა.', 'Your session has ended. Sign in again.'),
@@ -33,6 +35,7 @@ function render(html) {
   closeChat()
   clearInterval(timer)
   message()
+  document.body.classList.remove('calc')
   panel.innerHTML = html
 }
 async function request(action, payload, done) {
@@ -71,7 +74,33 @@ async function request(action, payload, done) {
 }
 function signedIn(user) {
   if (location.hash === '#signin') location.replace('#chat')
+  else home(user)
+}
+// A phone number is required after registration. An older backend returns no phone field.
+function home(user) {
+  if (user.phone === '') phoneNumber(user)
+  else if (location.hash === '#coldroom') coldroomPage()
   else profile(user)
+}
+function coldroomPage() {
+  let room = {}
+  try { room = JSON.parse(sessionStorage.getItem('smartcon-coldroom')) || {} } catch {}
+  render(`<a class="text-button" href="#profile">← ${t('ჩემი კაბინეტი','My account')}</a>${coldroomHtml}`)
+  document.body.classList.add('calc')
+  startColdroom(room)
+}
+function phoneNumber(user) {
+  render(`<h2>${t('ტელეფონის ნომერი','Phone number')}</h2>
+    <p>${t('მიუთითეთ თქვენი მობილურის ნომერი. ის საჭიროა დეტალური კალკულატორისთვის და ინჟინერთან დასაკავშირებლად.','Enter your mobile number. It is needed for the detailed calculator and so that an engineer can contact you.')}</p>
+    <form><label>${t('მობილური *','Mobile *')}<input id="phone" type="tel" maxlength="24" placeholder="5XX XX XX XX" autocomplete="tel" required></label>
+    <button class="btn">${t('შენახვა','Save')}</button></form>
+    <button id="leave" class="text-button">${user.phone ? '← '+t('უკან','Back') : t('ანგარიშიდან გასვლა','Sign out')}</button>`)
+  $('phone').value = user.phone
+  $('leave').onclick = () => user.phone ? profile(user) : request('logout', {}, () => login())
+  panel.querySelector('form').onsubmit = event => {
+    event.preventDefault()
+    request('phone', {phone:$('phone').value, account:user.id}, home)
+  }
 }
 const emailField = `<label>${t('ელფოსტა','Email')}<input id="email" name="email" type="email" placeholder="name@example.com" required maxlength="254" autocomplete="username"></label>`
 const codeField = `<label>${t('ექვსნიშნა კოდი','Six-digit code')}
@@ -89,6 +118,7 @@ function login(email = '', register = false) {
       <button aria-pressed="${!register}" id="to-login">${t('შესვლა','Sign in')}</button>
       <button aria-pressed="${register}" id="to-register">${t('რეგისტრაცია','Register')}</button>
     </div>
+    ${location.hash === '#coldroom' ? `<p>${t('დეტალური კალკულატორი ხელმისაწვდომია რეგისტრაციის შემდეგ.','Register to use the detailed calculator.')}</p>` : ''}
     ${register ? `<p>${t('მიუთითეთ ელფოსტა და პაროლი. ანგარიში ელფოსტაზე მიღებული კოდით გააქტიურდება.', 'Enter your email and a password. A code sent to your email activates the account.')}</p>` : ''}
     <form>${emailField}${passwordField(register ? newPassword : t('პაროლი','Password'), register)}
     <button class="btn">${register ? t('რეგისტრაცია','Register') : t('შესვლა','Sign in')}</button></form>
@@ -177,6 +207,8 @@ function profile(user) {
   render(`<h2>${t('ჩემი პროფილი','My profile')}</h2>
     <p id="address"></p><span class="verified">✓ ${t('ელფოსტა დადასტურებულია','Email verified')}</span>
     <button class="text-button password-edit" id="edit-password">${user.hasPassword?t('პაროლის შეცვლა','Change password'):t('პაროლის დაყენება','Set password')}</button>
+    ${user.phone ? `<p id="mobile"></p><button class="text-button" id="edit-phone">${t('ნომრის შეცვლა','Change number')}</button>` : ''}
+    <a class="chat-entry coldroom-entry" href="#coldroom">${t('სამაცივრო საკნის კალკულატორი','Cold-room calculator')} →</a>
     <a class="chat-entry" href="#chat">${t('ჩემი საუბრები და AI კონსულტაცია','My chats and AI consultant')} →</a>
     <div class="shortcuts">${favorites.map(([id, slug, ka, english]) =>
       `<a href="${en ? '/en/services/'+slug : '/services/'+id}">${t(ka, english)} →</a>`).join('')}</div>
@@ -187,6 +219,10 @@ function profile(user) {
     <button id="logout" class="text-button">${t('ანგარიშიდან გასვლა','Sign out')}</button>`)
   $('address').textContent = user.email
   $('name').value = user.name
+  if (user.phone) {
+    $('mobile').textContent = user.phone
+    $('edit-phone').onclick = () => phoneNumber(user)
+  }
   $('edit-password').onclick = () => recovery(user.email,user)
   $('logout').onclick = () => request('logout', {}, () => login())
   panel.querySelector('form').onsubmit = event => {
@@ -204,12 +240,12 @@ function start() {
   render(`<button class="text-button" id="retry">${t('ხელახლა ცდა','Retry')}</button>`)
   $('retry').onclick = start
   request('current', {}, data => {
-    data.email ? profile(data) : login()
-    if (chat) openChat(panel.querySelector('.chat-entry'))
+    data.email ? home(data) : login('',location.hash === '#coldroom')
+    if (chat) openChat(panel.querySelector('.chat-entry[href="#chat"]') || panel)
   })
 }
 panel.addEventListener('click', event => {
-  const link = event.target.closest('.chat-entry')
+  const link = event.target.closest('.chat-entry[href="#chat"]')
   if (!link) return
   event.preventDefault()
   openChat(link)

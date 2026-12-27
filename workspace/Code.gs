@@ -8,8 +8,8 @@ const SESSION = 400 * 24 * HOUR // browsers cap cookies at 400 days; renewed as 
 // Run once from the editor as the owner: grants access and writes the column headings.
 function setup() {
   MailApp.getRemainingDailyQuota()
-  SpreadsheetApp.openById(BOOK).getSheetByName('Accounts').getRange(1, 1, 1, 8).setValues([[
-    'ელფოსტა', 'სახელი', 'მომსახურებები', 'რეგისტრაცია (UTC)', 'ბოლო შესვლა (UTC)', 'ანგარიშის ID', 'სესიების ჰეშები', 'Password verifier'
+  SpreadsheetApp.openById(BOOK).getSheetByName('Accounts').getRange(1, 1, 1, 10).setValues([[
+    'ელფოსტა', 'სახელი', 'მომსახურებები', 'რეგისტრაცია (UTC)', 'ბოლო შესვლა (UTC)', 'ანგარიშის ID', 'სესიების ჰეშები', 'Password verifier', 'ტელეფონი', 'ტელეფონი დადასტურდა (UTC)'
   ]])
 }
 
@@ -123,12 +123,13 @@ function process_(q, now) {
   if (!match && reset) return {error:'code'}
   if (!match && q.action === 'passwordLogin') return {error:'credentials'}
   if (!match && !login) return {error:'session'}
-  if (sheet.getMaxColumns() < 8) sheet.insertColumnsAfter(7,1)
+  const columns = sheet.getMaxColumns()
+  if (columns < 10) sheet.insertColumnsAfter(columns,10 - columns)
   const row = match ? match.getRow() : count + 2
   if (row > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), 100)
-  const range = sheet.getRange(row, 1, 1, 8)
+  const range = sheet.getRange(row, 1, 1, 10)
   const stamp = new Date(now).toISOString()
-  const values = match ? range.getValues()[0] : [q.email, '', '', stamp, stamp, Utilities.getUuid(), '[]','']
+  const values = match ? range.getValues()[0] : [q.email, '', '', stamp, stamp, Utilities.getUuid(), '[]','','','']
   if (byEmail && values[0] !== q.email) throw Error()
   if (lookup) return {ok:true,verifier:values[7] || ''}
   if (reset || register || q.action === 'createPassword') {
@@ -183,9 +184,22 @@ function process_(q, now) {
       // Force names to literal text even when they begin with a formula marker.
       sheet.getRange(row, 2).setRichTextValue(SpreadsheetApp.newRichTextValue().setText(q.name).build())
       sheet.getRange(row, 3).setValue(values[2])
+    } else if (q.action === 'phone') {
+      if (values[5] !== q.account) return {error:'session'}
+      if (!/^\+[1-9]\d{7,14}$/.test(q.phone)) return {error:'phone'}
+      const header = sheet.getRange(1,9,1,2)
+      if (!header.getValues()[0][0]) header.setValues([['ტელეფონი','ტელეფონი დადასტურდა (UTC)']])
+      if (values[8] !== q.phone) {
+        // A new number has to be verified again, so clear the verification time.
+        values[8] = q.phone
+        values[9] = ''
+        sheet.getRange(row,9).setRichTextValue(SpreadsheetApp.newRichTextValue().setText(q.phone).build())
+        sheet.getRange(row,10).setValue('')
+      }
     } else if (q.action !== 'current') return {error:'invalid'}
   }
   return {ok:true, id:values[5], email:values[0], name:values[1], services:values[2] ? values[2].split(', ') : [],
+    phone:String(values[8] || ''),phoneVerified:!!values[9],
     hasPassword:!!values[7],canCreatePassword:!values[7] && sessions.some(s=>s.hash === q.session && s.setupUntil > now)}
 }
 
