@@ -1,7 +1,7 @@
 const en = document.documentElement.lang === 'en'
 const t = (ka, english) => en ? english : ka
 const accountPath = en ? '/en/account' : '/account'
-const title = t('სმარტაი','SmartAI')
+const title = 'SmartAI'
 const suggestions = [
   t('როგორ შევარჩიო კონდიციონერი?','How do I choose an AC unit?'),
   t('როგორი ვენტილაცია სჭირდება ოფისს?','What ventilation does my office need?'),
@@ -123,7 +123,7 @@ function createChat({parent,onToggle} = {}) {
     if (!data.threads.length) list.textContent = t('ჯერ არ გაქვთ საუბრები.','No conversations yet.')
     if (!data.turns.length) {
       const welcome = bubble('')
-      welcome.innerHTML = `<strong>${t('გამარჯობა!','Hello!')} 👋</strong> ${t('მე ვარ სმარტაი, სმარტკონის ხელოვნური ინტელექტი.','I’m SmartAI, Smartcon’s AI consultant.')}<br><br>${t('მომწერეთ, რა სივრცისთვის არჩევთ სისტემას და რა გჭირდებათ.','Tell me about your space and what you need.') }`
+      welcome.innerHTML = `<strong>${t('გამარჯობა!','Hello!')} 👋</strong> ${t('მე ვარ SmartAI, სმარტკონის AI ასისტენტი. მზად ვარ, დაგეხმაროთ საინჟინრო გადაწყვეტილებებში.','I’m SmartAI, Smartcon’s AI assistant. I’m ready to help you with engineering decisions.')}<br><br>${t('მომწერეთ თქვენი კითხვა და რა გჭირდებათ, და გიპასუხებთ.','Send me your question and what you need, and I’ll reply.')}`
       for (const text of suggestions) button(log,text,()=>{input.value=text;input.oninput();focus(input)})
     }
     for (const turn of data.turns) {
@@ -139,7 +139,7 @@ function createChat({parent,onToggle} = {}) {
     retry.hidden = true
     controls()
     const asking = action === 'ask'
-    status.textContent = asking ? t('სმარტაი პასუხობს…','Preparing your reply…') : t('იტვირთება…','Loading…')
+    status.textContent = asking ? t('SmartAI პასუხობს…','Preparing your reply…') : t('იტვირთება…','Loading…')
     status.className = ''
     if (asking) {
       toggleHistory(false)
