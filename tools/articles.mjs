@@ -1,4 +1,4 @@
-// The blog slider on service pages. The build puts it in place of
+// The blog slider on the homepage and service pages. The build puts it in place of
 // <!-- articles: slug slug -->, where the slugs are the articles to show first.
 import {existsSync} from 'node:fs'
 

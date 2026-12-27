@@ -5,10 +5,11 @@ import {articleSlider, readArticles} from '../tools/articles.mjs'
 import {clientStrip, clients} from '../tools/clients.mjs'
 
 const services = globSync('{services,en/services}/*/index.html')
+const pages = ['index.html', 'en/index.html', ...services]
 
-test('every service page shows all articles in its own language', () => {
+test('the homepage and every service page show all articles in its own language', () => {
   assert.equal(services.length, 16)
-  for (const page of services) {
+  for (const page of pages) {
     const home = page.startsWith('en') ? 'en/' : ''
     const blog = readFileSync(home + 'blog/index.html', 'utf8')
     const published = globSync(home + 'blog/*/index.html').length
