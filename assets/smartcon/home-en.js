@@ -77,9 +77,9 @@ function calculator(n){
 calculator(0);$('values').oninput=update
 $('getCalc').onclick=()=>quote(tools[tool][7],summary)
 $('questions').innerHTML=[
- ['What do I need for a quote?','Tell us which service you need, where the site is and its floor area. You can attach a floor plan if you have one.'],
+ ['What do I need for a quote?','Tell us which service you need, where the site is and its floor area. If you have a floor plan, you can email it to us.'],
  ['Can I request several systems at once?','Select “Multiple systems” and describe what you need in each space.'],
- ['Do I need to upload drawings?','No. You can start with a brief description of the site and request a consultation.'],
+ ['Do I need to send drawings?','No. You can start with a brief description of the site and request a consultation.'],
  ['How accurate is the estimate?','The calculator gives a preliminary estimate based on your inputs. An engineer will confirm the specifications after assessing the site.']
 ].map(([a,b])=>'<details><summary>'+a+icon('Plus')+'</summary><p>'+b+'</p></details>').join('')
 const modal=$('modal')
@@ -95,11 +95,20 @@ function detail(i){
  show(pic(i)+'<div class="kicker">'+(proj?'Sample project':'Services')+'</div><h2 id="dialogTitle">'+t[0]+'</h2><p class="sub">'+t[2]+'</p><button class="btn" id="ask">'+(proj?'Request a similar project':'Request a quote')+icon('ArrowUpRight')+'</button>'+(t[3]!==undefined?'<a class="link" href="#tools" data-tool="'+t[3]+'">Open calculator '+icon('Calculator')+'</a>':''))
  $('ask').onclick=()=>quote(proj?services.length:i,proj?t[0]+' — '+t[1]:'')
 }
+// The order of the options in the form
+const requestServices=['kondicireba','ventilacia','samacivro','eleqtroba','saxandzro-qselebi','videokamerebi','mzis-sadgurebi','chkviani-shenobebi','several','advice']
 function quote(id=-1,note='',call=false){
- show('<div class="kicker">Smartcon</div><h2 id="dialogTitle">'+(call?'Request a call':'Request a quote')+'</h2><form id="lead"><div class="fields"><label class="all">Service<select id="which">'+[...services.map(s=>s[0]),'Multiple systems','I need a consultation'].map((s,i)=>'<option '+((id<0?services.length+1:id)===i?'selected':'')+'>'+s+'</option>').join('')+'</select></label><label>City or district<input required placeholder="e.g. Tbilisi" maxlength="70"></label><label>Phone<input type="tel" required placeholder="+995 5XX XX XX XX" pattern="[+0-9 ()\\-]{9,22}" autocomplete="off"></label><label class="all">Additional information<textarea rows="3" id="notes" placeholder="Briefly describe the site"></textarea></label></div><label class="upload">'+icon('Paperclip')+'<span id="filename">Attach a drawing (optional)</span><input type="file" id="drawing" accept=".pdf,.dwg,.dxf,.png,.jpg,.jpeg"></label><p class="quiet">Demo form. Your details and file stay on your device.</p><button class="btn">Submit request '+icon('ArrowRight')+'</button></form>')
+ show('<div class="kicker">Smartcon</div><h2 id="dialogTitle">'+(call?'Request a call':'Request a quote')+'</h2><form id="lead" novalidate><div class="fields"><label class="all">Service<select id="which">'+[...services.map(s=>s[0]),'Multiple systems','I need a consultation'].map((s,i)=>'<option '+((id<0?services.length+1:id)===i?'selected':'')+'>'+s+'</option>').join('')+'</select></label><label>City or district<input required id="city" placeholder="e.g. Tbilisi" maxlength="70"></label><label>Phone<input type="tel" id="tel" required placeholder="+995 5XX XX XX XX" maxlength="24" autocomplete="tel"></label><label class="all">Additional information<textarea rows="3" id="notes" maxlength="3000" placeholder="Briefly describe the site"></textarea></label></div><button class="btn">Submit request '+icon('ArrowRight')+'</button></form>')
  $('notes').value=note
- $('drawing').onchange=e=>$('filename').textContent=e.target.files[0]?.name||'Attach a drawing'
- $('lead').onsubmit=e=>{e.preventDefault();show('<div class="success">'+icon('CircleCheck')+'<h2 id="dialogTitle">Form complete</h2><p class="sub">This is a demo. Your request has not been sent.</p><button class="btn" id="done">Close</button></div>');$('done').onclick=()=>modal.close()}
+ const form=$('lead')
+ prepareRequest(form)
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  if(!validContact(form,$('city'),$('tel')))return
+  if(!await sendRequest(form,{kind:call?'call':'quote',service:requestServices[$('which').selectedIndex],city:$('city').value,phone:$('tel').value,notes:$('notes').value}))return
+  show('<div class="success">'+icon('CircleCheck')+'<h2 id="dialogTitle">'+requestText.sent+'</h2><p class="sub">'+requestText.thanks+'</p><button class="btn" id="done">'+requestText.close+'</button></div>')
+  $('done').onclick=()=>modal.close()
+ }
 }
 document.addEventListener('click',e=>{
  let b=e.target.closest('a,button')

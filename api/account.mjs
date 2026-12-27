@@ -21,6 +21,28 @@ export function mobile(text) {
   const number = text.trim().replace(/[\s().-]/g,'').replace(/^00/,'+').replace(/^5(?=\d{8}$)/,'+9955').replace(/^995(?=5\d{8}$)/,'+995')
   return /^\+(?:9955\d{8}|(?!995)[1-9]\d{7,14})$/.test(number) ? number : ''
 }
+// Names the company reads in the email and the Requests tab, whatever language the visitor used.
+const requestServices = {
+  kondicireba:'გათბობა და კონდიცირება', ventilacia:'ვენტილაცია', samacivro:'სამაცივრე სისტემები', eleqtroba:'ელექტროობა',
+  'saxandzro-qselebi':'სახანძრო სიგნალიზაცია და ქსელები', videokamerebi:'ვიდეომეთვალყურეობა და უსაფრთხოება',
+  'mzis-sadgurebi':'მზის ელექტროსადგურები', 'chkviani-shenobebi':'ჭკვიანი შენობები',
+  several:'რამდენიმე სისტემა', advice:'კონსულტაცია'
+}
+// Returns the cleaned text of a public form, or null when something is missing or too long.
+export function request(form) {
+  const line = (value, max) => typeof value === 'string' && value.length <= max ? value.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g,' ').trim() : null
+  const block = (value, max) => typeof value === 'string' && value.length <= max
+    ? value.replace(/\r\n?/g,'\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g,' ').trim() : null
+  // People leave the hidden "website" field empty. Programs that fill every field do not.
+  if (form.website !== '' || !['quote','call'].includes(form.kind) || !Object.hasOwn(requestServices,form.service)) return null
+  const phone = line(form.phone,24)?.replace(/[\s().-]/g,'')
+  const data = {
+    kind:(form.kind === 'call' ? 'ზარის მოთხოვნა' : 'ფასის მოთხოვნა') + (form.lang === 'en' ? ' (ინგლისური გვერდი)' : ''),
+    service:requestServices[form.service], city:line(form.city,80), phone,
+    building:line(form.building,60), estimate:block(form.estimate,1500), notes:block(form.notes,3000)
+  }
+  return data.city && /^\+?\d{9,15}$/.test(phone) && Object.values(data).every(v => v !== null) ? data : null
+}
 export const cookie = '__Host-smartcon'
 const sessionAge = 400*86400 // the longest browsers allow; renewed on each authenticated request
 export const errors = { invalid:400, code:400, phone:400, credentials:401, reverify:403, session:401, limit:429, budget:429, admin:403, stale:409, missing:404, exists:409, size:413, type:415, full:409, busy:409, unavailable:503 }
@@ -94,6 +116,15 @@ export function handler(call, key, model = consult) {
         if (!result.ok || !Array.isArray(result.threads) || !Array.isArray(result.turns)) throw Error()
         if (token) res.setHeader('Set-Cookie', sessionCookie(token))
         return reply(200,{threads:result.threads,turns:result.turns,thread:result.thread,account:result.account})
+      }
+      if (action === 'request') {
+        const form = request(payload)
+        if (!form) return invalid()
+        const result = await call({...data,...form,id:digest('request:'+JSON.stringify(form)),
+          source:digest('request-ip:'+(req.headers['x-vercel-forwarded-for'] || req.socket.remoteAddress))})
+        if (result.error) return reply(errors[result.error] || 503,{error:result.error})
+        if (result.ok !== true) throw Error()
+        return reply(200,{})
       }
       if (['estimate','prices','savePrices'].includes(action)) {
         if (!token) return reply(401,{error:'session'})

@@ -39,6 +39,16 @@ function hash_(text) {
     .map(b => ('0' + (b & 255).toString(16)).slice(-2)).join('')
 }
 
+// Drop expired limits and codes, at most once an hour.
+function cleanup_(properties, now) {
+  if (Number(properties.getProperty('cleanup')) > now) return
+  const entries = properties.getProperties()
+  Object.keys(entries).filter(k => /^(mail|ip|pwip|pwmail|est|req)-/.test(k)).forEach(k => {
+    if (JSON.parse(entries[k]).expires <= now) properties.deleteProperty(k)
+  })
+  properties.setProperty('cleanup', String(now + HOUR))
+}
+
 // Only hashed keys and proofs are retained for pending logins.
 function challenge_(q, now) {
   const properties = PropertiesService.getScriptProperties()
@@ -54,13 +64,7 @@ function challenge_(q, now) {
     return correct ? null : {error:'code'}
   }
 
-  if (!(Number(properties.getProperty('cleanup')) > now)) {
-    const entries = properties.getProperties()
-    Object.keys(entries).filter(k => /^(mail|ip|pwip|pwmail|est)-/.test(k)).forEach(k => {
-      if (JSON.parse(entries[k]).expires <= now) properties.deleteProperty(k)
-    })
-    properties.setProperty('cleanup', String(now + HOUR))
-  }
+  cleanup_(properties, now)
   const source = 'ip-' + q.source
   const ip = read(source)
   const global = read('total')
@@ -101,6 +105,7 @@ function passwordLimit_(q,now) {
 }
 
 function process_(q, now) {
+  if (q.action === 'request') return requests_(q, now)
   const chat = ['chat','ask','finish'].includes(q.action)
   const guest = /^[a-f0-9]{64}$/.test(q.guest) ? 'g:' + q.guest : ''
   if (chat && !q.session && guest) return conversations_(q, now, guest, '')
@@ -335,4 +340,93 @@ function conversations_(q, now, owner, account) {
   if (!thread && threads.length) thread = threads[0].id
   if (thread && !groups.has(thread)) return {error:'missing'}
   return {ok:true,account,threads,thread,turns:groups.get(thread) || []}
+}
+
+// Quote and call-back requests from the public forms. Each one is a row in the Requests tab before any
+// email is attempted, so a mail failure cannot lose it. An empty last column means "not emailed yet".
+const REQUEST_COLUMNS = ['მიღებულია (UTC)','ნომერი','ტიპი','მომსახურება','ქალაქი','ტელეფონი','ობიექტი','გამოთვლა','აღწერა','გაიგზავნა ელფოსტაზე (UTC)']
+
+function requests_(q, now) {
+  const text = [q.kind,q.service,q.city,q.phone,q.building,q.estimate,q.notes]
+  if (!/^[a-f0-9]{64}$/.test(q.id) || !q.source || !q.city || !q.phone || text.some(v => typeof v !== 'string')) return {error:'invalid'}
+  const book = SpreadsheetApp.openById(BOOK)
+  const width = REQUEST_COLUMNS.length
+  let sheet = book.getSheetByName('Requests')
+  if (!sheet) {
+    sheet = book.insertSheet('Requests')
+    sheet.appendRow(REQUEST_COLUMNS)
+  }
+  const last = sheet.getLastRow()
+  const start = Math.max(2, last - 199)
+  // Repeating the same request after a lost answer must not create a second one.
+  if (last > 1 && sheet.getRange(start,1,last - start + 1,2).getValues()
+      .some(([time,id]) => id === q.id && new Date(time).getTime() > now - 24 * HOUR)) return {ok:true}
+
+  const store = PropertiesService.getScriptProperties()
+  cleanup_(store, now)
+  const read = (key,span) => {
+    const item = JSON.parse(store.getProperty(key) || '{}')
+    return item.expires > now ? item : {count:0,expires:now + span}
+  }
+  const source = 'req-' + q.source
+  const mine = read(source,HOUR)
+  const all = read('requests',24 * HOUR)
+  if (mine.count >= 10 || all.count >= 200) return {error:'limit'}
+  if (last + 1 > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(),100)
+  // Rich text keeps phone numbers and formula-like text literal.
+  sheet.getRange(last + 1,1,1,width).setRichTextValues([[new Date(now).toISOString(),q.id,...text,'']
+    .map(v => SpreadsheetApp.newRichTextValue().setText(v).build())])
+  SpreadsheetApp.flush()
+  mine.count++
+  all.count++
+  store.setProperties({[source]:JSON.stringify(mine),requests:JSON.stringify(all)})
+  try {
+    mailRequests_(sheet, now)
+  } catch {
+    // The row is saved. The hourly trigger sends it.
+  }
+  return {ok:true}
+}
+
+// Emails every waiting request, up to ten per message. After 20 messages in a day it sends at most one an
+// hour, and it always leaves part of the mail quota for sign-in codes.
+function mailRequests_(sheet, now) {
+  const count = sheet.getLastRow() - 1
+  if (count < 1) return
+  const width = REQUEST_COLUMNS.length
+  const waiting = sheet.getRange(2,1,count,width).getValues()
+    .map((row,i) => ({row,line:i + 2})).filter(({row}) => row[1] && !row[width - 1]).slice(0,10)
+  if (!waiting.length) return
+  const store = PropertiesService.getScriptProperties()
+  let meter = JSON.parse(store.getProperty('requestMail') || '{}')
+  if (!(meter.expires > now)) meter = {count:0,sent:0,expires:now + 24 * HOUR}
+  if (meter.count >= 20 && meter.sent > now - 50 * 60000) return
+  if (MailApp.getRemainingDailyQuota() <= 50) return
+  const body = waiting.map(({row}) => {
+    const [time,,kind,service,city,phone,building,estimate,notes] = row.map(String)
+    return [kind + ' · ' + service, '', 'ტელეფონი: ' + phone, 'ქალაქი: ' + city, building && 'ობიექტი: ' + building,
+      'დრო: ' + Utilities.formatDate(new Date(time),'Asia/Tbilisi','dd.MM.yyyy HH:mm'),
+      estimate && '\nწინასწარი გამოთვლა\n' + estimate, notes && '\nაღწერა\n' + notes].filter((v,i) => v || i === 1).join('\n')
+  }).join('\n\n――――――――――\n\n')
+  const first = waiting[0].row
+  const subject = waiting.length > 1 ? 'ახალი მოთხოვნები საიტიდან: ' + waiting.length
+    : 'ახალი მოთხოვნა: ' + first[3] + ' · ' + first[4]
+  meter.count++
+  meter.sent = now
+  store.setProperty('requestMail',JSON.stringify(meter))
+  MailApp.sendEmail({to:OWNER,subject,name:'Smartcon საიტი',body})
+  for (const {line} of waiting) sheet.getRange(line,width).setValue(new Date(now).toISOString())
+}
+
+// Run by an hourly time-driven trigger, added once in the script editor. Picks up requests whose email failed.
+function retryRequests() {
+  const lock = LockService.getScriptLock()
+  if (!lock.tryLock(20000)) return
+  try {
+    const sheet = SpreadsheetApp.openById(BOOK).getSheetByName('Requests')
+    if (sheet) mailRequests_(sheet, Date.now())
+    SpreadsheetApp.flush()
+  } finally {
+    lock.releaseLock()
+  }
 }
