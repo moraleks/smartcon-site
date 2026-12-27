@@ -366,3 +366,7 @@ html[lang="ka"] :is(.kicker,.eyebrow){text-transform:none;letter-spacing:.01em}
  header .top{gap:clamp(6px,1vw,16px)}
  header .top nav{gap:clamp(12px,1.2vw,22px);margin-inline:auto}
 }
+[role=alert].error{color:#ab3026;font-size:14px;margin-top:14px}
+.quiet a,.error a{text-decoration:underline}
+.btn:disabled{opacity:.6;cursor:default}
+.trap{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}

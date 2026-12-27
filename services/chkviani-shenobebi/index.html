@@ -72,7 +72,7 @@
 <div class="wrap layout">
 <div class="requestInfo"><div class="kicker">ჭკვიანი შენობები</div>
 <h2>ფასის მოთხოვნა</h2>
-<p class="sub">მიუთითეთ შენობის ტიპი, ფართობი და სისტემები, რომელთა მართვაც გსურთ. დაურთეთ გეგმა ან არსებული მოწყობილობების სია, თუ გაქვთ.</p>
+<p class="sub">მიუთითეთ შენობის ტიპი, ფართობი და სისტემები, რომელთა მართვაც გსურთ. ჩამოთვალეთ არსებული მოწყობილობებიც, თუ გაქვთ.</p>
 <div class="contextPic" style="background-image:var(--img12)" role="img" aria-label="ჭკვიანი შენობები"></div>
 </div>
 <form class="box" id="order" novalidate autocomplete="off">
@@ -84,9 +84,7 @@
 <label>ტელეფონი *<input required type="tel" id="tel" maxlength="24" placeholder="+995 5XX XX XX XX" autocomplete="tel"></label>
 <label class="all">ობიექტის ტიპი<select id="building"><option>დასაზუსტებელია</option><option>ბინა / სახლი</option><option>სასტუმრო</option><option>მაღაზია</option><option>კაფე / რესტორანი</option><option>ოფისი</option><option>საწყობი</option><option>საწარმო</option><option>სხვა</option></select></label>
 <label class="all">დამატებითი ინფორმაცია<textarea id="notes" rows="3" maxlength="3000" placeholder="მოკლედ აღწერეთ თქვენი პროექტი"></textarea></label></div>
-<label class="upload"><i data-i="Paperclip"></i><span id="fileLabel">ნახაზის ან ფოტოს დამატება</span><input id="file" type="file" accept=".pdf,.dwg,.dxf,.png,.jpg,.jpeg,.webp"></label>
-<p class="quiet">საცდელი ფორმა. მონაცემები და ფაილი არსად იგზავნება. შევსებულ მოთხოვნას ტექსტურ ფაილად შეინახავთ.</p>
-<button class="btn" type="submit">მოთხოვნის მომზადება <i data-i="ArrowRight"></i></button>
+<button class="btn" type="submit">მოთხოვნის გაგზავნა <i data-i="ArrowRight"></i></button>
 </form>
 </div></section>
 <section class="block"><div class="wrap"><div class="row sectionhead"><h2>დაკავშირებული მომსახურება</h2><a class="link" href="/#services">ყველა მომსახურება <i data-i="ArrowRight"></i></a></div>
@@ -95,11 +93,10 @@
 <!-- footer -->
 <div class="mobilebar"><a href="#calc" class="btn navy"><i data-i="Calculator"></i> კალკულატორი</a><a class="btn" href="#quote">ფასის მოთხოვნა <i data-i="ArrowUpRight"></i></a></div>
 <dialog id="modal" aria-labelledby="dialogTitle"><button class="circle close" aria-label="დახურვა" id="close"><i data-i="X"></i></button>
-<div class="pad"><div class="kicker">Smartcon</div><h2 id="dialogTitle">თქვენი მოთხოვნა</h2><div id="review"></div><p class="quiet">ეს საცდელი ვერსიაა. მოთხოვნა არ გაგზავნილა. შენახულ ტექსტში გამოჩნდება მხოლოდ დანართის სახელი.</p>
-<a class="btn" id="download" download="Smartcon-smart-buildings.txt">შენახვა (.txt) <i data-i="Download"></i></a>
-<button class="link" id="edit">რედაქტირება</button></div>
+<div class="pad"><div class="success"><svg class="i" aria-hidden="true"><use href="#iCircleCheck"/></svg><h2 id="dialogTitle"></h2><p class="sub" id="thanks"></p><button class="btn" id="done">დახურვა</button></div></div>
 </dialog>
 
+<script src="/assets/smartcon/request.js"></script>
 <script src="/assets/smartcon/chkviani-shenobebi.js"></script>
 <script src="/assets/smartcon/navigation.js"></script>
 <script src="/assets/smartcon/language.js"></script>

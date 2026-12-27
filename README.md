@@ -19,9 +19,19 @@ Bilingual website. Vercel builds main with `npm run build`, serves `dist` and ru
 - Vercel production secrets are `SMARTCON_WORKSPACE_URL` (the Google web app /exec URL) and `SMARTCON_WORKSPACE_KEY` (a random 32-byte key encoded as 64 hex characters). Keep these out of client assets, logs and version control. Update the existing Google deployment when the script changes.
 - Codes last 10 minutes with five attempts. Resends have a 60-second cooldown. Hourly send limits are five per email, 15 per source and 75 in total, subject to the Workspace mail quota. A user can have 20 active sessions. Each lasts 400 days, the browser maximum, and renews when the visitor uses the account or chat, so they stay signed in until they sign out.
 
-The photography and example projects are illustrative. Calculators provide preliminary estimates. Quote forms are demos without a delivery endpoint. The service pages let visitors save a text summary locally. Attachments are not uploaded.
+The photography and example projects are illustrative. Calculators provide preliminary estimates.
 
 The older tools/build.py generator and assets/site.* belong to the previous design. Do not run that generator over these pages.
+
+## Quote and call-back requests
+
+- The homepage dialog and the form on each service page share `assets/smartcon/request.js`. It posts to `/api/account` with the action `request`. The page says the request was received only after the server confirms that it is stored.
+- The Apps Script writes each request to the `Requests` tab first, then emails info@smartcon.ge. The tab is created on the first request. An empty last column means the email has not gone out yet. Keep the first ten columns in place; add notes to the right of them.
+- `retryRequests` sends waiting requests. In the script editor of info@smartcon.ge, add one time-driven trigger for it: every hour. It needs no new permissions.
+- Limits: 10 requests an hour per source and 200 a day in total. After 20 emails in a day, waiting requests go out together, ten per email and at most one email an hour. Requests are never emailed when 50 or fewer messages remain in the daily mail quota, which leaves room for sign-in codes.
+- A hidden field catches programs that fill in every input. The same request repeated within 24 hours is stored once.
+- The forms take no attachments. Visitors are asked to email drawings.
+- Deploy `workspace/Code.gs` before the site, because the older script rejects the `request` action.
 
 ## Cold-room calculator
 

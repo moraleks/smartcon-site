@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import vm from 'node:vm'
 import fs from 'node:fs'
 import {createHash,randomUUID} from 'node:crypto'
-import {handler, mobile} from '../api/account.mjs'
+import {handler, mobile, request} from '../api/account.mjs'
 import {prompt} from '../lib/consultant.mjs'
 
 test('the Georgian and English accounts have the same private page headers',()=>{
@@ -17,17 +17,19 @@ test('the Georgian and English accounts have the same private page headers',()=>
 function fixture(model) {
   const mail = [], rows = [Array(8).fill('')], props = {}, formulas = []
   let now = Date.UTC(2026,11,20), columns = 8
-  const makeSheet = rows => ({
+  const post = {down:false,quota:100}
+  const makeSheet = (rows,wide) => ({
     appendRow(list){rows.push(list)},
     deleteRow(row){rows.splice(row-1,1)},
     getLastRow: () => rows.length, getMaxRows: () => 1000, getMaxColumns:()=>columns, insertColumnsAfter:(_,n)=>columns+=n,
     getRange(r,c,n,w) {
-      assert.ok(c-1+w<=columns || !w)
+      assert.ok(c-1+w<=(wide || columns) || !w)
       return {
         setNumberFormat(){return this},
         getValues:()=>rows.slice(r-1,r-1+n).map(row=>Array.from({length:w},(_,i)=>row[c-1+i] ?? '')),
         setValues([list]){const row=rows[r-1] ||= [];row.splice(c-1,list.length,...list)},
         setValue(v){if(/^[=+]/.test(v))formulas.push(v);this.setValues([[v]])},
+        setRichTextValues([list]){const row=rows[r-1] ||= [];row.splice(c-1,list.length,...list)},
         setRichTextValue(v){this.setValues([[v]])},
         createTextFinder(value) {
           return {matchEntireCell(b){this.exact=b;return this},matchCase(){return this},
@@ -47,11 +49,11 @@ function fixture(model) {
     ContentService:{createTextOutput:value=>({setMimeType:()=>JSON.parse(value)}),MimeType:{}},
     Session:{getEffectiveUser:()=>({getEmail:()=>'info@smartcon.ge'})},
     LockService:{getScriptLock:()=>({tryLock:()=>true,releaseLock(){}})},
-    Utilities:{DigestAlgorithm:{},Charset:{},computeDigest:(_,s)=>Array.from(createHash('sha256').update(s).digest()),getUuid:randomUUID},
+    Utilities:{DigestAlgorithm:{},Charset:{},formatDate:date=>date.toISOString(),computeDigest:(_,s)=>Array.from(createHash('sha256').update(s).digest()),getUuid:randomUUID},
     PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k],getProperties:()=>({...props}),
       setProperty:(k,v)=>props[k]=v,setProperties:v=>Object.assign(props,v),deleteProperty:k=>delete props[k]})},
-    MailApp:{sendEmail:m=>mail.push(m),getRemainingDailyQuota:()=>100},
-    SpreadsheetApp:{flush(){},openById:()=>({getSheetByName:key=>sheets[key],insertSheet:key=>sheets[key]=makeSheet(key==='Prices'?[]:chats)}),newRichTextValue:()=>({setText:s=>({build:()=>s})})}
+    MailApp:{sendEmail:m=>{if(post.down)throw Error('Mail is down');mail.push(m)},getRemainingDailyQuota:()=>post.quota},
+    SpreadsheetApp:{flush(){},openById:()=>({getSheetByName:key=>sheets[key],insertSheet:key=>sheets[key]=makeSheet(key==='Conversations'?chats:[],20)}),newRichTextValue:()=>({setText:s=>({build:()=>s})})}
   })
   vm.runInContext(source,ctx)
   const call=body=>{
@@ -59,9 +61,9 @@ function fixture(model) {
     return ctx.doPost({postData:{contents:JSON.stringify(body)}})
   }
   const api=handler(call,key,model)
-  async function run(body,cookie,origin='https://smartcon.ge') {
+  async function run(body,cookie,origin='https://smartcon.ge',ip='127.0.0.1') {
     const out={}
-    await api({method:'POST',body,headers:{origin,host:'smartcon.ge',cookie,'content-type':'application/json','x-vercel-forwarded-for':'127.0.0.1'}},
+    await api({method:'POST',body,headers:{origin,host:'smartcon.ge',cookie,'content-type':'application/json','x-vercel-forwarded-for':ip}},
       {setHeader:(k,v)=>out[k]=v,status:status=>({json:value=>Object.assign(out,{status,value})})})
     return out
   }
@@ -71,7 +73,7 @@ function fixture(model) {
     assert.deepEqual(result.value,{})
     return mail.at(-1).body.match(/\b\d{6}\b/)[0]
   }
-  return {run,send,rows,sheets,call,props,chats,mail,formulas,advance:ms=>now+=ms}
+  return {run,send,rows,sheets,call,props,chats,mail,formulas,post,retry:()=>ctx.retryRequests(),advance:ms=>now+=ms}
 }
 test('email verification, isolated profiles, repeat sign-in and revoked sessions',async()=>{
   const {run,send,rows,advance}=fixture()
@@ -403,4 +405,88 @@ test('only an administrator edits prices, and estimates need a phone number',asy
   assert.ok(!JSON.stringify(result.value).includes('77'))
   for(let i=1;i<30;i++) await run(ask,visitor.cookie)
   assert.equal((await run(ask,visitor.cookie)).value.error,'limit')
+})
+
+const lead={action:'request',kind:'quote',service:'ventilacia',city:'თბილისი',phone:'+995 555 12-34-56',building:'ოფისი',estimate:'ფართობი — 80 მ²',notes:'=1+1',lang:'ka',website:''}
+const waiting=sheet=>sheet.slice(1).filter(row=>!row[9]).length
+const table=sheets=>sheets.Requests.getRange(1,1,sheets.Requests.getLastRow(),10).getValues()
+
+test('a request is stored, emailed once and never needs an account',async()=>{
+  const {run,sheets,mail,formulas,advance}=fixture()
+  const sent=await run(lead)
+  assert.deepEqual([sent.status,sent.value,sent['Set-Cookie']],[200,{},undefined])
+  assert.equal(mail.length,1)
+  assert.equal(mail[0].to,'info@smartcon.ge')
+  assert.equal(mail[0].subject,'ახალი მოთხოვნა: ვენტილაცია · თბილისი')
+  for(const text of ['+995555123456','ფართობი — 80 მ²','=1+1','ოფისი']) assert.ok(mail[0].body.includes(text))
+  assert.deepEqual(formulas,[])
+  // A visitor who lost the answer sends the same text again.
+  assert.equal((await run(lead)).status,200)
+  assert.equal(table(sheets).length,2)
+  assert.equal(mail.length,1)
+  advance(25*3600000)
+  await run(lead)
+  assert.equal(table(sheets).length,3)
+  await run({...lead,kind:'call',service:'advice',lang:'en',estimate:'',notes:'',building:''})
+  assert.match(mail.at(-1).body,/^ზარის მოთხოვნა \(ინგლისური გვერდი\) · კონსულტაცია/)
+})
+
+test('a request survives a failed email and the retry sends it',async()=>{
+  const {run,sheets,mail,post,retry}=fixture()
+  post.down=true
+  assert.equal((await run(lead)).status,200)
+  assert.equal((await run({...lead,city:'ბათუმი'})).status,200)
+  assert.equal(waiting(table(sheets)),2)
+  // A failing trigger makes Google notify the script's owner.
+  assert.throws(retry,/Mail is down/)
+  assert.equal(mail.length,0)
+  assert.equal(waiting(table(sheets)),2)
+  post.down=false
+  retry()
+  assert.equal(mail.length,1)
+  assert.match(mail[0].subject,/: 2$/)
+  assert.ok(mail[0].body.includes('თბილისი') && mail[0].body.includes('ბათუმი'))
+  assert.equal(waiting(table(sheets)),0)
+  retry()
+  assert.equal(mail.length,1)
+})
+
+test('requests leave mail for sign-in codes and are limited per source and per day',async()=>{
+  const {run,send,sheets,mail,post,advance,retry}=fixture()
+  post.quota=50
+  await run(lead)
+  assert.equal(mail.length,0)
+  assert.equal(waiting(table(sheets)),1)
+  await send('a@example.com')
+  assert.equal(mail.length,1)
+  post.quota=1500
+  let stored=1
+  for(let i=1;i<10;i++) assert.equal((await run({...lead,notes:'n'+i})).status,(stored++,200))
+  assert.equal((await run({...lead,notes:'too many'})).status,429)
+  for(let i=0;stored<200;i++) assert.equal((await run({...lead,notes:'m'+i},undefined,undefined,'10.0.0.'+i)).status,(stored++,200))
+  assert.equal((await run({...lead,notes:'over'},undefined,undefined,'10.1.0.1')).status,429)
+  assert.equal(table(sheets).length,201)
+  assert.equal(mail.length,1+20)
+  retry()
+  assert.equal(mail.length,1+20)
+  advance(3600000)
+  retry();retry()
+  assert.equal(mail.length,1+21)
+  assert.match(mail.at(-1).subject,/: 10$/)
+  assert.equal((await run({...lead,notes:'again'})).status,429)
+  advance(24*3600000)
+  assert.equal((await run({...lead,notes:'again'})).status,200)
+})
+
+test('malformed, oversized and automated requests are refused',async()=>{
+  const {run,sheets,mail}=fixture()
+  for(const change of [{website:'http://spam.example'},{website:undefined},{kind:'other'},{service:'constructor'},{service:'ventilation'},
+    {city:' '},{city:5},{phone:'12345'},{phone:'+99555512345x'},{notes:'ა'.repeat(3001)},{estimate:'ა'.repeat(1501)},{building:undefined}])
+    assert.equal((await run({...lead,...change})).status,400,JSON.stringify(change).slice(0,60))
+  assert.equal((await run(lead,undefined,'https://evil.example')).status,403)
+  assert.equal(sheets.Requests,undefined)
+  assert.equal(mail.length,0)
+  const clean=request({...lead,city:'თბილისი\nBcc: x',notes:'ერთი\r\nორი\u000bსამი'})
+  assert.equal(clean.city,'თბილისი Bcc: x')
+  assert.equal(clean.notes,'ერთი\nორი სამი')
 })

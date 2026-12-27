@@ -82,25 +82,8 @@ function refresh(){
  })
 }
 calculators.forEach(c=>c.calc())
-const modal=$('modal')
-$('file').onchange=()=>$('fileLabel').textContent=$('file').files[0]?.name||t('ნახაზის ან ფოტოს დამატება','Attach a drawing or photo')
-$('order').onsubmit=e=>{
- e.preventDefault()
- const city=$('city'),tel=$('tel')
- city.setCustomValidity(city.value.trim()?'':t('მიუთითეთ ქალაქი ან რაიონი.','Enter your city or district.'))
- tel.setCustomValidity(/^\+?\d{9,15}$/.test(tel.value.replace(/[\s()\-]/g,''))?'':t('მიუთითეთ ტელეფონის ნომერი, 9–15 ციფრი.','Enter a phone number with 9–15 digits.'))
- if(!e.target.reportValidity())return
+serviceRequest(()=>{
  const chosen=calculators.filter(c=>c.include.checked),unfinished=chosen.find(c=>!c.summary)
- if(unfinished){location.hash=unfinished.root.id;unfinished.bad.focus();return}
- const text=[t('Smartcon · ფასის მოთხოვნა','Smartcon · Request a quote'),t('სახანძრო სიგნალიზაცია და ქსელები','Fire alarms and networks'),'',t('ქალაქი / რაიონი','City or district')+' — '+city.value.trim(),t('ტელეფონი','Phone')+' — '+tel.value.trim(),t('ობიექტი','Building type')+' — '+$('building').value]
- for(const c of chosen)text.push('',t('წინასწარი გამოთვლა','Preliminary estimate')+' · '+c.item.title,c.summary)
- if($('notes').value.trim())text.push('',t('დამატებითი ინფორმაცია','Additional information'),$('notes').value.trim())
- if($('file').files.length)text.push('',t('დანართის სახელი','Attachment name')+' — '+$('file').files[0].name)
- $('review').textContent=text.join('\n')
- $('download').href=URL.createObjectURL(new Blob(['\uFEFF',text.join('\r\n')],{type:'text/plain;charset=utf-8'}))
- modal.showModal()
-}
-$('order').addEventListener('input',e=>e.target.setCustomValidity?.(''))
-$('close').onclick=$('edit').onclick=()=>modal.close()
-modal.onclick=e=>{if(e.target===modal)modal.close()}
-modal.onclose=()=>{URL.revokeObjectURL($('download').href);$('download').removeAttribute('href')}
+ if(unfinished){location.hash=unfinished.root.id;unfinished.bad.focus();return null}
+ return {service:'saxandzro-qselebi',estimate:chosen.map(c=>c.item.title+'\n'+c.summary).join('\n\n')}
+})
