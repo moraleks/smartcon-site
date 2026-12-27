@@ -28,10 +28,10 @@ function fixture(model) {
         setNumberFormat(format){this.text=format==='@';return this},
         getValues:()=>rows.slice(r-1,r-1+n).map(row=>Array.from({length:w},(_,i)=>row[c-1+i] ?? '')),
         setValues([list]){const row=rows[r-1] ||= [];row.splice(c-1,list.length,...list)},
-        setValue(v){if(/^[=+]/.test(v))formulas.push(v);this.setValues([[v]])},
-        // Like Sheets, number-like text becomes a number unless the cells were made plain text first.
-        setRichTextValues([list]){const row=rows[r-1] ||= [];row.splice(c-1,list.length,...list.map(v=>!this.text && /^\+?\d+$/.test(v) ? Number(v) : v))},
-        setRichTextValue(v){this.setValues([[v]])},
+        setValue(v){if(/^[=+]/.test(v))formulas.push(v);this.setValues([[String(v).replace(/^'/,'')]])},
+        // What Sheets did on the live site: a number without its plus, or in plain-text cells a stray equals sign.
+        setRichTextValues([list]){const row=rows[r-1] ||= [];row.splice(c-1,list.length,...list.map(v=>!/^\+\d+$/.test(v) ? v : this.text ? '='+v : Number(v)))},
+        setRichTextValue(v){this.setRichTextValues([[v]])},
         createTextFinder(value) {
           return {matchEntireCell(b){this.exact=b;return this},matchCase(){return this},
             replaceAllWith(v){for(const row of rows) if(row[c-1]===value) row[c-1]=v},
@@ -368,6 +368,11 @@ test('a phone number is normalized, stored as text on its own account and loses 
   const changed=await run({...save,phone:'599000000'},cookie)
   assert.deepEqual([changed.value.phone,changed.value.phoneVerified],['+995599000000',false])
   assert.equal((await run({action:'current'},cookie)).value.phone,'+995599000000')
+  // A number saved before the fix lost its plus. Saving it again keeps the verification.
+  rows[1][8]=995599000000
+  rows[1][9]='2026-12-28T00:00:00.000Z'
+  const older=await run({...save,phone:'599000000'},cookie)
+  assert.deepEqual([older.value.phone,older.value.phoneVerified],['+995599000000',true])
 })
 
 test('only an administrator edits prices, and estimates need a phone number',async()=>{
@@ -419,7 +424,8 @@ test('a request is stored, emailed once and never needs an account',async()=>{
   assert.equal(mail.length,1)
   assert.equal(mail[0].to,'info@smartcon.ge')
   assert.equal(mail[0].subject,'ახალი მოთხოვნა: ვენტილაცია · თბილისი')
-  for(const text of ['+995555123456','ფართობი — 80 მ²','=1+1','ოფისი']) assert.ok(mail[0].body.includes(text))
+  assert.equal(table(sheets)[1][5],'+995555123456')
+  for(const text of ['ტელეფონი: +995555123456','ფართობი — 80 მ²','=1+1','ოფისი']) assert.ok(mail[0].body.includes(text))
   assert.deepEqual(formulas,[])
   // A visitor who lost the answer sends the same text again.
   assert.equal((await run(lead)).status,200)
