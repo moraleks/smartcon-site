@@ -1,4 +1,4 @@
-import {openChat, closeChat} from './chat.js'
+import {openChat, closeChat, dockChat} from './chat.js'
 import {coldroomHtml, startColdroom} from './coldroom-detail.js'
 const en = document.documentElement.lang === 'en'
 const t = (ka, english) => en ? english : ka
@@ -25,17 +25,16 @@ const errors = {
   session: t('სესია დასრულდა. შედით ხელახლა.', 'Your session has ended. Sign in again.'),
   unavailable: t('სერვისი დროებით მიუწვდომელია. სცადეთ მოგვიანებით.', 'Service temporarily unavailable. Try again later.')
 }
-let timer, busy = false
+let timer, busy = false, member = null
 
 function message(text = '', error = false) {
   $('status').classList.toggle('error', error)
   $('status').textContent = text
 }
 function render(html) {
-  closeChat()
+  if (!member) leaveCabinet()
   clearInterval(timer)
   message()
-  document.body.classList.remove('calc')
   panel.innerHTML = html
 }
 async function request(action, payload, done) {
@@ -73,20 +72,85 @@ async function request(action, payload, done) {
   }
 }
 function signedIn(user) {
-  if (location.hash === '#signin') location.replace('#chat')
-  else home(user)
+  if (location.hash === '#signin') history.replaceState(null,'','#chat')
+  home(user)
+}
+const icon = path => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`
+const icons = {
+  chat:'M10 2c1 6 2 7 8 8-6 1-7 2-8 8-1-6-2-7-8-8 6-1 7-2 8-8ZM19 14v7m-3.5-3.5h7M19 2v4m-2-2h4',
+  overview:'M4 4h6v7H4zM14 4h6v4h-6zM14 12h6v8h-6zM4 15h6v5H4z',
+  coldroom:'M5 3h14v18H5zM8 7h8M8 12h1m3 0h1m3 0h0M8 16h1m3 0h1m3 0h0',
+  profile:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1',
+  services:'M4 7h16v13H4zM9 7V4h6v3M4 12h16',
+  logout:'M10 4H4v16h6M9 12h12m-4-4 4 4-4 4'
+}
+// Add a section here and in home() when it is ready. The menu lists only what works.
+const sections = [
+  ['overview',t('მიმოხილვა','Overview')],
+  ['coldroom',t('სამაცივრო საკნის კალკულატორი','Cold-room calculator')],
+  ['profile',t('ჩემი პროფილი','My profile')]
+]
+function enterCabinet() {
+  if (!$('menu')) {
+    document.body.classList.add('cabinet')
+    document.querySelector('main > section').insertAdjacentHTML('beforebegin',`<h1 id="greeting"></h1>
+      <nav id="menu" aria-label="${t('კაბინეტის მენიუ','Account menu')}">
+      <button id="ask" aria-expanded="false">${icon(icons.chat)}${t('სმარტაი','SmartAI')}</button>
+      ${sections.map(([id,label]) => `<a href="#${id}">${icon(icons[id])}${label}</a>`).join('')}
+      <button id="logout">${icon(icons.logout)}${t('გასვლა','Sign out')}</button></nav>`)
+    document.querySelector('main > section').insertAdjacentHTML('afterend','<div id="dock"></div>')
+    $('ask').onclick = () => openChat($('ask'))
+    $('logout').onclick = () => request('logout', {}, () => login())
+    dockChat($('dock'),$('ask'),open => document.body.classList.toggle('chat-open',open))
+  }
+  $('greeting').textContent = t('მოგესალმებით','Welcome') + (member.name ? ', '+member.name : '')
+}
+function leaveCabinet() {
+  closeChat()
+  document.body.classList.remove('cabinet','chat-open')
+  for (const id of ['greeting','menu','dock']) $(id)?.remove()
+}
+function current(id) {
+  for (const link of $('menu').querySelectorAll('a')) {
+    if (link.hash === '#'+id) link.setAttribute('aria-current','page')
+    else link.removeAttribute('aria-current')
+  }
 }
 // A phone number is required after registration. An older backend returns no phone field.
 function home(user) {
-  if (user.phone === '') phoneNumber(user)
-  else if (location.hash === '#coldroom') coldroomPage()
-  else profile(user)
+  member = user.phone === '' ? null : user
+  if (!member) return phoneNumber(user)
+  enterCabinet()
+  if (location.hash === '#coldroom') coldroomPage()
+  else if (location.hash === '#profile') profile(user)
+  else overview(user)
+  if (location.hash === '#chat') openChat($('ask'))
+}
+function overview(user) {
+  const chosen = services.filter(([id]) => user.services.includes(id))
+  const card = (href,name,title,text) => `<a class="tile" href="${href}">${icon(icons[name])}<h3>${title}</h3><p>${text}</p></a>`
+  render(`<h2>${t('მიმოხილვა','Overview')}</h2>
+    <div class="ready"><span class="verified">✓ ${t('ელფოსტა დადასტურებულია','Email verified')}</span>
+      <h3>${t('თქვენი პირადი კაბინეტი მზადაა','Your account is ready')}</h3>
+      <p>${t('ჰკითხეთ სმარტაის რჩევა ან გამოთვალეთ სამაცივრო საკნის სიმძლავრე.','Ask SmartAI for advice or calculate cold-room capacity.')}</p>
+      <div class="ready-actions"><button class="btn" id="start-chat">${t('ჰკითხეთ სმარტაის','Ask SmartAI')}</button>
+      <a class="btn soft" href="#coldroom">${t('კალკულატორის გახსნა','Open the calculator')}</a></div></div>
+    <div class="tiles">
+      ${card('#coldroom','coldroom',t('სამაცივრო საკნის კალკულატორი','Cold-room calculator'),t('სიმძლავრე, სითბოს წყაროები და საჭირო მასალების სია.','Capacity, heat sources and a list of what you need.'))}
+      ${card('#profile','profile',t('ჩემი პროფილი','My profile'),t('სახელი, ტელეფონი, პაროლი და თქვენთვის საინტერესო მომსახურებები.','Name, phone, password and the services you are interested in.'))}
+    </div>
+    <div class="ready chosen"><h3>${t('ჩემი მომსახურებები','My services')}</h3>
+      ${chosen.length ? `<div class="shortcuts">${chosen.map(([id, slug, ka, english]) =>
+        `<a href="${en ? '/en/services/'+slug : '/services/'+id}">${t(ka, english)} →</a>`).join('')}</div>`
+      : `<p>${t('ჯერ არაფერი აგირჩევიათ.','Nothing selected yet.')} <a class="text-button" href="#profile">${t('არჩევა პროფილში','Choose in your profile')} →</a></p>`}</div>`)
+  current('overview')
+  $('start-chat').onclick = () => openChat($('ask'))
 }
 function coldroomPage() {
   let room = {}
   try { room = JSON.parse(sessionStorage.getItem('smartcon-coldroom')) || {} } catch {}
-  render(`<a class="text-button" href="#profile">← ${t('ჩემი კაბინეტი','My account')}</a>${coldroomHtml}`)
-  document.body.classList.add('calc')
+  render(coldroomHtml)
+  current('coldroom')
   startColdroom(room)
 }
 function phoneNumber(user) {
@@ -99,7 +163,10 @@ function phoneNumber(user) {
   $('leave').onclick = () => user.phone ? profile(user) : request('logout', {}, () => login())
   panel.querySelector('form').onsubmit = event => {
     event.preventDefault()
-    request('phone', {phone:$('phone').value, account:user.id}, home)
+    request('phone', {phone:$('phone').value, account:user.id}, updated => {
+      if (user.phone) history.replaceState(null,'','#profile')
+      home(updated)
+    })
   }
 }
 const emailField = `<label>${t('ელფოსტა','Email')}<input id="email" name="email" type="email" placeholder="name@example.com" required maxlength="254" autocomplete="username"></label>`
@@ -113,6 +180,7 @@ function weak(password) {
   return true
 }
 function login(email = '', register = false) {
+  member = null
   render(`<h2>${register ? t('რეგისტრაცია','Create account') : t('შესვლა','Sign in')}</h2>
     <div class="login-method">
       <button aria-pressed="${!register}" id="to-login">${t('შესვლა','Sign in')}</button>
@@ -123,7 +191,7 @@ function login(email = '', register = false) {
     <form>${emailField}${passwordField(register ? newPassword : t('პაროლი','Password'), register)}
     <button class="btn">${register ? t('რეგისტრაცია','Register') : t('შესვლა','Sign in')}</button></form>
     ${register ? '' : `<button class="text-button" id="forgot">${t('დაგავიწყდათ პაროლი?','Forgot password?')}</button>`}
-    <a class="chat-entry" href="#chat">${t('AI კონსულტაცია სტუმრად','Chat with AI as a guest')} →</a>
+    <a class="chat-entry" href="#chat">${t('ჰკითხეთ სმარტაის სტუმრად','Ask SmartAI as a guest')} →</a>
     <p class="chat-note">${t('შესვლისას ამ ბრაუზერში ბოლო 24 საათის სტუმრის მიმოწერა თქვენს კაბინეტში შეინახება.', 'Signing in saves guest chats from the last 24 hours in this browser to your account.')}</p>`)
   $('email').value = email
   $('to-login').onclick = () => login($('email').value)
@@ -203,20 +271,15 @@ function resetPassword(email) {
   }
 }
 function profile(user) {
-  const favorites = services.filter(([id]) => user.services.includes(id))
   render(`<h2>${t('ჩემი პროფილი','My profile')}</h2>
     <p id="address"></p><span class="verified">✓ ${t('ელფოსტა დადასტურებულია','Email verified')}</span>
     <button class="text-button password-edit" id="edit-password">${user.hasPassword?t('პაროლის შეცვლა','Change password'):t('პაროლის დაყენება','Set password')}</button>
     ${user.phone ? `<p id="mobile"></p><button class="text-button" id="edit-phone">${t('ნომრის შეცვლა','Change number')}</button>` : ''}
-    <a class="chat-entry coldroom-entry" href="#coldroom">${t('სამაცივრო საკნის კალკულატორი','Cold-room calculator')} →</a>
-    <a class="chat-entry" href="#chat">${t('ჩემი საუბრები და AI კონსულტაცია','My chats and AI consultant')} →</a>
-    <div class="shortcuts">${favorites.map(([id, slug, ka, english]) =>
-      `<a href="${en ? '/en/services/'+slug : '/services/'+id}">${t(ka, english)} →</a>`).join('')}</div>
     <form><label>${t('სახელი (სურვილისამებრ)','Name (optional)')}<input id="name" maxlength="80" autocomplete="name"></label>
     <fieldset><legend>${t('ჩემი მომსახურებები','My services')}</legend>
     ${services.map(([id,,ka,english]) => `<label class="choice"><input name="services" value="${id}" type="checkbox" ${user.services.includes(id)?'checked':''}>${t(ka,english)}</label>`).join('')}</fieldset>
-    <button class="btn">${t('შენახვა','Save changes')}</button></form>
-    <button id="logout" class="text-button">${t('ანგარიშიდან გასვლა','Sign out')}</button>`)
+    <button class="btn">${t('შენახვა','Save changes')}</button></form>`)
+  current('profile')
   $('address').textContent = user.email
   $('name').value = user.name
   if (user.phone) {
@@ -224,11 +287,12 @@ function profile(user) {
     $('edit-phone').onclick = () => phoneNumber(user)
   }
   $('edit-password').onclick = () => recovery(user.email,user)
-  $('logout').onclick = () => request('logout', {}, () => login())
   panel.querySelector('form').onsubmit = event => {
     event.preventDefault()
     const selected = new FormData(event.target).getAll('services')
     request('save', {name:$('name').value, services:selected, account:user.id}, updated => {
+      member = updated
+      enterCabinet()
       profile(updated)
       message(t('ცვლილებები შენახულია.', 'Changes saved.'))
     })
@@ -236,12 +300,13 @@ function profile(user) {
 }
 function start() {
   const chat = location.hash === '#chat'
+  member = null
   document.querySelector('.language').hash = location.hash
   render(`<button class="text-button" id="retry">${t('ხელახლა ცდა','Retry')}</button>`)
   $('retry').onclick = start
   request('current', {}, data => {
     data.email ? home(data) : login('',location.hash === '#coldroom')
-    if (chat) openChat(panel.querySelector('.chat-entry[href="#chat"]') || panel)
+    if (chat && !data.email) openChat(panel.querySelector('.chat-entry[href="#chat"]') || panel)
   })
 }
 panel.addEventListener('click', event => {
@@ -250,7 +315,13 @@ panel.addEventListener('click', event => {
   event.preventDefault()
   openChat(link)
 })
-window.addEventListener('hashchange', () => busy ? location.reload() : start())
+window.addEventListener('hashchange', () => {
+  if (busy) return location.reload()
+  if (!member) return start()
+  document.querySelector('.language').hash = location.hash
+  home(member)
+  if (location.hash !== '#chat') scrollTo(0,0)
+})
 window.addEventListener('pageshow', event => { if (event.persisted) location.reload() })
-window.addEventListener('pagehide', () => render(''))
+window.addEventListener('pagehide', () => { member = null; render('') })
 start()

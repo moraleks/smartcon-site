@@ -1,7 +1,7 @@
 const en = document.documentElement.lang === 'en'
 const t = (ka, english) => en ? english : ka
 const accountPath = en ? '/en/account' : '/account'
-const title = t('Smartcon-ის კონსულტანტი','Smartcon consultant')
+const title = t('სმარტაი','SmartAI')
 const suggestions = [
   t('როგორ შევარჩიო კონდიციონერი?','How do I choose an AC unit?'),
   t('როგორი ვენტილაცია სჭირდება ოფისს?','What ventilation does my office need?'),
@@ -21,6 +21,12 @@ export function openChat(trigger) {
   widget ??= createChat()
   widget.open(trigger)
 }
+// In the cabinet the chat stays beside the page. On narrow screens it opens as a popup from the trigger.
+export function dockChat(parent, trigger, onToggle) {
+  widget ??= createChat({parent,onToggle})
+  widget.dock(trigger)
+}
+const dockWidth = matchMedia('(min-width:1180px)')
 export function closeChat() {
   widget?.destroy()
   widget = null
@@ -33,10 +39,11 @@ if (typeof BroadcastChannel === 'function') {
   accountEvents.onmessage = closeChat
 }
 
-function createChat() {
+function createChat({parent,onToggle} = {}) {
   const host = document.createElement('div')
   host.id = 'smartcon-consultant'
   host.hidden = true
+  host.toggleAttribute('docked',!!parent)
   const root = host.attachShadow({mode:'open'})
   const icon = path => `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="${path}"/></svg>`
   const resetLabel = t('ახალი ჩატი','New chat')
@@ -45,7 +52,7 @@ function createChat() {
     <div class="window" role="dialog" aria-label="${title}">
       <div class="top">
         <div class="avatar">${icon('M10 2c1 6 2 7 8 8-6 1-7 2-8 8-1-6-2-7-8-8 6-1 7-2 8-8ZM19 14v7m-3.5-3.5h7M19 2v4m-2-2h4')}</div>
-        <div class="identity"><strong>${title}</strong><span>AI · ${t('ონლაინ','Online')}</span></div>
+        <div class="identity"><strong>${title}</strong><span>${t('თქვენი ინჟინერი ასისტენტი','Your engineering assistant')}</span></div>
         <button id="new" title="${resetLabel}" aria-label="${resetLabel}">${icon('M3 4v6h6M3 10a9 9 0 1 1 2 9')}</button>
         <button id="close" title="${closeLabel}" aria-label="${closeLabel}">${icon('M5 5l14 14M19 5 5 19')}</button>
       </div>
@@ -116,7 +123,7 @@ function createChat() {
     if (!data.threads.length) list.textContent = t('ჯერ არ გაქვთ საუბრები.','No conversations yet.')
     if (!data.turns.length) {
       const welcome = bubble('')
-      welcome.innerHTML = `<strong>${t('გამარჯობა!','Hello!')} 👋</strong> ${t('მე ვარ Smartcon-ის AI კონსულტანტი.','I’m Smartcon’s AI consultant.')}<br><br>${t('მომწერეთ, რა სივრცისთვის არჩევთ სისტემას და რა გჭირდებათ.','Tell me about your space and what you need.') }`
+      welcome.innerHTML = `<strong>${t('გამარჯობა!','Hello!')} 👋</strong> ${t('მე ვარ სმარტაი, სმარტკონის ხელოვნური ინტელექტი.','I’m SmartAI, Smartcon’s AI consultant.')}<br><br>${t('მომწერეთ, რა სივრცისთვის არჩევთ სისტემას და რა გჭირდებათ.','Tell me about your space and what you need.') }`
       for (const text of suggestions) button(log,text,()=>{input.value=text;input.oninput();focus(input)})
     }
     for (const turn of data.turns) {
@@ -132,7 +139,7 @@ function createChat() {
     retry.hidden = true
     controls()
     const asking = action === 'ask'
-    status.textContent = asking ? t('კონსულტანტი პასუხობს…','Preparing your reply…') : t('იტვირთება…','Loading…')
+    status.textContent = asking ? t('სმარტაი პასუხობს…','Preparing your reply…') : t('იტვირთება…','Loading…')
     status.className = ''
     if (asking) {
       toggleHistory(false)
@@ -173,6 +180,7 @@ function createChat() {
   function hide() {
     host.hidden = true
     trigger?.setAttribute('aria-expanded','false')
+    onToggle?.(false)
     focus(trigger)
   }
   function fit() {
@@ -181,12 +189,14 @@ function createChat() {
     host.style.setProperty('--view-height',vv.height+'px')
     host.style.setProperty('--keyboard',Math.max(0,window.innerHeight-vv.height-vv.offsetTop)+'px')
   }
-  function reveal() {
+  const beside = () => !!parent && dockWidth.matches
+  function reveal(quiet) {
     if (!loaded || destroyed || !trigger) return
     host.hidden = false
     trigger.setAttribute('aria-expanded','true')
+    onToggle?.(true)
     fit()
-    focus(matchMedia('(pointer:fine)').matches ? input : close)
+    if (!quiet) focus(matchMedia('(pointer:fine)').matches ? input : close)
   }
   close.onclick = hide
   account.onclick = () => hide()
@@ -209,23 +219,41 @@ function createChat() {
     if (!send.disabled) request('ask',{account:data.account,thread:data.thread,question:input.value.trim(),lang:en?'en':'ka'})
   }
   const escape = e => {
-    if (host.hidden || e.key !== 'Escape' || e.defaultPrevented) return
+    if (host.hidden || e.key !== 'Escape' || e.defaultPrevented || (beside() && list.hidden)) return
     if (!list.hidden) {toggleHistory(false);focus(history)}
     else hide()
   }
   document.addEventListener('keydown',escape)
   window.visualViewport?.addEventListener('resize',fit)
   window.visualViewport?.addEventListener('scroll',fit)
-  get('link').onload = () => {loaded = true;reveal()}
-  document.body.append(host)
+  // Crossing the breakpoint shows the panel beside the page, or tucks the popup away.
+  const resized = () => {
+    if (beside()) return trigger && widget?.dock(trigger)
+    host.hidden = true
+    trigger?.setAttribute('aria-expanded','false')
+    onToggle?.(false)
+  }
+  if (parent) dockWidth.addEventListener('change',resized)
+  let quiet = false
+  get('link').onload = () => {loaded = true;reveal(quiet)}
+  ;(parent || document.body).append(host)
   return {
     open(el) {
       trigger = el
+      quiet = false
       reveal()
+      if (!data) request('chat')
+    },
+    dock(el) {
+      trigger = el
+      if (!beside()) return
+      quiet = true
+      reveal(true)
       if (!data) request('chat')
     },
     destroy() {
       destroyed = true
+      dockWidth.removeEventListener('change',resized)
       document.removeEventListener('keydown',escape)
       window.visualViewport?.removeEventListener('resize',fit)
       window.visualViewport?.removeEventListener('scroll',fit)

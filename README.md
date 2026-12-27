@@ -33,6 +33,12 @@ The older tools/build.py generator and assets/site.* belong to the previous desi
 - `assets/smartcon/analytics.js` holds the Google Analytics measurement ID and is loaded by every public page. It runs only on smartcon.ge. Add its script tag to new pages.
 - Account pages leave it out: their Content-Security-Policy blocks third-party scripts.
 
+## Signed-in cabinet
+
+- `assets/smartcon/account.js` draws the left menu, the content and the chat after sign-in. To add a section, extend `sections` and the routes in `home()`. List only sections that work.
+- Routes are `#overview`, `#coldroom`, `#profile` and `#chat`. A signed-in visitor without a phone number sees the phone form first.
+- The consultant is called სმარტაი (SmartAI in English). In the cabinet it uses orange styles and stays beside the content from 1180px wide. On narrower screens it opens as a popup from the menu. On public pages it keeps the blue styles.
+
 ## AI consultations
 
 - The consultant opens in place on public and account pages. Direct links to `/account#chat` or `/en/account#chat` open the same popup. The Smartcon production project on Vercel needs a sensitive `OPENAI_API_KEY` with Responses write access to its dedicated OpenAI project. The browser never receives this key.

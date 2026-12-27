@@ -48,9 +48,6 @@ legend{padding:0;font-size:14px;font-weight:600;margin-bottom:8px}
  .account-actions{gap:4px}
 }
 #phone{font-size:18px}
-.calc main.wrap{grid-template-columns:1fr;max-width:1180px}
-.calc aside{display:none}
-.calc main section{align-self:start;width:100%;padding:clamp(22px,3.4vw,48px)}
 .calc-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(22px,3vw,44px);align-items:start}
 .calc-grid form{margin-top:8px;gap:0}
 .calc-grid .fields{margin:0 0 16px}
@@ -71,4 +68,46 @@ legend{padding:0;font-size:14px;font-weight:600;margin-bottom:8px}
 .heat progress::-moz-progress-bar{background:var(--sky)}
 .calc-result dl{display:grid;grid-template-columns:1fr auto;gap:8px 14px;margin:0 0 18px;font-size:14px}
 .calc-result dd{margin:0;font-weight:650;text-align:right}
-@media(max-width:800px){.calc-grid{grid-template-columns:minmax(0,1fr)}.calc main.wrap{max-width:620px}}
+
+/* Signed-in cabinet: menu, content, chat */
+.cabinet{--orange:#ff7a1a}
+.cabinet header .wrap,.cabinet main.wrap{width:94%;max-width:1680px}
+.cabinet main.wrap{grid-template-columns:230px minmax(0,1fr);gap:24px 28px;margin:clamp(20px,3.4vw,40px) auto 48px;align-items:start;background:none;border-radius:0;box-shadow:none;overflow:visible}
+.cabinet aside{display:none}
+#greeting{grid-column:1/-1;margin:0;font-size:clamp(27px,2.7vw,42px);overflow-wrap:anywhere}
+#menu{display:grid;gap:10px;height:auto;position:sticky;top:104px}
+#menu a,#menu button{display:flex;align-items:center;gap:12px;min-height:54px;padding:12px 15px;border:1px solid var(--line);border-radius:12px;background:white;font-size:15px;font-weight:550;line-height:1.45;text-align:left}
+#menu svg{width:21px;height:21px;color:var(--blue)}
+#menu a:not([aria-current]):hover,#menu button:hover{background:#e8f1fc}
+#menu [aria-current]{background:#135cbb;border-color:#135cbb;color:white}
+#menu [aria-current] svg{color:white}
+#menu #ask{border-color:var(--orange);font-weight:650}
+#menu #ask svg{color:#c24e00}
+#menu #ask:hover,.chat-open #menu #ask{background:#fff3ea}
+#menu #logout{border-color:transparent;background:none;color:var(--muted)}
+.cabinet main section{align-self:start;padding:0;container-type:inline-size}
+.cabinet #panel>h2{margin-bottom:18px}
+.ready,.tile,.cabinet #panel>form:not(#coldroom){background:white;border:1px solid var(--line);border-radius:20px;padding:clamp(20px,2.4vw,34px)}
+.ready h3{font-size:clamp(19px,1.7vw,25px);margin:10px 0 8px}
+.ready-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
+.ready-actions .btn{width:auto;min-height:48px}
+.btn.soft{background:#e8f1fc;color:var(--blue)}
+.btn.soft:hover{background:#d8e7fa}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:18px;margin:18px 0}
+.tile{padding:24px}
+.tile:hover{border-color:#8db9ee;box-shadow:0 8px 22px #0b31450f}
+.tile svg{width:26px;height:26px;color:var(--blue);margin-bottom:12px}
+.tile h3{font-size:18px;margin-bottom:8px}
+.chosen h3{margin-top:0}
+.cabinet #panel>form:not(#coldroom) .btn{justify-self:start;width:auto}
+@container(max-width:760px){.calc-grid{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:1180px){
+ .chat-open main.wrap{grid-template-columns:230px minmax(0,1fr) clamp(350px,26vw,430px)}
+ #dock{position:sticky;top:104px;height:clamp(480px,100vh - 226px,860px)}
+ .cabinet:not(.chat-open) #dock{display:none}
+}
+@media(max-width:800px){
+ .cabinet main.wrap{grid-template-columns:minmax(0,1fr);max-width:640px;gap:18px}
+ #menu{position:static;grid-template-columns:1fr 1fr}
+ #menu a,#menu button{font-size:14px;padding:10px 12px;gap:9px}
+}
