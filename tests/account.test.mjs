@@ -302,8 +302,8 @@ test('registration activates only with the emailed code, then the password signs
   assert.equal(rows.length,1)
   assert.equal((await run({action:'passwordLogin',email,password})).status,401)
   const register={action:'register',email,password,code:code()}
-  assert.equal((await run({...register,password:'too short'})).status,400)
-  assert.equal((await run({...register,code:register.code==='000000'?'000001':'000000'})).value.error,'code')
+  assert.equal((await run({...register,password:'5char'})).status,400)
+  assert.equal((await run({...register,password:'sixsix',code:register.code==='000000'?'000001':'000000'})).value.error,'code')
   assert.equal((await run({action:'verify',email,code:register.code})).value.error,'code')
   assert.equal((await run({action:'resetPassword',email,password,code:register.code})).value.error,'code')
   assert.equal(rows.length,1)

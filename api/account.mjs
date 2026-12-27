@@ -88,7 +88,7 @@ export function handler(call, key, model = consult) {
       const passwordAction = ['passwordLogin','register','createPassword','resetPassword'].includes(action)
       if (passwordAction) {
         if (typeof payload.password !== 'string' || !payload.password.trim() || payload.password.length > 256) return invalid()
-        if (action !== 'passwordLogin' && [...payload.password.normalize('NFC')].length < 15) return invalid()
+        if (action !== 'passwordLogin' && [...payload.password.normalize('NFC')].length < 6) return invalid()
       }
       if (['send','verify','sendRegister','register','sendReset','resetPassword','passwordLogin'].includes(action)) {
         if (typeof payload.email !== 'string') return invalid()

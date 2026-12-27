@@ -77,10 +77,10 @@ const emailField = `<label>${t('ელფოსტა','Email')}<input id="email
 const codeField = `<label>${t('ექვსნიშნა კოდი','Six-digit code')}
   <input id="otp" type="text" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" maxlength="6" required></label>`
 const passwordField = (label, fresh) => `<label>${label}<input id="password" name="password" type="password" autocomplete="${fresh?'new':'current'}-password" maxlength="256" required></label>`
-const newPassword = t('პაროლი (მინიმუმ 15 სიმბოლო)','Password (at least 15 characters)')
+const newPassword = t('პაროლი (მინიმუმ 6 სიმბოლო)','Password (at least 6 characters)')
 function weak(password) {
-  if (password.trim() && [...password.normalize('NFC')].length >= 15) return false
-  message(t('გამოიყენეთ მინიმუმ 15 სიმბოლო.','Use at least 15 characters.'),true)
+  if (password.trim() && [...password.normalize('NFC')].length >= 6) return false
+  message(t('გამოიყენეთ მინიმუმ 6 სიმბოლო.','Use at least 6 characters.'),true)
   return true
 }
 function login(email = '', register = false) {
