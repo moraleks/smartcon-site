@@ -1,5 +1,6 @@
 import {openChat, closeChat, dockChat} from './chat.js'
 import {pricesPage, forgetPrices} from './prices.js'
+import {documentsPage, customerFilesPage, forgetDocuments} from './documents.js'
 import {coldroomHtml, startColdroom} from './coldroom-detail.js'
 const en = document.documentElement.lang === 'en'
 const t = (ka, english) => en ? english : ka
@@ -87,6 +88,8 @@ const icons = {
   chat:'M10 2c1 6 2 7 8 8-6 1-7 2-8 8-1-6-2-7-8-8 6-1 7-2 8-8ZM19 14v7m-3.5-3.5h7M19 2v4m-2-2h4',
   overview:'M4 4h6v7H4zM14 4h6v4h-6zM14 12h6v8h-6zM4 15h6v5H4z',
   coldroom:'M5 3h14v18H5zM8 7h8M8 12h1m3 0h1m3 0h0M8 16h1m3 0h1m3 0h0',
+  documents:'M3 6h7l2 3h9v11H3zM12 12v5m-2.5-2.5L12 12l2.5 2.5',
+  files:'M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h7',
   profile:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1',
   services:'M4 7h16v13H4zM9 7V4h6v3M4 12h16',
   prices:'M4 4h9l7 7-9 9-7-7ZM8 8h0',
@@ -96,9 +99,10 @@ const icons = {
 const sections = [
   ['overview',t('მიმოხილვა','Overview')],
   ['coldroom',t('სამაცივრო საკნის კალკულატორი','Cold-room calculator')],
+  ['documents',t('ჩემი დოკუმენტები','My documents')],
   ['profile',t('ჩემი პროფილი','My profile')]
 ]
-const adminSections = [['prices',t('ფასები','Prices')]]
+const adminSections = [['prices',t('ფასები','Prices')],['files',t('კლიენტების დოკუმენტები','Customer documents')]]
 function enterCabinet() {
   if (!$('menu')) {
     document.body.classList.add('cabinet')
@@ -116,6 +120,7 @@ function enterCabinet() {
 }
 function leaveCabinet() {
   forgetPrices()
+  forgetDocuments()
   closeChat()
   document.body.classList.remove('cabinet','chat-open')
   for (const id of ['greeting','menu','dock']) $(id)?.remove()
@@ -137,6 +142,14 @@ function home(user) {
     pricesPage(render, request, message)
     current('prices')
   }
+  else if (location.hash === '#documents') {
+    documentsPage(render, message, start)
+    current('documents')
+  }
+  else if (location.hash === '#files' && user.admin) {
+    customerFilesPage(render, message, start)
+    current('files')
+  }
   else overview(user)
   if (location.hash === '#chat') openChat($('ask'))
 }
@@ -151,6 +164,7 @@ function overview(user) {
       <a class="btn soft" href="#coldroom">${t('კალკულატორის გახსნა','Open the calculator')}</a></div></div>
     <div class="tiles">
       ${card('#coldroom','coldroom',t('სამაცივრო საკნის კალკულატორი','Cold-room calculator'),t('სიმძლავრე, სითბოს წყაროები და საჭირო მასალების სია.','Capacity, heat sources and a list of what you need.'))}
+      ${card('#documents','documents',t('ჩემი დოკუმენტები','My documents'),t('ნახაზები, ფოტოები და დოკუმენტები თქვენი პროექტების მიხედვით.','Drawings, photos and documents, grouped by project.'))}
       ${card('#profile','profile',t('ჩემი პროფილი','My profile'),t('სახელი, ტელეფონი, პაროლი და თქვენთვის საინტერესო მომსახურებები.','Name, phone, password and the services you are interested in.'))}
     </div>
     <div class="ready chosen"><h3>${t('ჩემი მომსახურებები','My services')}</h3>

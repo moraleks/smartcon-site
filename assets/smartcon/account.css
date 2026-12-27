@@ -131,3 +131,32 @@ section:has(#price-form) #status:not(:empty){position:sticky;bottom:76px;padding
 .downloads .btn{flex:1 1 150px;width:auto;min-height:48px}
 .downloads .download-hint{margin-top:10px;font-size:13px}
 .calc-result .download-error{color:#ffd7a0}
+/* Documents */
+#add-project{grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:12px;margin-top:18px}
+#add-project .btn,.rename .btn{width:auto;min-height:50px}
+.project{margin-top:16px;background:white;border:1px solid var(--line);border-radius:20px;padding:0 clamp(18px,2.4vw,30px)}
+.project summary{padding:20px 0;font-size:16px;overflow-wrap:anywhere}
+.project small{color:var(--muted);font-size:13px;font-weight:450}
+.project summary>small{flex:none}
+.project .contact{display:block;margin-top:3px}
+.project h3{font-size:14px;color:var(--muted)}
+.project .docs{margin-bottom:18px}
+.drop{display:block;position:relative;padding:22px 18px;border:1.5px dashed #a9c3e2;border-radius:14px;background:var(--pale);text-align:center;cursor:pointer}
+.drop:hover,.drop.over,.drop:focus-within{border-color:var(--blue);background:#e8f1fc}
+.drop input{position:absolute;opacity:0;width:1px;height:1px;padding:0}
+.drop b{display:block;color:var(--blue);font-size:15px}
+.drop span{color:var(--muted);font-size:13px;font-weight:450}
+.docs{list-style:none;margin:10px 0 0;padding:0}
+.docs li{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px solid var(--line)}
+.docs li:last-child{border-bottom:0}
+.doc-name{flex:1;min-width:0;font-size:14px;overflow-wrap:anywhere}
+.doc-name a{color:var(--blue);font-weight:550}
+.doc-name a:hover{text-decoration:underline}
+.doc-name small{display:block;margin-top:2px}
+.docs .failed small{color:#a12722}
+.docs progress{display:block;width:100%;height:8px;margin-top:8px;accent-color:var(--blue)}
+.docs button{flex:none}
+.project .remove{color:#a12722}
+.project-actions{display:flex;flex-wrap:wrap;gap:4px 22px;padding:8px 0 14px}
+.rename{grid-template-columns:minmax(0,1fr) auto;gap:12px;margin:8px 0 18px}
+.used{margin-top:14px;font-size:13px}
