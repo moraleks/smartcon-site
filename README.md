@@ -56,7 +56,7 @@ The older tools/build.py generator and assets/site.* belong to the previous desi
 - `assets/smartcon/account.js` draws the left menu, the content and the chat after sign-in. To add a section, extend `sections` and the routes in `home()`. List only sections that work.
 - Account pages carry their own copy of the public header. When the main menu changes, update `account/index.html` and `en/account/index.html` too.
 - Routes are `#overview`, `#coldroom`, `#documents`, `#profile` and `#chat`, plus `#prices` and `#files` for administrators. A signed-in visitor without a phone number sees the phone form first.
-- The consultant is called SmartAI in both languages. In the cabinet it uses orange styles and stays beside the content from 1180px wide. On narrower screens it opens as a popup from the menu. On public pages it keeps the blue styles.
+- The consultant is called SmartAI in both languages. It is orange on every page. In the cabinet it stays beside the content from 1180px wide. On narrower screens it opens as a popup from the menu.
 
 ## Customer documents
 
