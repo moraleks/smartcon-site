@@ -156,8 +156,6 @@ section:has(#price-form) #status:not(:empty){position:sticky;bottom:76px;padding
 .used{margin-top:14px;font-size:13px}
 
 /* Floating chat button, shown while the cabinet chat is closed */
-#fab{background:var(--orange);color:#1d1208;border-color:#ffffff8c;box-shadow:0 6px 24px #7a320047}
-#fab:hover{background:#ff8f3d}
 .chat-open #fab{display:none}
 @media(max-width:760px){#fab{bottom:calc(16px + env(safe-area-inset-bottom))}}
 @media(max-width:359px){#menu{grid-template-columns:minmax(0,1fr)}}

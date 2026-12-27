@@ -111,8 +111,8 @@ function enterCabinet() {
       <button id="ask" aria-expanded="false">${icon(icons.chat)}SmartAI</button>
       ${[...sections,...member.admin ? adminSections : []].map(([id,label]) => `<a href="#${id}">${icon(icons[id])}${label}</a>`).join('')}
       <button id="logout">${icon(icons.logout)}${t('გასვლა','Sign out')}</button></nav>`)
-    document.querySelector('main > section').insertAdjacentHTML('afterend',`<div id="dock"></div>
-      <button id="fab" class="consultant-link" aria-expanded="false">${icon(icons.chat)}${t('ჰკითხეთ SmartAI-ს','Ask SmartAI')}</button>`)
+    document.querySelector('main > section').insertAdjacentHTML('afterend','<div id="dock"></div>')
+    document.body.insertAdjacentHTML('beforeend',`<button id="fab" class="consultant-link" aria-expanded="false">${icon(icons.chat)}${t('ჰკითხეთ SmartAI-ს','Ask SmartAI')}</button>`)
     for (const id of ['ask','fab']) $(id).onclick = () => openChat($(id))
     closeChat() // a guest chat may still be open from before sign-in
     $('logout').onclick = () => request('logout', {}, () => login())

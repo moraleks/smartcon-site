@@ -52,30 +52,32 @@ p{font-size:11px;line-height:1.45;color:#526577;margin:10px 2px 0}
 p a{text-decoration:underline}
 @media(max-width:500px){:host{--edge:8px}.top{padding:13px 12px 15px}.identity strong{font-size:14px}.tools{font-size:11px}}
 @media(max-height:520px){.top{padding:6px 10px 9px}.identity span{display:none}.bottom{padding:6px 10px}.tools{padding:5px 12px}p{margin-top:6px;font-size:10px}}
-/* Cabinet chat: orange, beside the page on wide screens and a popup on narrow ones */
-:host([docked]) .window{box-shadow:0 0 0 2px #ff7a1a,0 0 0 7px #ff7a1a1f,0 12px 34px #7a32000f}
-:host([docked]) .top{background:white;color:#17324c;border-bottom:1px solid #ffdcc2;padding-block:15px}
-:host([docked]) .top:after{display:none}
-:host([docked]) .avatar{background:#ff7a1a;color:#1d1208;border-radius:13px}
-:host([docked]) .avatar:after{display:none}
+/* Orange theme, on public pages and in the cabinet */
+:host .window{box-shadow:0 0 0 2px #ff7a1a,0 0 0 7px #ff7a1a1f,0 12px 34px #7a32000f}
+:host .top{background:white;color:#17324c;border-bottom:1px solid #ffdcc2}
+:host .top:after{display:none}
+:host .avatar{background:#ff7a1a;color:#1d1208;border-radius:13px}
+:host .avatar:after{display:none}
+:host .identity span{color:#526577}
+:host .top button{background:#fff0e5;color:#17324c}
+:host .top button:hover{background:#ffdfc8}
+:host button:focus-visible{outline-color:#b34700}
+:host .tools{color:#a34100;border-color:#ffe6d3}
+:host .body{background:#fff8f3}
+:host .incoming{border-color:#ffd0ae;box-shadow:none}
+:host .outgoing{background:#ff7a1a;color:#1d1208}
+:host #log button{background:white;border-color:#ffb886;color:#7a3200}
+:host #threads button{border-color:#ffdcc2;color:#17324c}
+:host #log button:hover,:host #threads button:hover,:host #threads [aria-current]{background:#ffeadb}
+:host #status:not(:empty),:host #retry{color:#a34100}
+:host #status.error{color:#9e2424}
+:host .bottom{border-color:#ffe6d3}
+:host form{border-color:#ffb886;box-shadow:0 0 0 3px #fff0e5}
+:host form:focus-within{border-color:#d95f00}
+:host form button{background:#ff7a1a;color:#1d1208}
+:host form button:disabled{background:#ffdcc2;color:#8a5a38}
+/* In the cabinet the chat stays beside the page on wide screens and is a popup on narrow ones */
+:host([docked]) .top{padding-block:15px}
 :host([docked]) .identity strong{font-size:18px}
-:host([docked]) .identity span{color:#526577}
-:host([docked]) .top button{background:#fff0e5;color:#17324c}
-:host([docked]) .top button:hover{background:#ffdfc8}
-:host([docked]) button:focus-visible{outline-color:#b34700}
-:host([docked]) .tools{color:#a34100;border-color:#ffe6d3}
 :host([docked]) #account{display:none}
-:host([docked]) .body{background:#fff8f3}
-:host([docked]) .incoming{border-color:#ffd0ae;box-shadow:none}
-:host([docked]) .outgoing{background:#ff7a1a;color:#1d1208}
-:host([docked]) #log button{background:white;border-color:#ffb886;color:#7a3200}
-:host([docked]) #threads button{border-color:#ffdcc2;color:#17324c}
-:host([docked]) #log button:hover,:host([docked]) #threads button:hover,:host([docked]) #threads [aria-current]{background:#ffeadb}
-:host([docked]) #status:not(:empty),:host([docked]) #retry{color:#a34100}
-:host([docked]) #status.error{color:#9e2424}
-:host([docked]) .bottom{border-color:#ffe6d3}
-:host([docked]) form{border-color:#ffb886;box-shadow:0 0 0 3px #fff0e5}
-:host([docked]) form:focus-within{border-color:#d95f00}
-:host([docked]) form button{background:#ff7a1a;color:#1d1208}
-:host([docked]) form button:disabled{background:#ffdcc2;color:#8a5a38}
 @media(min-width:1180px){:host([docked]){position:relative;right:auto;bottom:auto;width:100%;height:100%;z-index:1}:host([docked]) .window{animation:none}}
