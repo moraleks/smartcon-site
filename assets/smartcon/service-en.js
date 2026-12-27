@@ -64,24 +64,7 @@ $('add').onclick=e=>{
  $('include').checked=true;refresh()
 }
 calc()
-const modal=$('modal')
-$('file').onchange=()=>$('fileLabel').textContent=$('file').files[0]?.name||'Attach a drawing or photo'
-$('order').onsubmit=e=>{
- e.preventDefault()
- const city=$('city'),tel=$('tel')
- city.setCustomValidity(city.value.trim()?'':'Enter your city or district.')
- tel.setCustomValidity(/^\+?\d{9,15}$/.test(tel.value.replace(/[\s()\-]/g,''))?'':'Enter a phone number with 9–15 digits.')
- if(!e.target.reportValidity())return
- if($('include').checked&&!summary){location.hash='calc';bad.focus();return}
- const text=['Smartcon · Request a quote',item.title,'','City or district — '+city.value.trim(),'Phone — '+tel.value.trim(),'Building type — '+$('building').value]
- if($('include').checked)text.push('','Preliminary estimate',summary)
- if($('notes').value.trim())text.push('','Additional information',$('notes').value.trim())
- if($('file').files.length)text.push('','Attachment name — '+$('file').files[0].name)
- $('review').textContent=text.join('\n')
- $('download').href=URL.createObjectURL(new Blob(['\uFEFF',text.join('\r\n')],{type:'text/plain;charset=utf-8'}))
- modal.showModal()
-}
-$('order').addEventListener('input',e=>e.target.setCustomValidity(''))
-$('close').onclick=$('edit').onclick=()=>modal.close()
-modal.onclick=e=>{if(e.target===modal)modal.close()}
-modal.onclose=()=>{URL.revokeObjectURL($('download').href);$('download').removeAttribute('href')}
+serviceRequest(()=>{
+ if($('include').checked&&!summary){location.hash='calc';bad.focus();return null}
+ return {service:document.body.dataset.service,estimate:$('include').checked?summary:''}
+})
