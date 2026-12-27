@@ -11,6 +11,7 @@ import { consult, prompt } from '../lib/consultant.mjs'
 
 const services = new Set(['kondicireba','ventilacia','samacivro','eleqtroba','saxandzro','qselebi','videokamerebi','mzis-sadgurebi'])
 const cookie = '__Host-smartcon'
+const sessionAge = 400*86400 // the longest browsers allow; renewed on each authenticated request
 const errors = { invalid:400, code:400, credentials:401, reverify:403, session:401, limit:429, budget:429, missing:404, full:409, busy:409, unavailable:503 }
 const origins = ['https://smartcon.ge', 'https://www.smartcon.ge']
 // Let a protected, staged production build test its own same-origin requests.
@@ -36,8 +37,9 @@ export function handler(call, key, model = consult) {
     const invalid = () => reply(400, {error:'invalid'})
     const guest = req.headers.cookie?.match(/(?:^|;\s*)__Host-smartcon-guest=([0-9a-f]{64})(?:;|$)/)?.[1]
     const guestCookie = value => `${cookie}-guest=${value}; Max-Age=${value ? 86400 : 0}; Path=/; HttpOnly; Secure; SameSite=Lax`
+    const sessionCookie = token => `${cookie}=${token}; Max-Age=${token ? sessionAge : 0}; Path=/; HttpOnly; Secure; SameSite=Lax`
     const setSession = token => {
-      const value = `${cookie}=${token}; Max-Age=${token ? 604800 : 0}; Path=/; HttpOnly; Secure; SameSite=Lax`
+      const value = sessionCookie(token)
       res.setHeader('Set-Cookie', guest ? [value,guestCookie('')] : value)
     }
     const origin = req.headers.origin
@@ -79,15 +81,16 @@ export function handler(call, key, model = consult) {
         if (result.error === 'session' && action === 'chat') setSession('')
         if (result.error) return reply(errors[result.error] || 503,{error:result.error})
         if (!result.ok || !Array.isArray(result.threads) || !Array.isArray(result.turns)) throw Error()
+        if (token) res.setHeader('Set-Cookie', sessionCookie(token))
         return reply(200,{threads:result.threads,turns:result.turns,thread:result.thread,account:result.account})
       }
       let next
-      const passwordAction = ['passwordLogin','createPassword','resetPassword'].includes(action)
+      const passwordAction = ['passwordLogin','register','createPassword','resetPassword'].includes(action)
       if (passwordAction) {
         if (typeof payload.password !== 'string' || !payload.password.trim() || payload.password.length > 256) return invalid()
-        if (action !== 'passwordLogin' && [...payload.password.normalize('NFC')].length < 15) return invalid()
+        if (action !== 'passwordLogin' && [...payload.password.normalize('NFC')].length < 6) return invalid()
       }
-      if (['send','verify','sendReset','resetPassword','passwordLogin'].includes(action)) {
+      if (['send','verify','sendRegister','register','sendReset','resetPassword','passwordLogin'].includes(action)) {
         if (typeof payload.email !== 'string') return invalid()
         const email = payload.email.trim().toLowerCase()
         if (email.length > 254 || !/^[a-z0-9_][a-z0-9._%+-]{0,63}@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(email) || email.includes('..')) return invalid()
@@ -103,15 +106,15 @@ export function handler(call, key, model = consult) {
           if (!stored || !timingSafeEqual(Buffer.from(candidate),Buffer.from(stored[0]))) return reply(401,{error:'credentials'})
           data.verifier = candidate
         } else {
-          const sending = action === 'send' || action === 'sendReset'
-          const reset = action === 'sendReset' || action === 'resetPassword'
+          const sending = ['send','sendRegister','sendReset'].includes(action)
+          const purpose = /register$/i.test(action) ? 'register:' : /^(sendReset|resetPassword)$/.test(action) ? 'reset:' : 'code:'
           const code = sending ? String(randomInt(1000000)).padStart(6,'0') : payload.code
           if (typeof code !== 'string' || !/^\d{6}$/.test(code)) return invalid()
-          data.proof = digest((reset?'reset:':'code:')+email+':'+code)
+          data.proof = digest(purpose+email+':'+code)
           if (sending) Object.assign(data,{code,lang:payload.lang === 'en' ? 'en' : 'ka',source})
-          if (action === 'resetPassword') data.verifier = await verifier(payload.password)
+          if (action === 'register' || action === 'resetPassword') data.verifier = await verifier(payload.password)
         }
-        if (action === 'verify' || action === 'passwordLogin') {
+        if (['verify','register','passwordLogin'].includes(action)) {
           next = randomBytes(32).toString('hex')
           data.session = digest('session:'+next)
           if (guest) data.guest = digest('guest:'+guest)
@@ -137,10 +140,11 @@ export function handler(call, key, model = consult) {
       if (result.ok !== true) throw Error('Unexpected response')
       if (action === 'logout') setSession('')
       if (action === 'resetPassword') res.setHeader('Set-Cookie',cookie+'=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax')
-      if (['logout','send','sendReset','resetPassword'].includes(action)) return reply(200,{})
+      if (['logout','send','sendRegister','sendReset','resetPassword'].includes(action)) return reply(200,{})
       const {email, id, services:saved, name:display} = result
       if (!id || !email || !Array.isArray(saved) || (next && data.email !== email)) throw Error('Invalid profile')
       if (next) setSession(next)
+      else res.setHeader('Set-Cookie', sessionCookie(token))
       return reply(200,{id, email, name:display, services:saved,
         hasPassword:!!result.hasPassword,canCreatePassword:!!result.canCreatePassword})
     } catch {

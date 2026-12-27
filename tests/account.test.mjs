@@ -99,7 +99,7 @@ test('email verification, isolated profiles, repeat sign-in and revoked sessions
   assert.equal(repeat.value.id,first.value.id)
   assert.equal(repeat.value.services[0],'qselebi')
   assert.equal(rows.length,3)
-  advance(8*86400000)
+  advance(401*86400000)
   assert.equal((await run(edit,repeat['Set-Cookie'])).status,401)
 })
 test('expiry, guess budget, denied origins and untrusted requests',async()=>{
@@ -290,4 +290,51 @@ test('expired enrollment and recovery, unknown emails, rate limits and OTP fallb
   for(let i=0;i<8;i++)assert.equal((await run({action:'passwordLogin',email,password})).status,401)
   assert.equal((await run({action:'passwordLogin',email,password})).status,429)
   assert.equal((await run({action:'verify',email,code:await send(email)})).status,200)
+})
+
+test('registration activates only with the emailed code, then the password signs in',async()=>{
+  const {run,rows,mail,advance}=fixture()
+  const email='new@example.org', password='registration passphrase'
+  const code=()=>mail.at(-1).body.match(/\b\d{6}\b/)[0]
+  const start={action:'sendRegister',email}
+  const started=await run(start)
+  assert.deepEqual([started.status,started.value,started['Set-Cookie']],[200,{},undefined])
+  assert.equal(rows.length,1)
+  assert.equal((await run({action:'passwordLogin',email,password})).status,401)
+  const register={action:'register',email,password,code:code()}
+  assert.equal((await run({...register,password:'5char'})).status,400)
+  assert.equal((await run({...register,password:'sixsix',code:register.code==='000000'?'000001':'000000'})).value.error,'code')
+  assert.equal((await run({action:'verify',email,code:register.code})).value.error,'code')
+  assert.equal((await run({action:'resetPassword',email,password,code:register.code})).value.error,'code')
+  assert.equal(rows.length,1)
+  const active=await run(register)
+  assert.equal(active.value.hasPassword,true)
+  assert.match(active['Set-Cookie'],/Max-Age=34560000/)
+  assert.equal((await run(register)).value.error,'code')
+  assert.ok(!JSON.stringify(rows).includes(password))
+  const signed=await run({action:'passwordLogin',email,password})
+  assert.equal(signed.value.id,active.value.id)
+  const old=signed['Set-Cookie'].split(';')[0]
+  advance(61000)
+  await run(start)
+  const again=await run({...register,password:'a different passphrase',code:code()})
+  assert.equal(again.value.id,active.value.id)
+  assert.equal(rows.length,2)
+  assert.deepEqual((await run({action:'current'},old)).value,{})
+  assert.equal((await run({action:'passwordLogin',email,password})).status,401)
+})
+
+test('returning visitors stay signed in until they sign out',async()=>{
+  const {run,send,advance}=fixture()
+  const email='stay@example.org'
+  const signed=await run({action:'verify',email,code:await send(email)})
+  const cookie=signed['Set-Cookie'].split(';')[0]
+  for(const action of ['current','chat','current']) {
+    advance(300*86400000)
+    const visit=await run({action},cookie)
+    assert.equal(visit.status,200)
+    assert.ok(visit['Set-Cookie'].startsWith(cookie+'; Max-Age=34560000'))
+  }
+  assert.equal((await run({action:'logout'},cookie)).status,200)
+  assert.deepEqual((await run({action:'current'},cookie)).value,{})
 })

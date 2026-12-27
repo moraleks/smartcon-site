@@ -3,6 +3,15 @@ const BOOK = 'REPLACE_WITH_SHEET_ID'
 const KEY_HASH = 'REPLACE_WITH_SHA256_OF_SERVER_KEY'
 const OWNER = 'info@smartcon.ge'
 const HOUR = 3600000
+const SESSION = 400 * 24 * HOUR // browsers cap cookies at 400 days; renewed as the visitor returns
+
+// Run once from the editor as the owner: grants access and writes the column headings.
+function setup() {
+  MailApp.getRemainingDailyQuota()
+  SpreadsheetApp.openById(BOOK).getSheetByName('Accounts').getRange(1, 1, 1, 8).setValues([[
+    'ელფოსტა', 'სახელი', 'მომსახურებები', 'რეგისტრაცია (UTC)', 'ბოლო შესვლა (UTC)', 'ანგარიშის ID', 'სესიების ჰეშები', 'Password verifier'
+  ]])
+}
 
 function doPost(event) {
   const output = value => ContentService.createTextOutput(JSON.stringify(value)).setMimeType(ContentService.MimeType.JSON)
@@ -35,7 +44,7 @@ function challenge_(q, now) {
   const key = 'mail-' + hash_(q.email)
   const read = k => JSON.parse(properties.getProperty(k) || '{}')
   const item = read(key)
-  if (q.action === 'verify' || q.action === 'resetPassword') {
+  if (['verify','register','resetPassword'].includes(q.action)) {
     if (!(item.until > now && item.tries > 0 && q.proof)) return {error:'code'}
     const correct = item.proof === q.proof
     item.tries = correct ? 0 : item.tries - 1
@@ -68,6 +77,8 @@ function challenge_(q, now) {
   const english = q.lang === 'en'
   const title = q.action === 'sendReset'
     ? (english ? 'Smartcon password reset code' : 'Smartcon-ის პაროლის აღდგენის კოდი')
+    : q.action === 'sendRegister'
+    ? (english ? 'Confirm your Smartcon registration' : 'Smartcon-ის რეგისტრაციის დადასტურება')
     : (english ? 'Your Smartcon sign-in code' : 'Smartcon-ის ერთჯერადი კოდი')
   const note = english
     ? 'This code expires in 10 minutes. Never share it. If you did not request it, ignore this email.'
@@ -92,17 +103,18 @@ function process_(q, now) {
   const chat = ['chat','ask','finish'].includes(q.action)
   const guest = /^[a-f0-9]{64}$/.test(q.guest) ? 'g:' + q.guest : ''
   if (chat && !q.session && guest) return conversations_(q, now, guest, '')
-  if (['send','verify','sendReset','resetPassword'].includes(q.action)) {
+  if (['send','verify','sendRegister','register','sendReset','resetPassword'].includes(q.action)) {
     const answer = challenge_(q, now)
     if (answer) return answer
   }
   const lookup = q.action === 'passwordLookup'
   const reset = q.action === 'resetPassword'
+  const register = q.action === 'register'
   if (lookup && !passwordLimit_(q,now)) return {error:'limit'}
   if (!lookup && !reset && !/^[a-f0-9]{64}$/.test(q.session)) return {error:'session'}
-  if ((reset || q.action === 'createPassword') && !/^pbkdf2-sha256:600000:[a-f0-9]{32}:[a-f0-9]{64}$/.test(q.verifier)) return {error:'invalid'}
+  if ((reset || register || q.action === 'createPassword') && !/^pbkdf2-sha256:600000:[a-f0-9]{32}:[a-f0-9]{64}$/.test(q.verifier)) return {error:'invalid'}
   const sheet = SpreadsheetApp.openById(BOOK).getSheetByName('Accounts')
-  const login = q.action === 'verify' || q.action === 'passwordLogin'
+  const login = register || q.action === 'verify' || q.action === 'passwordLogin'
   const byEmail = login || lookup || reset
   const count = sheet.getLastRow() - 1
   const match = count > 0 && sheet.getRange(2, byEmail ? 1 : 7, count, 1)
@@ -119,7 +131,7 @@ function process_(q, now) {
   const values = match ? range.getValues()[0] : [q.email, '', '', stamp, stamp, Utilities.getUuid(), '[]','']
   if (byEmail && values[0] !== q.email) throw Error()
   if (lookup) return {ok:true,verifier:values[7] || ''}
-  if (reset || q.action === 'createPassword') {
+  if (reset || register || q.action === 'createPassword') {
     const header = sheet.getRange(1,8,1,1)
     const label = header.getValues()[0][0]
     if (label && label !== 'Password verifier') throw Error()
@@ -130,20 +142,31 @@ function process_(q, now) {
     PropertiesService.getScriptProperties().deleteProperty('pwmail-'+hash_(q.email))
     return {ok:true}
   }
+  // The emailed code proves ownership, so registering again replaces the password like a reset.
+  if (register) {
+    values[6] = '[]'
+    values[7] = q.verifier
+  }
   const sessions = JSON.parse(values[6]).filter(s => s.expires > now)
   if (login) {
     // Recheck under lock in case a reset occurred during the password derivation.
     if (q.action === 'passwordLogin' && (!values[7] || q.verifier !== values[7])) return {error:'credentials'}
     PropertiesService.getScriptProperties().deleteProperty('pwmail-'+hash_(q.email))
-    sessions.push({hash:q.session, expires:now + 7 * 24 * HOUR,
+    sessions.push({hash:q.session, expires:now + SESSION,
       setupUntil:q.action === 'verify' && !values[7] ? now + 600000 : 0})
     values[4] = stamp
-    values[6] = JSON.stringify(sessions.slice(-5))
-    if (match) sheet.getRange(row, 5, 1, 3).setValues([values.slice(4,7)])
+    values[6] = JSON.stringify(sessions.slice(-20))
+    if (match) sheet.getRange(row, 5, 1, 4).setValues([values.slice(4,8)])
     else range.setNumberFormat('@').setValues([values])
     if (guest) conversations_({...q,action:'verify'}, now, guest, values[5])
   } else {
-    if (!sessions.some(s => s.hash === q.session)) return {error:'session'}
+    const active = sessions.find(s => s.hash === q.session)
+    if (!active) return {error:'session'}
+    // Renew at most daily, so returning visitors stay signed in until they sign out.
+    if (q.action !== 'logout' && active.expires < now + SESSION - 24 * HOUR) {
+      active.expires = now + SESSION
+      sheet.getRange(row, 7).setValue(JSON.stringify(sessions))
+    }
     if (chat) return conversations_(q, now, 'u:' + values[5], values[5])
     if (q.action === 'logout') {
       sheet.getRange(row, 7).setValue(JSON.stringify(sessions.filter(s => s.hash !== q.session)))
