@@ -124,3 +124,10 @@ section:has(#price-form) #status:not(:empty){position:sticky;bottom:76px;padding
  #menu{position:static;grid-template-columns:1fr 1fr}
  #menu a,#menu button{font-size:14px;padding:10px 12px;gap:9px}
 }
+
+/* Calculator results as files */
+.downloads[hidden],.downloads [hidden]{display:none}
+.downloads>div{display:flex;flex-wrap:wrap;gap:10px}
+.downloads .btn{flex:1 1 150px;width:auto;min-height:48px}
+.downloads .download-hint{margin-top:10px;font-size:13px}
+.calc-result .download-error{color:#ffd7a0}
