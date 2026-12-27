@@ -51,11 +51,6 @@ input[aria-invalid=true]{border-color:#c83528}
 #brief,#review{white-space:pre-line;overflow-wrap:anywhere;background:var(--pale);padding:15px 17px;font-size:14px;line-height:1.7;border-radius:10px}
 #review{max-height:45vh;overflow:auto}
 #brief a{margin-top:10px}
-.others{display:grid;grid-template-columns:1fr 1fr;gap:25px}
-.others a{display:flex;gap:16px;align-items:center;border-radius:14px;padding:14px;border:1px solid var(--line);font-size:17px;font-weight:625}
-.others a:hover{background:var(--pale)}
-.others span{display:block;width:116px;aspect-ratio:1.3;background-size:cover;background-position:center;border-radius:10px;flex:none}
-.others .i{margin-left:auto;margin-right:10px;color:var(--blue)}
 .box .fields label{align-content:end}
 .box{min-width:0}
 .box select{background:white}
@@ -82,9 +77,6 @@ input[aria-invalid=true]{border-color:#c83528}
 .layout{gap:3%}
 .estimate .fields,.box .fields{grid-template-columns:1fr}
 .symbol{left:-23px;width:46px;height:46px;top:calc(50% - 23px);font-size:19px}
-.others span{width:85px}
-.others a{font-size:15px;gap:10px}
-.others{gap:15px}
 }
 
 @media(max-width:760px){.intro .wrap{display:flex;flex-direction:column}
@@ -95,7 +87,7 @@ input[aria-invalid=true]{border-color:#c83528}
 .intro .eyebrow{font-size:11px}
 .intro p{font-size:15px;line-height:1.7}
 .symbol{left:auto;top:16px;right:5vw;border-radius:10px}
-.layout,.others{grid-template-columns:1fr;gap:25px}
+.layout{grid-template-columns:1fr;gap:25px}
 .intro .actions{margin-top:23px;display:grid;grid-template-columns:1fr 1fr;width:100%}
 .intro .actions .btn{font-size:13px;padding:0 6px}
 .layout h2,.sectionhead h2{font-size:25px}
@@ -111,8 +103,6 @@ input[aria-invalid=true]{border-color:#c83528}
 .inputunit small{right:8px;font-size:12px}
 .estimate .btn{gap:6px}
 .box{padding:18px}
-.others{gap:11px}
-.others a{font-size:14px}
 .sectionhead{flex-wrap:wrap}
 .contextPic{height:200px;margin-top:20px}
 .box .fields label{font-size:14px}
@@ -127,15 +117,11 @@ summary{font-size:15px}
 @media(max-width:400px){.intro .actions .btn{font-size:12px}
 .layout .fields label{font-size:12px}
 .estimate .btn{font-size:13px}
-.others span{width:68px}
-.others a{padding:10px}
-.others .i{margin-right:0}
 .intro h1{font-size:25px}
 }
 
 @media(max-width:365px){.estimate .fields,.intro .actions{grid-template-columns:1fr}
 .intro .actions .btn{font-size:14px}
-.others a{font-size:13px}
 }
 section.block.scope{padding:68px 0}
 .scope.tint .estimate{background:white}
