@@ -10,12 +10,12 @@ Bilingual website. Vercel builds main with `npm run build`, serves `dist` and ru
 
 ## Accounts
 
-- Registration requires email verification. Both account pages support one-time codes and optional passwords. Run `npm test` for offline tests with simulated Google services.
+- Visitors register with an email and password; a code sent to that email activates the account. They sign in with the email and password. The password is held only in the page until the code is confirmed. Confirming a registration for an existing email replaces its password and signs out its other sessions. Run `npm test` for offline tests with simulated Google services.
 - The private Accounts sheet stores email, name, services, creation and last login timestamps, user ID and session hashes in columns A–G. Column H holds the optional salted PBKDF2-SHA256 verifier. Keep that order and restrict access to the owner.
-- After email verification, a session has ten minutes to set a first password. Other sessions and password changes require a dedicated recovery code. Recovery invalidates all sessions for that account. Password sign-in allows eight attempts per email and 30 per source per 15 minutes.
+- The API still accepts the older code-only sign-in (`send`, `verify`, `createPassword`), which the pages no longer offer. Password changes require a dedicated recovery code. Recovery invalidates all sessions for that account. Password sign-in allows eight attempts per email and 30 per source per 15 minutes.
 - The bound Apps Script uses `workspace/Code.gs`. Its deployed copy has the spreadsheet ID and SHA-256 hexadecimal digest of the random server key in place of the two placeholders. Deploy as the owner, info@smartcon.ge. Only requests carrying the server key are processed.
 - Vercel production secrets are `SMARTCON_WORKSPACE_URL` (the Google web app /exec URL) and `SMARTCON_WORKSPACE_KEY` (a random 32-byte key encoded as 64 hex characters). Keep these out of client assets, logs and version control. Update the existing Google deployment when the script changes.
-- Codes last 10 minutes with five attempts. Resends have a 60-second cooldown. Hourly send limits are five per email, 15 per source and 75 in total, subject to the Workspace mail quota. A user can have five active sessions, each valid for seven days.
+- Codes last 10 minutes with five attempts. Resends have a 60-second cooldown. Hourly send limits are five per email, 15 per source and 75 in total, subject to the Workspace mail quota. A user can have 20 active sessions. Each lasts 400 days, the browser maximum, and renews when the visitor uses the account or chat, so they stay signed in until they sign out.
 
 The photography and example projects are illustrative. Calculators provide preliminary estimates. Quote forms are demos without a delivery endpoint. The service pages let visitors save a text summary locally. Attachments are not uploaded.
 

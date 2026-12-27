@@ -16,8 +16,7 @@ const panel = $('panel')
 const accountEvents = typeof BroadcastChannel === 'function' ? new BroadcastChannel('smartcon-account') : null
 if (accountEvents) accountEvents.onmessage = () => location.reload()
 const errors = {
-  credentials:t('ელფოსტა ან პაროლი არასწორია. შეგიძლიათ კოდითაც შეხვიდეთ.', 'Incorrect email or password. You can also sign in by email code.'),
-  reverify:t('ხელახლა დაადასტურეთ ელფოსტა პაროლის აღდგენით.', 'Use password recovery to verify your email again.'),
+  credentials:t('ელფოსტა ან პაროლი არასწორია.', 'Incorrect email or password.'),
   invalid: t('შეამოწმეთ შეყვანილი მონაცემები.', 'Check your details.'),
   code: t('კოდი არასწორია ან ვადა გაუვიდა.', 'The code is incorrect or has expired.'),
   limit: t('გთხოვთ, ცოტა ხანში სცადოთ ხელახლა.', 'Please wait before trying again.'),
@@ -61,7 +60,7 @@ async function request(action, payload, done) {
       return
     }
     message()
-    if (['verify','passwordLogin','resetPassword','logout'].includes(action)) accountEvents?.postMessage(action)
+    if (['register','passwordLogin','resetPassword','logout'].includes(action)) accountEvents?.postMessage(action)
     done(data)
   } catch {
     message(errors.unavailable, true)
@@ -77,28 +76,34 @@ function signedIn(user) {
 const emailField = `<label>${t('ელფოსტა','Email')}<input id="email" name="email" type="email" placeholder="name@example.com" required maxlength="254" autocomplete="username"></label>`
 const codeField = `<label>${t('ექვსნიშნა კოდი','Six-digit code')}
   <input id="otp" type="text" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" maxlength="6" required></label>`
-function login(email = '', password = false) {
-  render(`<h2>${t('შესვლა ან რეგისტრაცია','Sign in or register')}</h2>
+const passwordField = (label, fresh) => `<label>${label}<input id="password" name="password" type="password" autocomplete="${fresh?'new':'current'}-password" maxlength="256" required></label>`
+const newPassword = t('პაროლი (მინიმუმ 15 სიმბოლო)','Password (at least 15 characters)')
+function weak(password) {
+  if (password.trim() && [...password.normalize('NFC')].length >= 15) return false
+  message(t('გამოიყენეთ მინიმუმ 15 სიმბოლო.','Use at least 15 characters.'),true)
+  return true
+}
+function login(email = '', register = false) {
+  render(`<h2>${register ? t('რეგისტრაცია','Create account') : t('შესვლა','Sign in')}</h2>
     <div class="login-method">
-      <button aria-pressed="${!password}" id="by-code">${t('ელფოსტის კოდით','Email code')}</button>
-      <button aria-pressed="${password}" id="by-password">${t('პაროლით','Password')}</button>
+      <button aria-pressed="${!register}" id="to-login">${t('შესვლა','Sign in')}</button>
+      <button aria-pressed="${register}" id="to-register">${t('რეგისტრაცია','Register')}</button>
     </div>
-    <p>${password ? t('შეიყვანეთ კაბინეტში დაყენებული პაროლი.', 'Use the password you set in your account.') : t('მიუთითეთ ელფოსტა და გამოგიგზავნით ერთჯერად კოდს. პირველი დადასტურებისას თქვენი კაბინეტი შეიქმნება.', 'We’ll email you a one-time code. Your first successful sign-in creates your account.')}</p>
-    <form>${emailField}
-    ${password ? `<label>${t('პაროლი','Password')}<input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required></label>` : ''}
-    <button class="btn">${password ? t('შესვლა','Sign in') : t('კოდის მიღება','Send code')}</button></form>
-    <button class="text-button" id="forgot">${t('დაგავიწყდათ პაროლი?','Forgot password?')}</button>
+    ${register ? `<p>${t('მიუთითეთ ელფოსტა და პაროლი. ანგარიში ელფოსტაზე მიღებული კოდით გააქტიურდება.', 'Enter your email and a password. A code sent to your email activates the account.')}</p>` : ''}
+    <form>${emailField}${passwordField(register ? newPassword : t('პაროლი','Password'), register)}
+    <button class="btn">${register ? t('რეგისტრაცია','Register') : t('შესვლა','Sign in')}</button></form>
+    ${register ? '' : `<button class="text-button" id="forgot">${t('დაგავიწყდათ პაროლი?','Forgot password?')}</button>`}
     <a class="chat-entry" href="#chat">${t('AI კონსულტაცია სტუმრად','Chat with AI as a guest')} →</a>
     <p class="chat-note">${t('შესვლისას ამ ბრაუზერში ბოლო 24 საათის სტუმრის მიმოწერა თქვენს კაბინეტში შეინახება.', 'Signing in saves guest chats from the last 24 hours in this browser to your account.')}</p>`)
   $('email').value = email
-  $('by-code').onclick = () => login($('email').value)
-  $('by-password').onclick = () => login($('email').value,true)
-  $('forgot').onclick = () => recovery($('email').value)
+  $('to-login').onclick = () => login($('email').value)
+  $('to-register').onclick = () => login($('email').value,true)
+  if (!register) $('forgot').onclick = () => recovery($('email').value)
   panel.querySelector('form').onsubmit = event => {
     event.preventDefault()
-    const address = $('email').value.trim()
-    if (password) request('passwordLogin',{email:address,password:$('password').value},signedIn)
-    else send(address)
+    const address = $('email').value.trim(), password = $('password').value
+    if (!register) request('passwordLogin',{email:address,password},signedIn)
+    else if (!weak(password)) send(address,{password})
   }
 }
 function recovery(email,user) {
@@ -108,26 +113,17 @@ function recovery(email,user) {
     <button id="back" class="text-button">← ${t('უკან','Back')}</button>`)
   $('email').value = email
   $('email').readOnly = !!user
-  $('back').onclick = () => user ? profile(user) : login($('email').value,true)
+  $('back').onclick = () => user ? profile(user) : login($('email').value)
   panel.querySelector('form').onsubmit = event => {
     event.preventDefault()
-    send($('email').value.trim(),true,user)
+    send($('email').value.trim(),{user})
   }
 }
-function send(email,reset=false,user) {
-  request(reset?'sendReset':'send', {email,lang:en?'en':'ka'}, () => {
-    if (reset) editPassword(email,true,user)
-    else {
-      render(`<h2>${t('ელფოსტის დადასტურება','Verify your email')}</h2>
-        <p>${t('კოდი გავგზავნეთ მისამართზე','We sent a code to')} <b id="address"></b></p>
-        <p>${t('კოდი მოქმედებს 10 წუთი.','The code expires in 10 minutes.')}</p>
-        <form>${codeField}<button class="btn">${t('დადასტურება','Verify')}</button></form>`)
-      $('address').textContent = email
-      panel.querySelector('form').onsubmit = event => {
-        event.preventDefault()
-        request('verify',{email, code:$('otp').value},signedIn)
-      }
-    }
+// With a password the code activates a new account, otherwise it resets the password.
+function send(email,{password,user} = {}) {
+  request(password?'sendRegister':'sendReset', {email,lang:en?'en':'ka'}, () => {
+    if (password) activate(email,password)
+    else resetPassword(email)
     panel.insertAdjacentHTML('beforeend',`<div class="account-actions"><button id="change" class="text-button">${user?t('უკან','Back'):t('ელფოსტის შეცვლა','Change email')}</button>
       <button id="resend" class="text-button" disabled></button></div>`)
     $('otp').focus()
@@ -142,35 +138,37 @@ function send(email,reset=false,user) {
     }
     countdown()
     timer = setInterval(countdown, 1000)
-    $('change').onclick = () => user ? profile(user) : reset ? recovery(email) : login(email)
-    $('resend').onclick = () => send(email,reset,user)
+    $('change').onclick = () => user ? profile(user) : password ? login(email,true) : recovery(email)
+    $('resend').onclick = () => send(email,{password,user})
   })
 }
-function editPassword(email,reset,user) {
-  render(`<h2>${reset?t('ახალი პაროლი','New password'):t('პაროლის დაყენება','Set password')}</h2>
+function activate(email,password) {
+  render(`<h2>${t('ელფოსტის დადასტურება','Verify your email')}</h2>
+    <p>${t('კოდი გავგზავნეთ მისამართზე','We sent a code to')} <b id="address"></b></p>
+    <p>${t('კოდი მოქმედებს 10 წუთი.','The code expires in 10 minutes.')}</p>
+    <form>${codeField}<button class="btn">${t('ანგარიშის გააქტიურება','Activate account')}</button></form>`)
+  $('address').textContent = email
+  panel.querySelector('form').onsubmit = event => {
+    event.preventDefault()
+    request('register',{email,password,code:$('otp').value},signedIn)
+  }
+}
+function resetPassword(email) {
+  render(`<h2>${t('ახალი პაროლი','New password')}</h2>
     <p id="address"></p>
-    ${reset?`<p>${t('კოდი მოქმედებს 10 წუთი. პაროლის შეცვლისას ყველა მოწყობილობიდან გამოხვალთ.', 'The code expires in 10 minutes. Resetting signs you out on all devices.')}</p>`:''}
+    <p>${t('კოდი მოქმედებს 10 წუთი. პაროლის შეცვლისას ყველა მოწყობილობიდან გამოხვალთ.', 'The code expires in 10 minutes. Resetting signs you out on all devices.')}</p>
     <form>
       <input type="hidden" id="username" autocomplete="username">
-      ${reset?codeField:''}
-      <label>${t('ახალი პაროლი (მინიმუმ 15 სიმბოლო)','New password (at least 15 characters)')}<input id="password" type="password" autocomplete="new-password" maxlength="256" required></label>
-      <label>${t('გაიმეორეთ პაროლი','Confirm password')}<input id="confirm" type="password" autocomplete="new-password" maxlength="256" required></label>
+      ${codeField}${passwordField(newPassword,true)}
       <button class="btn">${t('პაროლის შენახვა','Save password')}</button>
-    </form>${reset?'':`<button class="text-button" id="back">← ${t('უკან','Back')}</button>`}`)
+    </form>`)
   $('address').textContent = $('username').value = email
-  if (!reset) $('back').onclick = () => profile(user)
   panel.querySelector('form').onsubmit = event => {
     event.preventDefault()
     const password = $('password').value
-    if (!password.trim() || [...password.normalize('NFC')].length < 15) return message(t('გამოიყენეთ მინიმუმ 15 სიმბოლო.','Use at least 15 characters.'),true)
-    if (password !== $('confirm').value) return message(t('პაროლები არ ემთხვევა.','Passwords do not match.'),true)
-    if (reset) request('resetPassword',{email,code:$('otp').value,password},()=>{
-      login(email,true)
+    if (!weak(password)) request('resetPassword',{email,code:$('otp').value,password},()=>{
+      login(email)
       message(t('პაროლი შეიცვალა. შედით ახალი პაროლით.','Password changed. Sign in with the new password.'))
-    })
-    else request('createPassword',{password},updated=>{
-      profile(updated)
-      message(t('პაროლი შენახულია.','Password saved.'))
     })
   }
 }
@@ -189,7 +187,7 @@ function profile(user) {
     <button id="logout" class="text-button">${t('ანგარიშიდან გასვლა','Sign out')}</button>`)
   $('address').textContent = user.email
   $('name').value = user.name
-  $('edit-password').onclick = () => user.canCreatePassword ? editPassword(user.email,false,user) : recovery(user.email,user)
+  $('edit-password').onclick = () => recovery(user.email,user)
   $('logout').onclick = () => request('logout', {}, () => login())
   panel.querySelector('form').onsubmit = event => {
     event.preventDefault()
