@@ -7,11 +7,12 @@ const services = [
   ['kondicireba','heating-air-conditioning','გათბობა და კონდიცირება','Heating and air conditioning'],
   ['ventilacia','ventilation','ვენტილაცია','Ventilation'],
   ['samacivro','commercial-refrigeration','სამაცივრე სისტემები','Refrigeration systems'],
-  ['eleqtroba','electrical-bms','ელექტროობა და BMS','Electrical systems and BMS'],
+  ['eleqtroba','electrical-bms','ელექტროობა','Electrical systems'],
   ['saxandzro','fire-alarms','სახანძრო სიგნალიზაცია','Fire alarms'],
   ['qselebi','structured-cabling','კაბელირება და ქსელები','Cabling and networks'],
   ['videokamerebi','cctv-security','ვიდეომეთვალყურეობა და უსაფრთხოება','CCTV and security'],
-  ['mzis-sadgurebi','solar-power','მზის ელექტროსადგურები','Solar power systems']
+  ['mzis-sadgurebi','solar-power','მზის ელექტროსადგურები','Solar power systems'],
+  ['chkviani-shenobebi','smart-buildings','ჭკვიანი შენობები','Smart buildings']
 ]
 const $ = id => document.getElementById(id)
 const panel = $('panel')
@@ -104,7 +105,7 @@ function enterCabinet() {
     document.body.classList.add('cabinet')
     document.querySelector('main > section').insertAdjacentHTML('beforebegin',`<h1 id="greeting"></h1>
       <nav id="menu" aria-label="${t('კაბინეტის მენიუ','Account menu')}">
-      <button id="ask" aria-expanded="false">${icon(icons.chat)}${t('სმარტაი','SmartAI')}</button>
+      <button id="ask" aria-expanded="false">${icon(icons.chat)}SmartAI</button>
       ${[...sections,...member.admin ? adminSections : []].map(([id,label]) => `<a href="#${id}">${icon(icons[id])}${label}</a>`).join('')}
       <button id="logout">${icon(icons.logout)}${t('გასვლა','Sign out')}</button></nav>`)
     document.querySelector('main > section').insertAdjacentHTML('afterend','<div id="dock"></div>')
@@ -146,8 +147,8 @@ function overview(user) {
   render(`<h2>${t('მიმოხილვა','Overview')}</h2>
     <div class="ready"><span class="verified">✓ ${t('ელფოსტა დადასტურებულია','Email verified')}</span>
       <h3>${t('თქვენი პირადი კაბინეტი მზადაა','Your account is ready')}</h3>
-      <p>${t('ჰკითხეთ სმარტაის რჩევა ან გამოთვალეთ სამაცივრო საკნის სიმძლავრე.','Ask SmartAI for advice or calculate cold-room capacity.')}</p>
-      <div class="ready-actions"><button class="btn" id="start-chat">${t('ჰკითხეთ სმარტაის','Ask SmartAI')}</button>
+      <p>${t('ჰკითხეთ SmartAI-ს რჩევა ან გამოთვალეთ სამაცივრო საკნის სიმძლავრე.','Ask SmartAI for advice or calculate cold-room capacity.')}</p>
+      <div class="ready-actions"><button class="btn" id="start-chat">${t('ჰკითხეთ SmartAI-ს','Ask SmartAI')}</button>
       <a class="btn soft" href="#coldroom">${t('კალკულატორის გახსნა','Open the calculator')}</a></div></div>
     <div class="tiles">
       ${card('#coldroom','coldroom',t('სამაცივრო საკნის კალკულატორი','Cold-room calculator'),t('სიმძლავრე, სითბოს წყაროები და საჭირო მასალების სია.','Capacity, heat sources and a list of what you need.'))}
@@ -205,7 +206,7 @@ function login(email = '', register = false) {
     <form>${emailField}${passwordField(register ? newPassword : t('პაროლი','Password'), register)}
     <button class="btn">${register ? t('რეგისტრაცია','Register') : t('შესვლა','Sign in')}</button></form>
     ${register ? '' : `<button class="text-button" id="forgot">${t('დაგავიწყდათ პაროლი?','Forgot password?')}</button>`}
-    <a class="chat-entry" href="#chat">${t('ჰკითხეთ სმარტაის სტუმრად','Ask SmartAI as a guest')} →</a>
+    <a class="chat-entry" href="#chat">${t('ჰკითხეთ SmartAI-ს სტუმრად','Ask SmartAI as a guest')} →</a>
     <p class="chat-note">${t('შესვლისას ამ ბრაუზერში ბოლო 24 საათის სტუმრის მიმოწერა თქვენს კაბინეტში შეინახება.', 'Signing in saves guest chats from the last 24 hours in this browser to your account.')}</p>`)
   $('email').value = email
   $('to-login').onclick = () => login($('email').value)

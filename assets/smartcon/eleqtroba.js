@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id)
 const icon=n=>'<svg class="i" aria-hidden="true"><use href="#i'+n+'"/></svg>'
 document.querySelectorAll('[data-i]').forEach(e=>e.outerHTML=icon(e.dataset.i))
-const item={"slug":"electrical-bms","title":"ელექტროსისტემები და ავტომატიზაცია","fields":[["ანალოგური შესავალი","AI",8,0],["ანალოგური გამოსავალი","AO",4,0],["ციფრული შესავალი","DI",12,0],["ციფრული გამოსავალი","DO",8,0]],"results":[["არხების ჯამი","არხი"],["შესავალი","არხი"],["გამოსავალი","არხი"]]}, compute=([a,b,c,d])=>[a+b+c+d,a+c,b+d]
+const item={"slug":"electrical-bms","title":"ელექტროსისტემები","fields":[["დადგმული სიმძლავრე","კვტ",20,false],["ერთდროულობის კოეფიციენტი","","0,7",false,1],["სიმძლავრის კოეფიციენტი","cos φ","0,95",false,1]],"results":[["საანგარიშო დატვირთვა","კვტ"],["სამფაზა დენი","ა"],["ერთფაზა დენი","ა"]]}, compute=([p,k,f])=>[p*k,p*k*1000/(Math.sqrt(3)*380*f),p*k*1000/(220*f)].map(x=>Math.round(x*100)/100)
 const fields=Array.from($('calcFields').querySelectorAll('input'))
 const format=x=>x>0&&x<.001?'< 0,001':x.toLocaleString('ka-GE',{maximumFractionDigits:3})
 let summary='',bad=null

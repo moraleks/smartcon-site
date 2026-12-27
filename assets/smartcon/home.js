@@ -5,11 +5,12 @@ const services=[
 ['გათბობა და კონდიცირება','AirVent','ოთახის კონდიციონერი, ცენტრალური გათბობა ან მრავალზონიანი სისტემა — შერჩევისას გავითვალისწინებთ სივრცის ზომას, დანიშნულებასა და თბოიზოლაციას.',0],
 ['ვენტილაცია','Wind','ჰაერის მიწოდებისა და გაწოვის სისტემები ოფისისთვის, სამზარეულოსა და საწარმოო სივრცისთვის. გააზიარეთ სივრცის გეგმა და ადამიანების რაოდენობა.'],
 ['სამაცივრე სისტემები','Snowflake','კომერციული მაცივრები და სამაცივრე კამერები. შერჩევისთვის მნიშვნელოვანია პროდუქტის ტიპი, დღიური დატვირთვა და შენახვის ტემპერატურა.',1],
-['ელექტროობა და BMS','Zap','ელექტროგაყვანილობა, გამანაწილებელი ფარები და შენობის ავტომატიზაცია. კლიმატის, განათებისა და ენერგიის მოხმარების მართვა ერთ სისტემაში.'],
+['ელექტროობა','Zap','ელექტროგაყვანილობა, გამანაწილებელი ფარები და განათება. მიუთითეთ ფართობი და მოწყობილობები, რომელთა ჩართვასაც გეგმავთ.'],
 ['სახანძრო სიგნალიზაცია','Flame','ხანძრის აღმოჩენის, შეტყობინებისა და სუსტი დენების სისტემები. პროექტის განსახილველად მიუთითეთ ობიექტის ტიპი და სართულების რაოდენობა.'],
 ['კაბელირება და ქსელები','Network','სტრუქტურირებული კაბელირება, ქსელის კარადები და სამუშაო ადგილების დაკავშირება. მიუთითეთ ოთახებისა და სამუშაო ადგილების რაოდენობა.'],
 ['ვიდეომეთვალყურეობა და უსაფრთხოება','Cctv','კამერები, ვიდეოჩანაწერების შენახვა და დაშვების კონტროლი. მოგვწერეთ რომელი ზონების დაცვა გჭირდებათ.'],
-['მზის ელექტროსადგურები','Sun','მზის პანელების სისტემები სახურავსა და მიწაზე. პირველადი შეფასებისთვის გამოგვადგება მდებარეობა, თავისუფალი ფართობი და ენერგიის წლიური მოხმარება.',2]
+['მზის ელექტროსადგურები','Sun','მზის პანელების სისტემები სახურავსა და მიწაზე. პირველადი შეფასებისთვის გამოგვადგება მდებარეობა, თავისუფალი ფართობი და ენერგიის წლიური მოხმარება.',2],
+['ჭკვიანი შენობები','Building2','შენობის ავტომატიზაცია. გათბობის, ვენტილაციის, განათებისა და ენერგიის მოხმარების მართვა ერთი სისტემიდან. მიუთითეთ შენობის ტიპი და რისი მართვა გსურთ.']
 ]
 const projects=[
 ['სასტუმრო','კლიმატი · ავტომატიზაცია · უსაფრთხოება','ნომრების ტემპერატურის ინდივიდუალური მართვა, საერთო სივრცეების ვენტილაცია და შენობის ცენტრალური მონიტორინგი.'],
@@ -26,7 +27,7 @@ function showSlide(n){
  current=(n+3)%3
  const [a,b,c,img]=slides[current]
  $('home').style.setProperty('--hero','var(--img'+img+')')
- $('intro').innerHTML='<div class="reveal"><div class="eyebrow">პროექტირება · მონტაჟი · სერვისი</div><h1>'+a+'<br><span>'+b+'</span></h1><p>'+c+'</p><div class="actions"><button class="btn" data-quote="'+['',3,7][current]+'">ფასის მოთხოვნა '+icon('ArrowUpRight')+'</button><a class="btn outline" href="#tools" data-tool="'+(current===2?2:0)+'">'+icon('Calculator')+' კალკულატორები</a></div></div>'
+ $('intro').innerHTML='<div class="reveal"><div class="eyebrow">პროექტირება · მონტაჟი · სერვისი</div><h1>'+a+'<br><span>'+b+'</span></h1><p>'+c+'</p><div class="actions"><button class="btn" data-quote="'+['',8,7][current]+'">ფასის მოთხოვნა '+icon('ArrowUpRight')+'</button><a class="btn outline" href="#tools" data-tool="'+(current===2?2:0)+'">'+icon('Calculator')+' კალკულატორები</a></div></div>'
  if(current===0) $('intro').querySelector('h1').classList.add('engineering-title')
  $('current').textContent='0'+(current+1)
  $('bar').style.width=(current+1)*100/3+'%'
@@ -93,10 +94,10 @@ modal.onclick=e=>{if(e.target===modal)modal.close()}
 function detail(i){
  const proj=i>=8,t=proj?projects[i-8]:services[i]
  show(pic(i)+'<div class="kicker">'+(proj?'საილუსტრაციო პროექტი':'მომსახურება')+'</div><h2 id="dialogTitle">'+t[0]+'</h2><p class="sub">'+t[2]+'</p><button class="btn" id="ask">'+(proj?'მსგავსი პროექტის მოთხოვნა':'ფასის მოთხოვნა')+icon('ArrowUpRight')+'</button>'+(t[3]!==undefined?'<a class="link" href="#tools" data-tool="'+t[3]+'">კალკულატორის გახსნა '+icon('Calculator')+'</a>':''))
- $('ask').onclick=()=>quote(proj?8:i,proj?t[0]+' — '+t[1]:'')
+ $('ask').onclick=()=>quote(proj?services.length:i,proj?t[0]+' — '+t[1]:'')
 }
 function quote(id=-1,note='',call=false){
- show('<div class="kicker">Smartcon</div><h2 id="dialogTitle">'+(call?'ზარის მოთხოვნა':'ფასის მოთხოვნა')+'</h2><form id="lead"><div class="fields"><label class="all">მომსახურება<select id="which">'+[...services.map(s=>s[0]),'რამდენიმე სისტემა','მჭირდება კონსულტაცია'].map((s,i)=>'<option '+((id<0?9:id)===i?'selected':'')+'>'+s+'</option>').join('')+'</select></label><label>ქალაქი / რაიონი<input required placeholder="მაგ. თბილისი" maxlength="70"></label><label>ტელეფონი<input type="tel" required placeholder="+995 5XX XX XX XX" pattern="[+0-9 ()\\-]{9,22}" autocomplete="off"></label><label class="all">დამატებითი ინფორმაცია<textarea rows="3" id="notes" placeholder="მოკლედ აღწერეთ ობიექტი"></textarea></label></div><label class="upload">'+icon('Paperclip')+'<span id="filename">ნახაზის დამატება (სურვილისამებრ)</span><input type="file" id="drawing" accept=".pdf,.dwg,.dxf,.png,.jpg,.jpeg"></label><p class="quiet">საცდელი ფორმა — მონაცემები და ფაილი არსად იგზავნება.</p><button class="btn">მოთხოვნის გაგზავნა '+icon('ArrowRight')+'</button></form>')
+ show('<div class="kicker">Smartcon</div><h2 id="dialogTitle">'+(call?'ზარის მოთხოვნა':'ფასის მოთხოვნა')+'</h2><form id="lead"><div class="fields"><label class="all">მომსახურება<select id="which">'+[...services.map(s=>s[0]),'რამდენიმე სისტემა','მჭირდება კონსულტაცია'].map((s,i)=>'<option '+((id<0?services.length+1:id)===i?'selected':'')+'>'+s+'</option>').join('')+'</select></label><label>ქალაქი / რაიონი<input required placeholder="მაგ. თბილისი" maxlength="70"></label><label>ტელეფონი<input type="tel" required placeholder="+995 5XX XX XX XX" pattern="[+0-9 ()\\-]{9,22}" autocomplete="off"></label><label class="all">დამატებითი ინფორმაცია<textarea rows="3" id="notes" placeholder="მოკლედ აღწერეთ ობიექტი"></textarea></label></div><label class="upload">'+icon('Paperclip')+'<span id="filename">ნახაზის დამატება (სურვილისამებრ)</span><input type="file" id="drawing" accept=".pdf,.dwg,.dxf,.png,.jpg,.jpeg"></label><p class="quiet">საცდელი ფორმა — მონაცემები და ფაილი არსად იგზავნება.</p><button class="btn">მოთხოვნის გაგზავნა '+icon('ArrowRight')+'</button></form>')
  $('notes').value=note
  $('drawing').onchange=e=>$('filename').textContent=e.target.files[0]?.name||'ნახაზის დამატება'
  $('lead').onsubmit=e=>{e.preventDefault();show('<div class="success">'+icon('CircleCheck')+'<h2 id="dialogTitle">ფორმა შევსებულია</h2><p class="sub">ეს სადემონსტრაციო ვერსიაა. მოთხოვნა არ გაგზავნილა.</p><button class="btn" id="done">დახურვა</button></div>');$('done').onclick=()=>modal.close()}

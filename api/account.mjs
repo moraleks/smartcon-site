@@ -11,7 +11,7 @@ import { consult, prompt } from '../lib/consultant.mjs'
 import { estimate, clean, defaults } from '../lib/estimate.mjs'
 import coldroom from '../assets/smartcon/coldroom.js'
 
-const services = new Set(['kondicireba','ventilacia','samacivro','eleqtroba','saxandzro','qselebi','videokamerebi','mzis-sadgurebi'])
+const services = new Set(['kondicireba','ventilacia','samacivro','eleqtroba','saxandzro','qselebi','videokamerebi','mzis-sadgurebi','chkviani-shenobebi'])
 // Georgian mobiles may omit the country code; other countries need it.
 export function mobile(text) {
   if (typeof text !== 'string' || text.length > 24) return ''
