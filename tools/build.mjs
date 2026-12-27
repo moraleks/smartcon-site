@@ -1,4 +1,6 @@
 import {cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync} from 'node:fs'
+import {articleSlider, marker} from './articles.mjs'
+import {clients, clientStrip, samples} from './clients.mjs'
 import {footer} from './footer.mjs'
 
 // Keep Workspace scripts, local tests and tooling outside the web root.
@@ -10,5 +12,11 @@ for (const file of readdirSync('dist', {recursive:true})) {
   if (!file.endsWith('.html')) continue
   const html = readFileSync('dist/'+file, 'utf8')
   if (!html.includes('<!-- footer -->')) throw new Error('No footer marker in '+file)
-  writeFileSync('dist/'+file, html.replace('<!-- footer -->', () => footer(html)))
+  let page = html.replace('<!-- footer -->', () => footer(html))
+  if (marker.test(page)) {
+    const blog = readFileSync(html.includes('<html lang="en"') ? 'en/blog/index.html' : 'blog/index.html', 'utf8')
+    page = page.replace(marker, () => articleSlider(html, blog))
+  }
+  page = page.replace('<!-- clients -->', () => clientStrip(html, process.env.SAMPLE_CLIENTS ? samples : clients))
+  writeFileSync('dist/'+file, page)
 }
