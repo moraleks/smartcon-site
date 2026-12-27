@@ -25,11 +25,12 @@ function fixture(model) {
     getRange(r,c,n,w) {
       assert.ok(c-1+w<=(wide || columns) || !w)
       return {
-        setNumberFormat(){return this},
+        setNumberFormat(format){this.text=format==='@';return this},
         getValues:()=>rows.slice(r-1,r-1+n).map(row=>Array.from({length:w},(_,i)=>row[c-1+i] ?? '')),
         setValues([list]){const row=rows[r-1] ||= [];row.splice(c-1,list.length,...list)},
         setValue(v){if(/^[=+]/.test(v))formulas.push(v);this.setValues([[v]])},
-        setRichTextValues([list]){const row=rows[r-1] ||= [];row.splice(c-1,list.length,...list)},
+        // Like Sheets, number-like text becomes a number unless the cells were made plain text first.
+        setRichTextValues([list]){const row=rows[r-1] ||= [];row.splice(c-1,list.length,...list.map(v=>!this.text && /^\+?\d+$/.test(v) ? Number(v) : v))},
         setRichTextValue(v){this.setValues([[v]])},
         createTextFinder(value) {
           return {matchEntireCell(b){this.exact=b;return this},matchCase(){return this},
