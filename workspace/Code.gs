@@ -373,8 +373,8 @@ function requests_(q, now) {
   const all = read('requests',24 * HOUR)
   if (mine.count >= 10 || all.count >= 200) return {error:'limit'}
   if (last + 1 > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(),100)
-  // Rich text keeps phone numbers and formula-like text literal.
-  sheet.getRange(last + 1,1,1,width).setRichTextValues([[new Date(now).toISOString(),q.id,...text,'']
+  // Plain-text cells keep the plus sign of phone numbers. Rich text keeps formula-like text literal.
+  sheet.getRange(last + 1,1,1,width).setNumberFormat('@').setRichTextValues([[new Date(now).toISOString(),q.id,...text,'']
     .map(v => SpreadsheetApp.newRichTextValue().setText(v).build())])
   SpreadsheetApp.flush()
   mine.count++
