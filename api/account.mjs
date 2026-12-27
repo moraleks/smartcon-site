@@ -10,9 +10,15 @@ async function verifier(password, salt = randomBytes(16).toString('hex')) {
 import { consult, prompt } from '../lib/consultant.mjs'
 
 const services = new Set(['kondicireba','ventilacia','samacivro','eleqtroba','saxandzro','qselebi','videokamerebi','mzis-sadgurebi'])
+// Georgian mobiles may omit the country code; other countries need it.
+export function mobile(text) {
+  if (typeof text !== 'string' || text.length > 24) return ''
+  const number = text.trim().replace(/[\s().-]/g,'').replace(/^00/,'+').replace(/^5(?=\d{8}$)/,'+9955').replace(/^995(?=5\d{8}$)/,'+995')
+  return /^\+(?:9955\d{8}|(?!995)[1-9]\d{7,14})$/.test(number) ? number : ''
+}
 const cookie = '__Host-smartcon'
 const sessionAge = 400*86400 // the longest browsers allow; renewed on each authenticated request
-const errors = { invalid:400, code:400, credentials:401, reverify:403, session:401, limit:429, budget:429, missing:404, full:409, busy:409, unavailable:503 }
+const errors = { invalid:400, code:400, phone:400, credentials:401, reverify:403, session:401, limit:429, budget:429, missing:404, full:409, busy:409, unavailable:503 }
 const origins = ['https://smartcon.ge', 'https://www.smartcon.ge']
 // Let a protected, staged production build test its own same-origin requests.
 if (process.env.VERCEL_URL && process.env.VERCEL_ENV === 'production') {
@@ -119,10 +125,16 @@ export function handler(call, key, model = consult) {
           data.session = digest('session:'+next)
           if (guest) data.guest = digest('guest:'+guest)
         }
-      } else if (['current','save','logout','createPassword'].includes(action)) {
+      } else if (['current','save','phone','logout','createPassword'].includes(action)) {
         if (!token) return reply(401,{error:'session'})
         data.session = digest('session:'+token)
         if (action === 'createPassword') data.verifier = await verifier(payload.password)
+        if (action === 'phone') {
+          data.phone = mobile(payload.phone)
+          data.account = account
+          if (!data.phone) return reply(400,{error:'phone'})
+          if (typeof account !== 'string') return invalid()
+        }
         if (action === 'save') {
           if (typeof name !== 'string' || name.length > 80 || /[\u0000-\u001f\u007f]/.test(name) ||
               !Array.isArray(choices) || choices.length > services.size || !choices.every(id => services.has(id)) ||
@@ -133,7 +145,7 @@ export function handler(call, key, model = consult) {
 
       const result = await call(data)
       if (result.error) {
-        if (result.error === 'session' && action !== 'save') setSession('')
+        if (result.error === 'session' && !['save','phone'].includes(action)) setSession('')
         if (result.error === 'session' && action === 'current') return reply(200,{})
         return reply(errors[result.error] || 503, {error:result.error})
       }
@@ -146,6 +158,7 @@ export function handler(call, key, model = consult) {
       if (next) setSession(next)
       else res.setHeader('Set-Cookie', sessionCookie(token))
       return reply(200,{id, email, name:display, services:saved,
+        phone:result.phone,phoneVerified:!!result.phoneVerified,
         hasPassword:!!result.hasPassword,canCreatePassword:!!result.canCreatePassword})
     } catch {
       return reply(503,{error:'unavailable'})

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import vm from 'node:vm'
 import fs from 'node:fs'
 import {createHash,randomUUID} from 'node:crypto'
-import {handler} from '../api/account.mjs'
+import {handler, mobile} from '../api/account.mjs'
 import {prompt} from '../lib/consultant.mjs'
 
 test('the Georgian and English accounts have the same private page headers',()=>{
@@ -15,19 +15,20 @@ test('the Georgian and English accounts have the same private page headers',()=>
 })
 
 function fixture(model) {
-  const mail = [], rows = [Array(8).fill('')], props = {}
-  let now = Date.UTC(2026,11,20)
+  const mail = [], rows = [Array(8).fill('')], props = {}, formulas = []
+  let now = Date.UTC(2026,11,20), columns = 8
   const makeSheet = rows => ({
     appendRow(list){rows.push(list)},
     deleteRow(row){rows.splice(row-1,1)},
-    getLastRow: () => rows.length, getMaxRows: () => 1000, getMaxColumns:()=>8,
+    getLastRow: () => rows.length, getMaxRows: () => 1000, getMaxColumns:()=>columns, insertColumnsAfter:(_,n)=>columns+=n,
     getRange(r,c,n,w) {
+      assert.ok(c-1+w<=columns || !w)
       return {
         setNumberFormat(){return this},
-        getValues:()=>rows.slice(r-1,r-1+n).map(row=>row.slice(c-1,c-1+w)),
+        getValues:()=>rows.slice(r-1,r-1+n).map(row=>Array.from({length:w},(_,i)=>row[c-1+i] ?? '')),
         setValues([list]){const row=rows[r-1] ||= [];row.splice(c-1,list.length,...list)},
-        setValue(v){this.setValues([[v]])},
-        setRichTextValue(v){this.setValue(v)},
+        setValue(v){if(/^[=+]/.test(v))formulas.push(v);this.setValues([[v]])},
+        setRichTextValue(v){this.setValues([[v]])},
         createTextFinder(value) {
           return {matchEntireCell(b){this.exact=b;return this},matchCase(){return this},
             replaceAllWith(v){for(const row of rows) if(row[c-1]===value) row[c-1]=v},
@@ -70,7 +71,7 @@ function fixture(model) {
     assert.deepEqual(result.value,{})
     return mail.at(-1).body.match(/\b\d{6}\b/)[0]
   }
-  return {run,send,rows,call,props,chats,mail,advance:ms=>now+=ms}
+  return {run,send,rows,call,props,chats,mail,formulas,advance:ms=>now+=ms}
 }
 test('email verification, isolated profiles, repeat sign-in and revoked sessions',async()=>{
   const {run,send,rows,advance}=fixture()
@@ -337,4 +338,31 @@ test('returning visitors stay signed in until they sign out',async()=>{
   }
   assert.equal((await run({action:'logout'},cookie)).status,200)
   assert.deepEqual((await run({action:'current'},cookie)).value,{})
+})
+
+test('a phone number is normalized, stored as text on its own account and loses verification when changed',async()=>{
+  for(const text of ['555 12 34 56','995555123456','+995 (555) 12-34-56','00995555123456']) assert.equal(mobile(text),'+995555123456')
+  assert.equal(mobile('+44 7911 123456'),'+447911123456')
+  for(const text of ['','32 2 123456','+995322123456','55512345','=1+1','+995555123456x',5]) assert.equal(mobile(text),'')
+  const {run,send,rows,formulas}=fixture()
+  const email='phone@example.org'
+  const signed=await run({action:'verify',email,code:await send(email)})
+  const cookie=signed['Set-Cookie'].split(';')[0]
+  assert.equal(signed.value.phone,'')
+  const save={action:'phone',phone:'555123456',account:signed.value.id}
+  assert.equal((await run(save)).status,401)
+  assert.equal((await run({...save,phone:'123'},cookie)).value.error,'phone')
+  assert.equal((await run({...save,account:'other'},cookie)).value.error,'session')
+  assert.equal((await run({...save,account:undefined},cookie)).status,400)
+  const done=await run(save,cookie)
+  assert.deepEqual([done.value.phone,done.value.phoneVerified],['+995555123456',false])
+  assert.equal(rows[0][8],'ტელეფონი')
+  assert.deepEqual(formulas,[])
+  rows[1][9]='2026-12-28T00:00:00.000Z'
+  assert.equal((await run(save,cookie)).value.phoneVerified,true)
+  const edit={action:'save',account:signed.value.id,name:'ანა',services:[]}
+  assert.equal((await run(edit,cookie)).value.phone,'+995555123456')
+  const changed=await run({...save,phone:'599000000'},cookie)
+  assert.deepEqual([changed.value.phone,changed.value.phoneVerified],['+995599000000',false])
+  assert.equal((await run({action:'current'},cookie)).value.phone,'+995599000000')
 })
