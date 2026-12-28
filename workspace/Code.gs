@@ -193,7 +193,8 @@ function process_(q, now) {
       active.expires = now + SESSION
       sheet.getRange(row, 7).setValue(JSON.stringify(sessions))
     }
-    if (chat) return conversations_(q, now, 'u:' + values[5], values[5])
+    if (chat) return conversations_(q, now, 'u:' + values[5], values[5], values[10] !== 'admin' && isStaff_(values[0]))
+    if (q.action.startsWith('talk')) return talks_(q, now, values)
     if (['estimate','prices','savePrices'].includes(q.action)) return prices_(q, now, values)
     if (q.action.startsWith('doc')) return documents_(q, now, values)
     if (q.action.startsWith('calc')) return results_(q, now, values)
@@ -270,7 +271,7 @@ function prices_(q, now, values) {
 // Reserve before contacting OpenAI. Unknown outcomes retain the full reservation.
 const RESERVE = 20000 // microdollars for <=20k prompt bytes and 800 output tokens
 const MONTHLY = 4900000 // leave $0.10 headroom for setup
-function reserve_(q, now, owner, thread) {
+function reserve_(q, now, owner, thread, staff) {
   const store = PropertiesService.getScriptProperties()
   const day = new Date(now).toISOString().slice(0,10)
   const month = day.slice(0,7)
@@ -292,7 +293,8 @@ function reserve_(q, now, owner, thread) {
   const guest = owner.startsWith('g:')
   const rate = 'rate-' + day + '-' + (guest ? q.source : owner)
   const count = Number(store.getProperty(rate) || '0')
-  if (count >= (guest ? 6 : 30)) return {error:'limit'}
+  // Employees have a monthly limit instead. Their daily number only stops a runaway page.
+  if (count >= (guest ? 6 : staff ? 200 : 30)) return {error:'limit'}
   const ticket = Utilities.getUuid()
   store.setProperty(meter, String(total + RESERVE))
   store.setProperties({[rate]:String(count + 1),
@@ -300,12 +302,13 @@ function reserve_(q, now, owner, thread) {
   return {ok:true,ticket,thread}
 }
 
-function conversations_(q, now, owner, account) {
+// staff: an employee, whose questions count towards the monthly limit in Talks.gs.
+function conversations_(q, now, owner, account, staff) {
   const book = SpreadsheetApp.openById(BOOK)
   let sheet = book.getSheetByName('Conversations')
   if (!sheet) {
     sheet = book.insertSheet('Conversations')
-    sheet.appendRow(['Owner','Thread','Time (ms)','Turn (JSON)'])
+    sheet.appendRow(['Owner','Thread','Time (ms)','Turn (JSON)','Cost (USD / 1000000)','Topic'])
   }
   const count = sheet.getLastRow() - 1
   const rows = count > 0 ? sheet.getRange(2,1,count,q.action === 'verify' ? 3 : 4).getValues() : []
@@ -336,11 +339,14 @@ function conversations_(q, now, owner, account) {
   }
   if (q.action !== 'chat' && q.account !== account) return {error:'session'}
   let thread = q.thread
+  const quota = () => staff ? quota_(account,Array.from(groups.values()).flat().map(turn => turn.time),now) : undefined
   if (q.action === 'ask') {
     if (thread && !groups.has(thread)) return {error:'missing'}
     const turns = groups.get(thread) || []
     if (turns.length >= 40) return {error:'full'}
-    const result = reserve_(q,now,owner,thread || Utilities.getUuid())
+    const month = quota()
+    if (month && month.used >= month.limit) return {error:'quota'}
+    const result = reserve_(q,now,owner,thread || Utilities.getUuid(),staff)
     if (result.ok) {
       result.turns = turns.slice(-5)
       result.notes = knowledgeNotes_(book)
@@ -354,7 +360,7 @@ function conversations_(q, now, owner, account) {
     store.deleteProperty(pending)
     const turn = {question:q.question,answer:q.answer}
     // Literal JSON always starts with a brace, including for formula-like messages.
-    sheet.appendRow([owner,thread,now,JSON.stringify(turn)])
+    sheet.appendRow([owner,thread,now,JSON.stringify(turn),Number.isSafeInteger(q.cost) ? q.cost : '',q.topic || ''])
     if (!groups.has(thread)) groups.set(thread, [])
     groups.get(thread).push({...turn,time:now})
     const total = Number(store.getProperty(item.meter))
@@ -367,7 +373,7 @@ function conversations_(q, now, owner, account) {
   })).sort((a,b) => b.time - a.time)
   if (!thread && threads.length) thread = threads[0].id
   if (thread && !groups.has(thread)) return {error:'missing'}
-  return {ok:true,account,threads,thread,turns:groups.get(thread) || []}
+  return {ok:true,account,threads,thread,turns:groups.get(thread) || [],quota:quota()}
 }
 
 // Quote and call-back requests from the public forms. Each one is a row in the Requests tab before any

@@ -1,5 +1,6 @@
 import {openChat, closeChat, dockChat} from './chat.js'
 import {pricesPage, forgetPrices} from './prices.js'
+import {talksPage} from './talks.js'
 import {knowledgePage, forgetKnowledge} from './knowledge.js'
 import {api as staffApi, documentsPage, customerFilesPage, forgetDocuments} from './documents.js'
 import {forgetResults, setMember, takeReopened} from './results.js'
@@ -50,7 +51,7 @@ function render(html) {
   panel.innerHTML = html
 }
 async function request(action, payload, done, failed) {
-  if (busy) return
+  if (busy) return failed?.()
   busy = true
   message(t('დაელოდეთ…', 'Please wait…'))
   const buttons = panel.querySelectorAll('button:enabled')
@@ -104,6 +105,7 @@ const icons = {
   services:'M4 7h16v13H4zM9 7V4h6v3M4 12h16',
   prices:'M4 4h9l7 7-9 9-7-7ZM8 8h0',
   knowledge:'M12 6c-2-2-5-2-9-2v14c4 0 7 0 9 2 2-2 5-2 9-2V4c-4 0-7 0-9 2ZM12 6v14',
+  talks:'M3 4h13v10H9l-4 3v-3H3zM19 9h2v9h-2v3l-4-3h-4M7 9h5',
   work:'M4 7h16v13H4zM9 7V4h6v3M8 13l3 3 5-5',
   people:'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM2.5 20v-1a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v1M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5a5 5 0 0 1 3.5 4.5v1',
   docs:'M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h7',
@@ -128,7 +130,7 @@ const sections = [
   ['documents',t('ჩემი დოკუმენტები','My documents')],
   ['profile',t('ჩემი პროფილი','My profile')]
 ]
-const adminSections = [['people',t('თანამშრომლები','Employees')],['prices',t('ფასები','Prices')],['knowledge',t('ცოდნის ბაზა','Knowledge base')],['files',t('კლიენტების დოკუმენტები','Customer documents')]]
+const adminSections = [['people',t('თანამშრომლები','Employees')],['prices',t('ფასები','Prices')],['knowledge',t('ცოდნის ბაზა','Knowledge base')],['talks',t('SmartAI საუბრები','SmartAI conversations')],['files',t('კლიენტების დოკუმენტები','Customer documents')]]
 // The open work section. The profile page with the password is there too.
 function workHash() {
   const all = workSections(member).map(([id]) => id), id = location.hash.slice(6)
@@ -229,6 +231,10 @@ function home(user) {
   else if (location.hash === '#knowledge' && user.admin) {
     knowledgePage(render, request, message)
     current('knowledge')
+  }
+  else if (location.hash === '#talks' && user.admin) {
+    talksPage(render, request, message)
+    current('talks')
   }
   else if (location.hash === '#documents') {
     documentsPage(render, message, start)
