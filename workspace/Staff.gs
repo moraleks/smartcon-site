@@ -99,7 +99,7 @@ function staff_(q, now, values, trusted, trust) {
     if (!admin) return {error:'admin'}
     const book = store.getProperty('staff-book')
     return {ok:true,people:!book ? [] : table_('Employees',STAFF_COLUMNS,book).rows.map(({values:s}) => s)
-      .filter(s => ['pending','active','ended'].includes(s[6])).map(s => ({name:s[2],position:s[4],status:s[6],role:s[15]}))}
+      .filter(s => ['pending','active','ended'].includes(s[6])).map(s => ({name:s[2],position:s[4],status:s[13] ? 'pending' : s[6],role:s[15]}))}
   }
   if (!trusted) return {error:'confirm'}
   if (q.action === 'staffChat') {
@@ -107,6 +107,7 @@ function staff_(q, now, values, trusted, trust) {
     const fresh = book && !(Number(store.getProperty('staff-chat') || 0) <= q.since)
     return {ok:true,messages:fresh ? messages_(book,admin ? OFFICE : own,q.since) : []}
   }
+  if (['staffMark','staffDays','staffPhoto','staffPhotoLost','staffVerdict'].includes(q.action)) return attendance_(q,now,{admin,own,store,account})
 
   const stamp = new Date(now).toISOString()
   const book = staffBook_()
@@ -135,7 +136,9 @@ function staff_(q, now, values, trusted, trust) {
     if (!found) return {error:'missing'}
     if (view) note('view',view)
     // Colleagues are listed for the chat, without their contact details.
-    return {ok:true,account,employee:card(found.values),company:company(),...workLists_(book,found.values[0],found.values[15]),
+    const lists = workLists_(book,found.values[0],found.values[15])
+    return {ok:true,account,employee:card(found.values),company:company(),...lists,
+      noticed:store.getProperty(noticeKey_(found.values[0])) || '',days:days_(book,local_(now).slice(0,7),{own:found.values[0]},lists.projects),
       people:people.map(({id,name,position,status}) => ({id,name,position,status}))}
   }
   if (q.action === 'staffRead') {
@@ -279,7 +282,7 @@ function staff_(q, now, values, trusted, trust) {
       papers.write(p.row,p.values)
     })
     cards.write(chosen.row,[s[0],'','','','','','deleted','',s[8],stamp,'','','','','',''])
-    for (const key of [staffKey_(s[1]),waitKey_(s[1]),roleKey_(s[0])]) store.deleteProperty(key)
+    for (const key of [staffKey_(s[1]),waitKey_(s[1]),roleKey_(s[0]),noticeKey_(s[0]),'drive-staff-photos-' + s[0]]) store.deleteProperty(key)
     store.deleteProperty('drive-staff-' + s[0])
     note('delete',s[0])
     return {ok:true}

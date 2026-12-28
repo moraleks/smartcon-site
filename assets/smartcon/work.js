@@ -2,18 +2,19 @@
 // The server checks the role and the confirmed device on every request.
 import {api, escape} from './documents.js'
 import {t, date, problems, paperRow, paperForm, paperBox, sendPaper, fileField, peoplePage, connect, sure, forgetStaff} from './staff.js'
+import {attendancePage, forgetAttendance, keepDays, dueMarks} from './attendance.js'
 const en = document.documentElement.lang === 'en'
 
 const titles = {
-  people:t('თანამშრომლები','Employees'), docs:t('კომპანიის დოკუმენტები','Company documents'), projects:t('პროექტები','Projects'),
+  people:t('თანამშრომლები','Employees'), attendance:t('დასწრება','Attendance'), docs:t('კომპანიის დოკუმენტები','Company documents'), projects:t('პროექტები','Projects'),
   tasks:t('დავალებები','Tasks'), calendar:t('კალენდარი','Calendar'), materials:t('მასალები','Materials'),
   pay:t('ფინანსები','Finances'), payroll:t('ხელფასები და თანხები','Payroll'), buying:t('საყიდელი მასალები','Materials to buy'), profile:t('პირადი პროფილი','My profile'), chat:t('შიდა ჩატი','Team chat')
 }
 // The menu depends on the role: the accountant also enters everybody's pay, the supplier buys for all projects.
 export function workSections({admin, role}) {
-  if (admin && !viewed) return ['people','docs','projects','tasks','calendar','materials','pay','chat'].map(id => [id,id === 'materials' ? titles.buying : titles[id]])
+  if (admin && !viewed) return ['people','attendance','docs','projects','tasks','calendar','materials','pay','chat'].map(id => [id,id === 'materials' ? titles.buying : titles[id]])
   const extra = {accountant:['payroll'],supplier:['buying']}[viewed ? viewed.role : role] || []
-  return [...extra,'docs','projects','tasks','calendar','materials','pay','profile',...viewed ? [] : ['chat']].map(id => [id,id === 'projects' ? t('ჩემი პროექტები','My projects') : titles[id]])
+  return [...extra,'attendance','docs','projects','tasks','calendar','materials','pay','profile',...viewed ? [] : ['chat']].map(id => [id,id === 'projects' ? t('ჩემი პროექტები','My projects') : titles[id]])
 }
 
 // An administrator may look at an employee's pages. Then everything is read-only and the chat is left out.
@@ -30,6 +31,7 @@ export function forgetWork() {
   channel = 'all'
   month = ''
   forgetStaff()
+  forgetAttendance()
 }
 
 const states = {
@@ -39,6 +41,15 @@ const states = {
 }
 const payKinds = {salary:t('ხელფასი','Salary'), bonus:t('ბონუსი','Bonus'), fine:t('ჯარიმა','Fine'), travel:t('სამივლინებო','Travel'), other:t('სხვა','Other'), task:t('დავალება','Task')}
 const worth = p => (p.kind === 'fine' ? -1 : 1) * Number(p.amount) // a fine is taken off
+const week = en ? ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'] : ['ორშ','სამ','ოთხ','ხუთ','პარ','შაბ','კვი']
+// Coordinates as "lat,lng" from two numbers or a Google Maps link. null when neither is there.
+const spot = text => {
+  if (!text.trim()) return ''
+  let plain = text.trim()
+  try { plain = decodeURIComponent(plain) } catch {}
+  const found = plain.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) || plain.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || plain.match(/[?&](?:q|query|ll)=(-?\d+\.\d+),\s*(-?\d+\.\d+)/) || plain.match(/^\(?(-?\d+(?:\.\d+)?)[,\s]+(-?\d+(?:\.\d+)?)\)?$/)
+  return found && Math.abs(found[1]) <= 90 && Math.abs(found[2]) <= 180 ? `${Number(Number(found[1]).toFixed(6))},${Number(Number(found[2]).toFixed(6))}` : null
+}
 const today = () => new Date().toLocaleDateString('sv')
 const lari = amount => Number(amount).toLocaleString('en-US',{minimumFractionDigits:Number(amount) % 1 ? 2 : 0,maximumFractionDigits:2}).replaceAll(',','\u00a0').replace('-','−')+' ₾'
 // 1234.5 and not 1234.500
@@ -73,6 +84,7 @@ export function workPage(render, request, show, signedOut, user, section) {
   const open = (person, hash) => {
     viewed = person
     data = null
+    forgetAttendance()
     loaded = 0
     location.hash = hash
   }
@@ -93,9 +105,9 @@ export function workPage(render, request, show, signedOut, user, section) {
     dirty = false
     root.innerHTML = ''
     root.onclick = root.onsubmit = null
-    ;({people:() => peoplePage(root,ctx),docs,projects,tasks,calendar,materials:admin ? buying : materials,pay:admin ? payroll : pay,payroll,buying,profile,chat})[section]()
+    ;({people:() => peoplePage(root,ctx),attendance,docs,projects,tasks,calendar,materials:admin ? buying : materials,pay:admin ? payroll : pay,payroll,buying,profile,chat})[section]()
     // What an employee would send is not for the administrator to send.
-    if (viewed) for (const part of root.querySelectorAll('form, .editor, .ready-actions, .hint, button:not([data-day], [data-step])')) part.remove()
+    if (viewed) for (const part of root.querySelectorAll('form, .editor, .ready-actions, .hint, button:not([data-day], [data-step], [data-photo])')) part.remove()
     badges()
   }
   function badges() {
@@ -107,6 +119,7 @@ export function workPage(render, request, show, signedOut, user, section) {
     }
     const count = (list, ...wanted) => data[list].filter(item => wanted.includes(item.status)).length
     set('tasks',admin ? count('tasks','reported') : count('tasks','new','returned'))
+    if (!admin && data.employee) set('attendance',dueMarks(data.projects,data.employee))
     if (admin) set('people',data.employees.filter(e => e.application).length)
     set('materials',admin ? count('materials','requested') : count('materials','approved'))
     if (data.buying) set('buying',data.buying.materials.filter(m => m.status === 'requested').length)
@@ -150,6 +163,7 @@ export function workPage(render, request, show, signedOut, user, section) {
       const inUse = !first && live() && section !== 'chat' && (dirty || root.querySelector('details[open]'))
       if (!inUse) {
         data = fresh
+        keepDays(data.days)
         loaded = Date.now()
       }
       if (!live()) return
@@ -187,6 +201,14 @@ export function workPage(render, request, show, signedOut, user, section) {
     })
   }
 
+  function attendance() {
+    attendancePage(root,Object.assign(ctx,{admin,viewed,person,live,redraw() {
+      const open = new Set([...root.querySelectorAll('details[open][data-id]')].map(row => row.dataset.id))
+      draw()
+      for (const row of root.querySelectorAll('details[data-id]')) row.open = open.has(row.dataset.id)
+    }}))
+  }
+
   function docs() {
     if (admin) {
       root.innerHTML = `<div class="ready papers"><p>${t('აქ ატვირთული დოკუმენტი ყველა თანამშრომელს გამოუჩნდება. პირადი ხელშეკრულება თანამშრომლის ბარათში ატვირთეთ.','Every employee sees the documents uploaded here. Upload a personal contract to the employee\'s card.')}</p>${paperForm}</div>`
@@ -213,7 +235,7 @@ export function workPage(render, request, show, signedOut, user, section) {
       <input value="${escape(line.amount)}" maxlength="11" inputmode="decimal" aria-label="${t('რაოდენობა','Quantity')}" placeholder="100">
       <input value="${escape(line.unit)}" maxlength="20" aria-label="${t('ერთეული','Unit')}" placeholder="${t('მეტრი','metres')}">
       <input type="date" value="${line.date}" aria-label="${t('მონტაჟის დღე','Installation day')}" title="${t('მონტაჟის დღე','Installation day')}"></div>`
-    const form = (p = {name:'',text:'',address:'',start:'',end:'',status:'active',stages:[],members:[],lead:'2',plan:[]}) => `<form class="work-form" data-project="${p.id || ''}" novalidate>
+    const form = (p = {name:'',text:'',address:'',start:'',end:'',status:'active',stages:[],members:[],lead:'2',plan:[],head:'',place:'',from:'',to:'',days:'12345'}) => `<form class="work-form" data-project="${p.id || ''}" novalidate>
       ${field(t('პროექტის სახელი *','Project name *'),'name',{value:p.name})}
       ${field(t('აღწერილობა','Description'),'text',{value:p.text,max:3000,rows:4})}
       <div class="fields">${field(t('მისამართი','Address'),'address',{value:p.address,max:200})}
@@ -224,6 +246,13 @@ export function workPage(render, request, show, signedOut, user, section) {
       <fieldset><legend>${t('დაგეგმილი მასალები: დასახელება, რაოდენობა, ერთეული, მონტაჟის დღე','Planned materials: name, quantity, unit, installation day')}</legend>
       <div class="plan">${[...p.plan,undefined].map(line => planRow(line)).join('')}</div>${button('+ '+t('კიდევ ერთი მასალა','Another material'),'data-plan',true)}
       ${field(t('მონტაჟამდე რამდენი დღით ადრე უნდა შეიკვეთოს მასალა','How many days before installation to order materials'),'lead',{value:p.lead,max:2})}</fieldset>
+      <fieldset><legend>${t('დასწრების აღრიცხვა. ჩაირთვება, როცა სამუშაო საათებს მიუთითებთ','Attendance. It turns on when you enter the working hours')}</legend><div class="fields">
+      ${field(t('სამუშაოს დაწყება','Work starts'),'from',{type:'time',value:p.from})}${field(t('სამუშაოს დასრულება','Work ends'),'to',{type:'time',value:p.to})}
+      ${field(t('ობიექტის უფროსი','Site lead'),'head',{value:p.head,options:[['',t('არ არის არჩეული','Not chosen')],...staffOptions(p.head)]})}
+      ${field(t('კოორდინატები','Coordinates'),'place',{value:p.place,max:600,hint:'41.7151, 44.8271'})}</div>
+      <div class="week">${week.map((name,i) => `<label class="choice"><input type="checkbox" name="" data-weekday="${i + 1}" ${p.days.includes(i + 1) ? 'checked' : ''}>${name}</label>`).join('')}</div>
+      ${button(t('ახლა ობიექტზე ვარ, ჩაწერე ეს ადგილი','I am at the site now, use this place'),'data-here',true)}
+      <p class="hint">${t('კომპიუტერიდან: Google Maps-ში ობიექტს მარჯვენა ღილაკით დააჭირეთ, ციფრებს დააწკაპუნეთ და აქ ჩასვით. გრძელი ბმულის ჩასმაც შეიძლება.','On a computer: right-click the site in Google Maps, click the numbers and paste them here. A long link works too.')}</p></fieldset>
       <fieldset><legend>${t('გუნდი','Team')}</legend>${staffOptions().map(([id,name]) => `<label class="choice"><input type="checkbox" value="${id}" ${p.members.includes(id) ? 'checked' : ''}>${escape(name)}</label>`).join('')
         || `<p>${t('ჯერ დაამატეთ თანამშრომლები.','Add employees first.')}</p>`}</fieldset>
       ${actions(`<button class="btn">${t('შენახვა','Save')}</button>`)}</form>`
@@ -238,12 +267,30 @@ export function workPage(render, request, show, signedOut, user, section) {
       || nothing(admin ? t('პროექტები ჯერ არ არის.','There are no projects yet.') : t('თქვენთან დაკავშირებული პროექტი ჯერ არ არის.','You are not on any project yet.')))
     root.onclick = ({target}) => {
       if ('plan' in target.dataset) target.previousElementSibling.insertAdjacentHTML('beforeend',planRow())
+      if ('here' in target.dataset) {
+        message(t('ვეძებ მდებარეობას…','Finding your location…'))
+        navigator.geolocation.getCurrentPosition(({coords}) => {
+          target.closest('form').elements.place.value = `${coords.latitude.toFixed(6)}, ${coords.longitude.toFixed(6)}`
+          dirty = true
+          message(`${t('ადგილი ჩაიწერა, სიზუსტე','Place entered, accuracy')} ${Math.round(coords.accuracy)} ${t('მ','m')}. ${t('შეინახეთ პროექტი.','Save the project.')}`)
+        },() => message(t('მდებარეობა ვერ მოიძებნა. ნება მიეცით ბრაუზერის პარამეტრებში.','Your location was not found. Allow it in the browser settings.'),true),{enableHighAccuracy:true,timeout:20000})
+      }
       if ('stage' in target.dataset) target.previousElementSibling.insertAdjacentHTML('beforeend',stageRow())
     }
     root.onsubmit = event => {
       event.preventDefault()
       const sent = event.target, item = data.projects.find(p => p.id === sent.dataset.project)
       if (missing(sent,'name','lead')) return
+      const typed = sent.elements.place, place = spot(typed.value), {from,to,head} = values(sent)
+      const days = [...sent.querySelectorAll('[data-weekday]:checked')].map(box => box.dataset.weekday).join('')
+      const refuse = (input, text) => {
+        input.setAttribute('aria-invalid','true')
+        input.focus()
+        message(text,true)
+      }
+      if (place === null) return refuse(typed,t('კოორდინატები ასე ჩაწერეთ: 41.7151, 44.8271. მოკლე ბმული არ გამოდგება.','Enter coordinates like 41.7151, 44.8271. A short link does not work.'))
+      if (!from !== !to || (from && from >= to)) return refuse(sent.elements[from ? 'to' : 'from'],t('მიუთითეთ დაწყებისა და დასრულების დრო.','Enter when work starts and ends.'))
+      if (from && !days) return refuse(sent.querySelector('[data-weekday]'),t('აირჩიეთ სამუშაო დღეები.','Choose the working days.'))
       const stages = [...sent.querySelectorAll('.stage')].map(row => { const [done,name,until] = row.querySelectorAll('input'); return {name:name.value,until:until.value,done:done.checked} }).filter(s => s.name.trim())
       const plan = []
       for (const row of sent.querySelectorAll('.plan-line')) {
@@ -259,8 +306,9 @@ export function workPage(render, request, show, signedOut, user, section) {
       }
       // Members who left the company are not listed in the form but stay on the project.
       const listed = new Set(staffOptions().map(([id]) => id))
-      const members = [...(item?.members || []).filter(id => !listed.has(id) && data.employees.some(e => e.id === id)),...[...sent.querySelectorAll('.choice input:checked')].map(box => box.value)]
-      ctx.change(event.submitter,{action:'staffProject',...update(item || {},{...values(sent),stages,members,plan})},keep('projects',t('პროექტი შენახულია.','Project saved.')))
+      const members = [...(item?.members || []).filter(id => !listed.has(id) && data.employees.some(e => e.id === id)),...[...sent.querySelectorAll('.choice input:checked:not([data-weekday])')].map(box => box.value)]
+      if (head && !members.includes(head)) members.push(head) // the lead belongs to the team
+      ctx.change(event.submitter,{action:'staffProject',...update(item || {},{...values(sent),stages,members,plan,place,days})},keep('projects',t('პროექტი შენახულია.','Project saved.')))
     }
   }
 
@@ -344,7 +392,6 @@ export function workPage(render, request, show, signedOut, user, section) {
     ].sort((a,b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to))
     const names = en ? ['January','February','March','April','May','June','July','August','September','October','November','December']
       : ['იანვარი','თებერვალი','მარტი','აპრილი','მაისი','ივნისი','ივლისი','აგვისტო','სექტემბერი','ოქტომბერი','ნოემბერი','დეკემბერი']
-    const week = en ? ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'] : ['ორშ','სამ','ოთხ','ხუთ','პარ','შაბ','კვი']
     const [year,number] = month.split('-').map(Number)
     const days = new Date(Date.UTC(year,number,0)).getUTCDate(), offset = (new Date(Date.UTC(year,number - 1,1)).getUTCDay() + 6) % 7
     const on = day => entries.filter(e => e.from <= day && e.to >= day)

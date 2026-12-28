@@ -110,6 +110,7 @@ const icons = {
   projects:'M3 21h18M5 21V8l7-5 7 5v13M9 21v-5h6v5M9 11h1m4 0h1',
   payroll:'M4 5h16v14H4zM4 9h16M8 13h3M8 16h5M16 12v5',
   buying:'M3 4h3l2 11h10l2-8H7M9 20h0M17 20h0',
+  attendance:'M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21ZM9 9.5l2.2 2.2L15 8',
   tasks:'M5 4h14v17H5zM9 4V2h6v2M8.5 13l2.5 2.5 4.5-5',
   calendar:'M4 5h16v16H4zM4 10h16M8 2v5M16 2v5',
   materials:'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',
@@ -269,10 +270,13 @@ const staffFields = `<label>${t('სახელი და გვარი *','F
 const staffData = () => Object.fromEntries(['name','phone','contract','home'].map(id => [id,$('staff-'+id).value]))
 async function apply(user, data) {
   message(t('დაელოდეთ…', 'Please wait…'))
+  // A second press must not send the used code again.
+  busy = true
   let error
   try {
     await staffApi({action:'staffApply',account:user.id,data})
   } catch (failure) { error = failure.message }
+  busy = false
   if (!error) return applicant({...user,application:'pending'})
   if (error === 'exists' || error === 'session') return start() // approved or signed out meanwhile
   applicant(user)
