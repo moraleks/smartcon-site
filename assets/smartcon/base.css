@@ -370,3 +370,4 @@ html[lang="ka"] :is(.kicker,.eyebrow){text-transform:none;letter-spacing:.01em}
 .quiet a,.error a{text-decoration:underline}
 .btn:disabled{opacity:.6;cursor:default}
 .trap{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+#getCalc{padding:12px 16px;font-size:14px}
