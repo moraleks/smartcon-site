@@ -143,7 +143,7 @@ export function peoplePage(root, ctx) {
   count()
   document.getElementById('staff-add').onclick = () => {
     const unsaved = list.querySelector('[data-new]')
-    const row = unsaved || card({id:'',name:'',email:'',phone:'',position:'',started:'',status:'active',contract:'',home:'',role:'',documents:[]})
+    const row = unsaved || card({id:'',name:'',email:'',phone:'',position:'',started:'',status:'active',contract:'',home:'',role:'',reports:null,titles:false,documents:[]})
     if (!unsaved) list.prepend(row)
     row.open = true
     row.querySelector('input').focus()
@@ -164,6 +164,7 @@ export function peoplePage(root, ctx) {
     row.className = 'project employee'
     const fill = () => {
       const saved = !!employee.id, outside = ['pending','declined'].includes(employee.status), ended = employee.status === 'ended'
+      const others = employees.filter(e => e.id && e.id !== employee.id && (e.status === 'active' || employee.reports?.includes(e.id)))
       row.toggleAttribute('data-new',!saved)
       const state = !saved ? '' : employee.application ? t('ელოდება დადასტურებას','Waiting for approval') : employee.status === 'declined' ? t('უარყოფილია','Declined') : ended ? t('აღარ მუშაობს','Employment ended') : employee.registered ? t('დარეგისტრირებულია','Registered')
         : employee.invited ? t('მოწვეულია','Invited')+' '+day(employee.invited) : t('არ არის მოწვეული','Not invited yet')
@@ -174,12 +175,17 @@ export function peoplePage(root, ctx) {
           <label>${t('სახელი და გვარი *','Full name *')}<input name="name" maxlength="80" autocomplete="off"></label>
           <label>${t('ელფოსტა *','Email *')}<input name="email" type="email" maxlength="254" autocomplete="off"></label>
           <label>${t('მობილური','Mobile')}<input name="phone" type="tel" maxlength="24" placeholder="5XX XX XX XX" autocomplete="off"></label>
-          <label>${t('პოზიცია','Position')}<input name="position" maxlength="80" autocomplete="off"></label>
+          <label>${t('თანამდებობა','Position')}<input name="position" maxlength="80" autocomplete="off"></label>
           <label>${t('მუშაობის დაწყება','Start date')}<input name="started" type="date"></label>
           <label>${t('ხელშეკრულების ნომერი','Contract number')}<input name="contract" maxlength="40" autocomplete="off"></label>
           <label>${t('საცხოვრებელი მისამართი','Home address')}<input name="home" maxlength="200" autocomplete="off"></label>
           <label>${t('ფუნქცია','Role')}<select name="role"><option value="">${t('თანამშრომელი','Employee')}</option><option value="accountant">${t('ბუღალტერი: ყველას ხელფასები','Accountant: everybody\'s pay')}</option><option value="supplier">${t('მომმარაგებელი: საყიდელი მასალები','Supplier: materials to buy')}</option></select></label>
           <label>${t('სტატუსი','Status')}<select name="status"><option value="active">${t('მუშაობს','Working')}</option><option value="ended">${t('აღარ მუშაობს','Employment ended')}</option></select></label></div>
+          <fieldset class="rights"><legend>${t('უფლებები','Rights')}</legend>
+          <label class="choice"><input type="checkbox" data-right="manager" ${employee.reports ? 'checked' : ''}><span>${t('ზემდგომია: დავალებებს წერს მასზე მიმაგრებულ თანამშრომლებს','Manager: gives tasks to the employees chosen below')}</span></label>
+          <div class="reports" ${employee.reports ? '' : 'hidden'}><p>${t('ვინ ექვემდებარება','Who works under them')}</p>${others.map(e => `<label class="choice"><input type="checkbox" value="${e.id}" ${employee.reports?.includes(e.id) ? 'checked' : ''}><span>${escape(e.name)}${e.position ? `<small>${escape(e.position)}</small>` : ''}</span></label>`).join('')
+            || `<p class="hint">${t('სხვა თანამშრომელი ჯერ არ არის.','There are no other employees yet.')}</p>`}</div>
+          <label class="choice"><input type="checkbox" data-right="titles" ${employee.titles ? 'checked' : ''}><span>${t('სხვა თანამშრომლებს თანამდებობას ანიჭებს','Sets the positions of other employees')}</span></label></fieldset>
           <div class="note-actions"><button class="btn">${t('ბარათის შენახვა','Save card')}</button>
           ${saved && !ended ? `<button type="button" class="text-button" data-view>${t('გვერდის დათვალიერება','Look at the pages')}</button>` : ''}
           ${saved && !ended && !employee.registered && !employee.application ? `<button type="button" class="text-button" data-invite>${employee.invited ? t('მოწვევის ხელახლა გაგზავნა','Send the invitation again') : t('მოწვევის გაგზავნა','Send invitation')}</button>` : ''}
@@ -192,12 +198,15 @@ export function peoplePage(root, ctx) {
         change(button,{action:button.dataset.decide,staff:employee.id,updated:employee.updated}, result => {
           Object.assign(employee,result.employee)
           fill()
-          message(approve ? t('რეგისტრაცია დადასტურდა. ბარათში შეავსეთ პოზიცია და მუშაობის დაწყების დღე.','Registration approved. Fill in the position and start date on the card.') : t('რეგისტრაცია უარყოფილია.','Registration declined.'))
+          message(approve ? t('რეგისტრაცია დადასტურდა. ბარათში შეავსეთ თანამდებობა და მუშაობის დაწყების დღე.','Registration approved. Fill in the position and start date on the card.') : t('რეგისტრაცია უარყოფილია.','Registration declined.'))
         })
       }
       const form = row.querySelector('.staff-form')
       if (form) for (const name of ['name','email','phone','position','started','contract','home','role','status']) form.elements[name].value = employee[name]
-      if (form) form.oninput = event => event.target.removeAttribute('aria-invalid')
+      if (form) form.oninput = event => {
+        event.target.removeAttribute('aria-invalid')
+        if (event.target.dataset.right === 'manager') form.querySelector('.reports').hidden = !event.target.checked
+      }
       if (form) form.onsubmit = event => {
         event.preventDefault()
         const fields = form.elements
@@ -208,6 +217,8 @@ export function peoplePage(root, ctx) {
           return message(t('შეავსეთ სახელი და სწორი ელფოსტა.','Enter a name and a valid email.'),true)
         }
         const sent = Object.fromEntries(['name','email','phone','position','started','contract','home','role','status'].map(name => [name,fields[name].value]))
+        sent.reports = form.querySelector('[data-right=manager]').checked ? [...form.querySelectorAll('.reports input:checked')].map(box => box.value) : null
+        sent.titles = form.querySelector('[data-right=titles]').checked
         change(event.submitter,{action:'staffSave',...employee.id ? {staff:employee.id,updated:employee.updated} : {},...sent}, result => {
           if (!employee.id) employees.push(employee)
           Object.assign(employee,result.employee)
@@ -216,7 +227,7 @@ export function peoplePage(root, ctx) {
           message(t('ბარათი შენახულია.','Card saved.'))
         })
       }
-      row.querySelector('[data-view]')?.addEventListener('click',() => ctx.view({id:employee.id,name:employee.name,role:employee.role}))
+      row.querySelector('[data-view]')?.addEventListener('click',() => ctx.view({id:employee.id,name:employee.name,role:employee.rights}))
       row.querySelector('[data-cancel]')?.addEventListener('click',() => row.remove())
       row.querySelector('[data-invite]')?.addEventListener('click',({target}) => change(target,{action:'staffInvite',staff:employee.id}, result => {
         employee.invited = result.invited

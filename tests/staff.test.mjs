@@ -247,6 +247,85 @@ async function appoint({admin,post,advance}, who, role) {
   advance(1000)
 }
 
+test('a manager gives tasks to their own people only, and hears the answer',async() => {
+  const all = await team(), {admin,nino,gio,join,hire,post,act,made,office,project,task,see,mail,account,upload,get,advance} = all
+  const mari = join('mari@example.com')
+  mari.id = (await hire(admin,mari,{name:'მარიამი'})).id
+  const mine = {...task,project:office.id,pay:''}
+  assert.equal((await act(gio,'staffTask',null,mine)).status,403)
+  const card = async (who, more) => {
+    const {employees} = (await post(admin,{action:'staffAll'})).value, one = employees.find(e => e.id === who.id)
+    const {name,email,phone,position,started,status,contract,home,role} = one
+    const result = await post(admin,{action:'staffSave',staff:one.id,updated:one.updated,name,email,phone,position,started,status,contract,home,role,...more})
+    advance(1000)
+    return result
+  }
+  for (const reports of ['x',['x'],[gio.id],[crypto.randomUUID()]]) assert.equal((await card(gio,{reports})).status,400,JSON.stringify(reports))
+  assert.equal((await card(gio,{reports:[nino.id]})).status,200)
+  assert.equal((await account(gio,{action:'current'})).value.role,'manager')
+  // A page that knows nothing of these rights leaves them alone.
+  assert.deepEqual((await card(gio,{})).value.employee.reports,[nino.id])
+  assert.equal((await act(gio,'staffTask',null,{...mine,staff:mari.id})).status,403)
+  assert.equal((await act(gio,'staffTask',null,{...mine,staff:gio.id})).status,403)
+  assert.equal((await act(gio,'staffTask',null,{...mine,pay:'50'})).status,403)
+  const far = await made(admin,'staffProject',null,{...project,members:[mari.id]})
+  assert.equal((await act(gio,'staffTask',null,{...mine,project:far.id})).status,403)
+
+  let item = await made(gio,'staffTask',null,mine)
+  assert.equal(item.by,gio.id)
+  const paid = await made(admin,'staffTask',null,{...task,project:office.id})
+  await made(admin,'staffTask',null,{...task,staff:mari.id,project:far.id})
+  const {crew} = await see(gio)
+  assert.deepEqual([crew.tasks.map(x => x.id),crew.projects.map(p => p.id)],[[item.id,paid.id],[office.id]])
+  assert.ok(!JSON.stringify(crew).includes('150'))
+  assert.equal((await see(nino)).crew,undefined)
+  // The administrator's task is only shown.
+  assert.equal((await act(gio,'staffTask',paid,mine)).status,403)
+  assert.equal((await act(gio,'staffTask',paid,{status:'cancelled'})).status,403)
+
+  mail.length = 0
+  item = await made(nino,'staffTaskAnswer',item,{status:'declined',comment:'არ ვარ თავისუფალი'})
+  assert.deepEqual(mail.map(m => m.to),['gio@example.com'])
+  assert.equal((await see(gio)).crew.tasks[0].comment,'არ ვარ თავისუფალი')
+  item = await made(gio,'staffTask',item,{...mine,due:'2027-01-08'})
+  item = await made(nino,'staffTaskAnswer',item,{status:'accepted',comment:''})
+  const photo = (await upload(nino,nino.id,pdf,{kind:'report',task:item.id})).value.file.id
+  item = await made(nino,'staffTaskReport',item,{report:'მზადაა',hours:'8'})
+  assert.deepEqual((await see(gio)).crew.files.map(f => f.id),[photo])
+  assert.equal((await get(gio,photo)).status,200)
+  assert.equal((await get(mari,photo)).status,404)
+  assert.equal((await act(mari,'staffTaskReview',item,{status:'approved',comment:''})).status,403)
+  const contract = (await upload(admin,nino.id,pdf)).value.file.id
+  assert.equal((await get(gio,contract)).status,404)
+  assert.equal((await made(gio,'staffTaskReview',item,{status:'approved',comment:''})).status,'approved')
+  assert.deepEqual((await see(nino)).pay,[])
+
+  assert.equal((await card(gio,{reports:null})).status,200)
+  assert.equal((await account(gio,{action:'current'})).value.role,'')
+  assert.equal((await see(gio)).crew,undefined)
+  assert.equal((await get(gio,photo)).status,404)
+  assert.equal((await act(gio,'staffTask',null,mine)).status,403)
+})
+
+test('only an administrator or somebody they trust with it sets a position, never their own',async() => {
+  const {admin,nino,gio,post,see,advance,account} = await team()
+  const set = (who, staff, position, was = '') => post(who,{action:'staffPosition',staff,position,was})
+  assert.equal((await set(nino,nino.id,'დირექტორი')).status,403)
+  assert.equal((await set(nino,gio.id,'დირექტორი')).status,403)
+  const one = (await see(admin)).employees.find(e => e.id === gio.id)
+  const {name,email,phone,started,status,contract,home} = one
+  assert.equal((await post(admin,{action:'staffSave',staff:one.id,updated:one.updated,name,email,phone,position:'მენეჯერი',started,status,contract,home,role:'',titles:true})).status,200)
+  advance(1000)
+  assert.equal((await account(gio,{action:'current'})).value.role,'titles')
+  assert.equal((await set(gio,gio.id,'დირექტორი','მენეჯერი')).status,403)
+  assert.equal((await set(gio,nino.id,'ელექტრიკოსი')).status,200)
+  assert.equal((await see(nino)).employee.position,'ელექტრიკოსი')
+  assert.equal((await set(gio,nino.id,'სხვა')).value.error,'stale')
+  assert.equal((await set(gio,nino.id,'a/b','ელექტრიკოსი')).status,400)
+  assert.equal((await set(admin,gio.id,'','მენეჯერი')).status,200)
+  assert.equal((await post(gio,{action:'staffAll'})).status,403)
+})
+
 test('a material request goes to the supplier and is compared with the plan',async() => {
   const all = await team(), {admin,nino,gio,act,made,office,see,mail,account} = all
   const [line] = office.plan

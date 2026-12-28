@@ -2,14 +2,14 @@
 const WORK_COLUMNS = {
   Projects:['ID','Name','Description','Address','Start','End','Status','Stages (JSON)','Members (JSON)','Updated (UTC)','Order days before installation','Planned materials (JSON)',
     'Site lead','Coordinates','Work from','Work until','Work days (1 is Monday)','Attendance since'],
-  Tasks:['ID','Project','Employee','Title','Details','Start','Due','Pay','Status','Comment','Report','Hours','Reported (UTC)','Updated (UTC)'],
+  Tasks:['ID','Project','Employee','Title','Details','Start','Due','Pay','Status','Comment','Report','Hours','Reported (UTC)','Updated (UTC)','Given by'],
   Materials:['ID','Employee','Project','Planned material','Material','Quantity','Unit','Installation','Deliver on','Deliver at','Address','Order by','Status','Comment','Requested (UTC)','Received (UTC)','Updated (UTC)'],
   Pay:['ID','Employee','Kind','Amount','Date','Status','Note','Task','Updated (UTC)'],
   Messages:['ID','Time (ms)','From','Name','To','Text']
 }
 const WORK_KEYS = {
   Projects:['id','name','text','address','start','end','status','stages','members','updated','lead','plan','head','place','from','to','days','since'],
-  Tasks:['id','project','staff','title','text','start','due','pay','status','comment','report','hours','reported','updated'],
+  Tasks:['id','project','staff','title','text','start','due','pay','status','comment','report','hours','reported','updated','by'],
   Materials:['id','staff','project','plan','text','amount','unit','install','until','hour','address','order','status','comment','time','received','updated'],
   Pay:['id','staff','kind','amount','date','status','note','task','updated']
 }
@@ -32,8 +32,11 @@ function workTable_(name, book) {
 
 const lineTotal_ = (materials, line) => Math.round(materials.filter(m => m.plan === line && m.status !== 'declined').reduce((sum,m) => sum + Number(m.amount),0) * 1000) / 1000
 
+// Where a manager may give tasks: they or somebody under them must be on the project.
+const crewProject_ = (p, own, reports) => p.status === 'active' && p.members.some(id => id === own || reports.includes(id))
+
 // What one employee may see, or everything when own is empty. The role adds the lists it works with.
-function workLists_(book, own, role) {
+function workLists_(book, own, role, reports) {
   const list = name => workTable_(name,book).items.map(({item}) => item).filter(item => item.status !== 'deleted')
   const mine = item => !own || item.staff === own
   const tasks = list('Tasks')
@@ -45,6 +48,9 @@ function workLists_(book, own, role) {
   return {projects,tasks:tasks.filter(mine),materials:materials.filter(mine),pay:pay.filter(mine),
     ...role === 'accountant' ? {payroll:pay} : {},
     ...role === 'supplier' ? {buying:{materials,projects:list('Projects').map(({id,name,address,status,lead,plan}) => ({id,name,address,status,lead,plan}))}} : {},
+    // A manager sees the tasks of the people under them without the pay, and the projects these people are on.
+    ...reports ? {crew:{people:reports,tasks:tasks.filter(task => reports.includes(task.staff)).map(({pay:_,...task}) => task),projects:list('Projects').map(p => ({id:p.id,name:p.name,open:crewProject_(p,own,reports)}))
+      .filter(p => p.open || tasks.some(task => task.project === p.id && reports.includes(task.staff)))}} : {},
     // Colleagues' work on the same projects, for the calendar: no pay, comments or reports.
     team:own ? tasks.filter(task => task.staff !== own && seen.has(task.project) && !['declined','cancelled'].includes(task.status))
       .map(({id,project,staff,title,start,due}) => ({id,project,staff,title,start,due})) : []}
@@ -61,7 +67,7 @@ function messages_(book, me, since) {
     .slice(-300).map(([id,time,from,name,to,text]) => ({id:String(id),time:Number(time),from:String(from),name:String(name),to:String(to),text:String(text)}))
 }
 
-function work_(q, now, {admin,own,role,name,stamp,book,people,note,suppliers}) {
+function work_(q, now, {admin,own,role,reports,name,stamp,book,people,note,suppliers}) {
   const me = admin ? OFFICE : own
   const active = id => people.find(p => p.id === id && p.status === 'active')
   if (q.action === 'staffSay') {
@@ -109,12 +115,24 @@ function work_(q, now, {admin,own,role,name,stamp,book,people,note,suppliers}) {
     if (!old || old.item.staff !== own) return {error:'missing'}
     const from = {staffTaskAnswer:['new'],staffTaskReport:['accepted','returned'],staffGot:['approved']}[q.action]
     if (!from.includes(old.item.status)) return {error:'stale'}
-    if (q.action === 'staffTaskAnswer') return save({status:data.status,comment:data.comment})
-    if (q.action === 'staffTaskReport') return save({status:'reported',report:data.report,hours:data.hours,reported:stamp})
+    // The manager who gave the task hears of the answer. Administrators see it on their page.
+    const boss = sheet === 'Tasks' && active(old.item.by)
+    const tell = subject => { if (boss) staffMail_(boss.email,subject,'გამარჯობა, ' + boss.name + ',\n\nთქვენს დავალებაზე პასუხია.\n\nდეტალების სანახავად გახსენით:\n' + STAFF_SITE + '#work-crew') }
+    if (q.action === 'staffTaskAnswer') {
+      tell(data.status === 'accepted' ? 'თანამშრომელმა დავალება მიიღო' : 'თანამშრომელმა დავალება უარყო')
+      return save({status:data.status,comment:data.comment})
+    }
+    if (q.action === 'staffTaskReport') {
+      tell('შესრულების რეპორტი შესამოწმებელია')
+      return save({status:'reported',report:data.report,hours:data.hours,reported:stamp})
+    }
     return save({status:'received',received:stamp})
   }
 
-  const allowed = admin || (q.action === 'staffMaterial' && role === 'supplier') || (q.action === 'staffPay' && role === 'accountant')
+  // A manager gives tasks to the people under them, and changes, cancels and reviews only the ones they gave.
+  const under = id => !!reports && reports.includes(id)
+  const leads = !admin && (q.action === 'staffTask' && (old || under(data.staff)) || q.action === 'staffTaskReview' && old) && (!old || old.item.by === own && under(old.item.staff))
+  const allowed = admin || leads || (q.action === 'staffMaterial' && role === 'supplier') || (q.action === 'staffPay' && role === 'accountant')
   if (!allowed) return {error:'admin'}
   if (q.action === 'staffProject') {
     if (data.members.some(id => !people.some(p => p.id === id)) || (data.head && !data.members.includes(data.head))) return {error:'invalid'}
@@ -127,12 +145,16 @@ function work_(q, now, {admin,own,role,name,stamp,book,people,note,suppliers}) {
     if (old && old.item.status === 'approved') return {error:'stale'}
     if (data.status === 'cancelled') return old ? save({status:'cancelled'}) : {error:'invalid'}
     if (!active(data.staff) || !project(data.project)) return {error:'invalid'}
+    if (leads) {
+      // Money is decided by the administrator and the accountant.
+      if (data.pay || !under(data.staff) || !crewProject_(project(data.project).item,own,reports)) return {error:'admin'}
+    }
     // A report that is waiting has to be answered first, so that it is not lost.
     if (old && old.item.status === 'reported') return {error:'stale'}
     // Changed terms, or another employee, need a new answer.
     const same = old && ['staff','project','title','text','start','due','pay'].every(key => old.item[key] === data[key])
     if (same) return {ok:true,item:old.item}
-    const result = save({...data,status:'new',comment:'',report:'',hours:'',reported:''})
+    const result = save({...data,status:'new',comment:'',report:'',hours:'',reported:'',by:me})
     const person = active(data.staff)
     staffMail_(person.email,old ? 'დავალება შეიცვალა' : 'ახალი დავალება',
       'გამარჯობა, ' + person.name + ',\n\n' + (old ? 'თქვენი დავალება შეიცვალა.' : 'ახალი დავალება გაქვთ.') +

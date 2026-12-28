@@ -110,6 +110,8 @@ const icons = {
   projects:'M3 21h18M5 21V8l7-5 7 5v13M9 21v-5h6v5M9 11h1m4 0h1',
   payroll:'M4 5h16v14H4zM4 9h16M8 13h3M8 16h5M16 12v5',
   buying:'M3 4h3l2 11h10l2-8H7M9 20h0M17 20h0',
+  crew:'M12 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM12 8v5M5 17v-4h14v4M5 22a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM19 22a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z',
+  titles:'M4 5h16v14H4zM8.5 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM5.5 16.5a3 3 0 0 1 6 0M14 10h4M14 14h4',
   attendance:'M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21ZM9 9.5l2.2 2.2L15 8',
   tasks:'M5 4h14v17H5zM9 4V2h6v2M8.5 13l2.5 2.5 4.5-5',
   calendar:'M4 5h16v16H4zM4 10h16M8 2v5M16 2v5',
