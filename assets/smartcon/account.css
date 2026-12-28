@@ -144,6 +144,12 @@ section:has(#notes) #status:not(:empty){position:sticky;bottom:76px;padding:12px
  .price-row{grid-template-columns:minmax(0,1fr) 112px}
  #menu{position:static;grid-template-columns:1fr 1fr}
  #menu a,#menu button{font-size:14px;padding:10px 12px;gap:9px}
+ .tiles{gap:10px;margin:10px 0}
+ .tile{display:grid;grid-template-columns:26px minmax(0,1fr);gap:2px 14px;align-items:center}
+ .tile,.ready.chosen{padding:14px 18px;border-radius:16px}
+ .tile svg{grid-row:span 2;margin:0}
+ .tile h3,.chosen h3{margin-bottom:0}
+ .tile p{line-height:1.5}
 }
 
 /* Documents */
