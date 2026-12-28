@@ -247,16 +247,99 @@ section:has(#notes) #status:not(:empty){position:sticky;bottom:76px;padding:12px
 #staff .ready+.ready{margin-top:18px}
 #staff .ready .btn{width:auto;margin-top:16px}
 #staff .ready form .btn{justify-self:start;margin-top:0}
-.staff-form,.paper-form{margin:0 0 20px;gap:0}
-.staff-form .fields,.paper-form .fields{margin:0 0 16px}
-.staff-form .fields label,.paper-form .fields label{align-content:end}
-.staff-form [aria-invalid=true]{border-color:#c83528}
-.employee .doc-name b{display:block;font-size:13px}
-.papers .doc-name b{display:block;font-size:13px}
+.staff-form,.paper-form,.work-form{margin:0 0 20px;gap:0}
+:is(.staff-form,.paper-form,.work-form) .fields{margin:0 0 16px}
+:is(.staff-form,.paper-form,.work-form) .fields label{align-content:end}
+#staff [aria-invalid=true]{border-color:#c83528}
+:is(.employee,.papers) .doc-name b{display:block;font-size:13px}
 .doc-name .soon{color:#8a5200}
 .doc-name .late{color:#a12722}
 .staff-facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 22px;margin:14px 0 0;font-size:14px}
 .staff-facts dt{color:var(--muted)}
 .staff-facts dd{margin:0;font-weight:550;overflow-wrap:anywhere}
-section:has(#staff-list) #status:not(:empty){position:sticky;bottom:76px;padding:12px 16px;border-radius:10px;background:white;box-shadow:0 6px 24px #0a294426}
-@container(max-width:480px){:is(.staff-form,.paper-form) .fields{grid-template-columns:minmax(0,1fr)}}
+section:has(#staff) #status:not(:empty){position:sticky;bottom:76px;padding:12px 16px;border-radius:10px;background:white;box-shadow:0 6px 24px #0a294426}
+
+/* Work: projects, tasks, calendar, materials, pay, team chat */
+#menu a span{flex:1;min-width:0}
+.badge{flex:none;min-width:22px;padding:2px 7px;border-radius:11px;background:#c24e00;color:white;font-size:12px;line-height:18px;font-weight:700;text-align:center}
+.badge[hidden]{display:none}
+#staff>:first-child{margin-top:0}
+#staff textarea{resize:vertical}
+#staff .drop{margin-bottom:16px}
+.editor summary{color:var(--blue);font-weight:650}
+.work-form>label{margin-bottom:16px}
+.work-form fieldset{margin-bottom:18px}
+.work-form .drop+.note-actions,.work-view form .note-actions{margin-top:4px}
+.work-view>.note-actions{margin-top:18px}
+.work-view .doc-name b{display:block;font-size:13px}
+.stage{display:grid;grid-template-columns:20px minmax(0,1fr) 170px;gap:10px;align-items:center;margin-bottom:8px}
+.stage [type=checkbox]{width:18px;height:18px;margin:0;accent-color:var(--blue)}
+.work-view{padding-bottom:20px}
+.work-view form{margin-top:18px;gap:14px}
+.work-view .fields{margin:0}
+.work-view h3{margin:18px 0 6px}
+.lines{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+.hint{margin-top:12px;font-size:13px}
+.steps .done{color:var(--muted)}
+#staff .late{color:#a12722}
+.project .state{padding:4px 11px;border-radius:12px;background:#e8f1fc;color:#135cbb;font-weight:600;font-size:12px}
+.project .state:is(.reported,.returned,.new,.requested){background:#fff0e0;color:#8a4300}
+.project .state:is(.approved,.received){background:#e0f4ec;color:#08624c}
+.project .state:is(.declined,.cancelled){background:#eef0f3;color:#55626f}
+.sums{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.sums small{display:block;color:var(--muted);font-size:13px}
+.sums b{font-size:clamp(20px,5cqw,30px);line-height:1.4}
+.papers strong{font-size:15px;white-space:nowrap}
+.papers .doc-name>span{display:block}
+.month{display:flex;align-items:center;justify-content:space-between}
+#staff .month h3{margin:0}
+.month .text-button{min-width:44px;font-size:20px}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:12px}
+.days>small{color:var(--muted);font-size:12px;text-align:center}
+.days button{display:flex;flex-direction:column;gap:3px;min-height:92px;padding:6px;border:1px solid var(--line);border-radius:9px;text-align:left;font-size:12px}
+.days button:hover{background:var(--pale)}
+.days button[aria-pressed]{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}
+.days .today b{color:white;background:var(--blue);border-radius:6px;padding:0 6px;align-self:flex-start}
+.days i{display:block;width:100%;padding:1px 5px;border-radius:5px;font-style:normal;font-size:11px;line-height:1.5;white-space:nowrap;overflow:hidden}
+.own{--mark:#135cbb;--soft:#dfebfb}
+.team{--mark:#66788a;--soft:#e9edf1}
+i.stage,.doc-name.stage{--mark:#c24e00;--soft:#ffe9d6}
+.days i{background:var(--soft);color:var(--mark)}
+i.stage{grid-template-columns:none;margin:0}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px;font-size:13px}
+.key i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:7px;background:var(--mark)}
+.agenda .doc-name{display:block;margin:0;padding-left:12px;border-left:3px solid var(--mark)}
+.team-chat{display:grid;grid-template-columns:200px minmax(0,1fr);padding:0;overflow:hidden}
+.team-chat nav{display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:12px;border-right:1px solid var(--line);overflow:auto;max-height:640px;height:auto}
+.team-chat nav button{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:8px 12px;border-radius:9px;font-size:14px;font-weight:550;text-align:left;overflow-wrap:anywhere}
+.team-chat nav button:hover{background:var(--pale)}
+.team-chat nav [aria-current]{background:#e8f1fc;color:#135cbb}
+/* The floating button would cover the send button. SmartAI is still in the menu. */
+body:has(.team-chat) #fab{display:none}
+.talk{display:flex;flex-direction:column;height:clamp(420px,100vh - 330px,640px)}
+.talk ol{flex:1;display:flex;flex-direction:column;gap:12px;margin:0;padding:18px;list-style:none;overflow:auto}
+.talk li{max-width:82%;align-self:flex-start}
+.talk li p{padding:9px 13px;border-radius:4px 14px 14px;background:var(--pale);font-size:14px}
+.talk li small{color:var(--muted);font-size:12px}
+.talk .mine{align-self:flex-end}
+.talk .mine small{display:block;text-align:right}
+.talk .mine p{border-radius:14px 4px 14px 14px;background:#135cbb;color:white}
+.talk .none{color:var(--muted);font-size:14px}
+#staff .talk form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin:0;padding:12px;border-top:1px solid var(--line)}
+.talk textarea{min-height:48px;height:48px}
+#staff .talk .btn{min-height:48px}
+@container(max-width:640px){
+ .days button{min-height:50px;padding:4px;align-items:center}
+ .days i{width:6px;height:6px;padding:0;border-radius:3px;background:var(--mark)}
+ .days i span,.days button>small{display:none}
+ .days .today b{align-self:center}
+ .team-chat{grid-template-columns:minmax(0,1fr)}
+ .team-chat nav{flex-direction:row;border-right:0;border-bottom:1px solid var(--line)}
+ .team-chat nav button{flex:none;max-width:200px}
+}
+@container(max-width:480px){
+ :is(.staff-form,.paper-form,.work-form,.work-view) .fields{grid-template-columns:minmax(0,1fr)}
+ .stage{grid-template-columns:20px minmax(0,1fr)}
+ .stage [type=date]{grid-column:2}
+ .papers [data-pay]{flex-wrap:wrap}
+}

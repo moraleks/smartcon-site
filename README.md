@@ -88,14 +88,18 @@ The older tools/build.py generator and assets/site.* belong to the previous desi
 
 ## Employees
 
-- Administrators add employees at `/account#staff`: a card, documents and an emailed invitation. An employee sees their own card and documents at `/account#work`. The page code is in `staff.js`, the input checks in `lib/staff.mjs`, the rules in `workspace/Staff.gs`. Files travel through `api/documents.mjs` like customer documents.
-- Everything is in one folder of the info@smartcon.ge Drive, `Smartcon - თანამშრომლები`: a folder per employee and the spreadsheet `თანამშრომლების ბაზა` with the tabs `Employees`, `Documents` and `History`. The script creates them on first use and remembers their IDs in script properties, so they can be moved or renamed. Do not share the folder, and do not add employee data to the customer spreadsheet.
+- Employees have their own menu at `/account#work`: company documents, projects, tasks, calendar, materials, finances, profile and team chat. Administrators get the same sections for the whole company, and `#work-people` for the cards, documents and emailed invitations. The customer cabinet stays one step away in the profile menu.
+- The sections are in `work.js`, shared parts and the employee cards in `staff.js`, the input checks in `lib/staff.mjs`, the rules in `workspace/Staff.gs` (cards, documents) and `workspace/Work.gs` (the rest). Files travel through `api/documents.mjs` like customer documents.
+- Everything is in one folder of the info@smartcon.ge Drive, `Smartcon - თანამშრომლები`: a folder per employee and the spreadsheet `თანამშრომლების ბაზა` with the tabs `Employees`, `Documents`, `History`, `Projects`, `Tasks`, `Materials`, `Pay` and `Messages`. Documents for everyone are in the folder `კომპანიის დოკუმენტები`. The script creates them on first use and remembers their IDs in script properties, so they can be moved or renamed. Do not share the folder, and do not add employee data to the customer spreadsheet.
 - An account belongs to an employee when its email, confirmed by a code at registration, is on a card with the status `active`. Setting the status to ended or changing the email removes the access at once.
 - Each device needs an emailed code once before these pages open, for administrators too. Registering on a device counts as that code. It lasts as long as the session.
+- A task goes `new` → `accepted` or `declined` → `reported` → `approved` or `returned`. Changing its terms makes it `new` again. Approving a task with pay adds an expected payment. Colleagues on the same project see a task in the calendar without its pay or report.
+- Finances are entered by administrators as net amounts. The page only keeps a record: it pays nothing and calculates no tax.
+- Chat messages go to everyone, to one colleague or to the administrators, who share one inbox. The page asks for new ones every 20 seconds while the chat is open. `staffChat` runs without the script lock, so it must stay read-only. Direct messages are hidden from others on the site, but the owner of the spreadsheet can read them.
 - `History` records who added, changed, invited, uploaded, downloaded or deleted. It holds no old values.
 - A card can be deleted only after its status is ended. That empties its row and moves the folder to the Drive trash for 30 days. File names stay in `History`.
 - Limits: 50 MB per file, 200 documents and 1 GB per employee, 300 employees.
-- Deploy `workspace/Code.gs`, `Files.gs` and `Staff.gs` before the site. No new Google permission is needed.
+- Deploy `workspace/Code.gs`, `Files.gs`, `Staff.gs` and `Work.gs` before the site. No new Google permission is needed.
 
 ## Saved and downloaded calculator results
 

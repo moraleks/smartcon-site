@@ -19,6 +19,8 @@ function doPost(event) {
     if (event.postData.length > 48000) throw Error()
     const q = JSON.parse(event.postData.contents)
     if (!q.key || hash_(q.key) !== KEY_HASH || Session.getEffectiveUser().getEmail() !== OWNER) throw Error()
+    // Reading messages changes nothing, so open chats do not queue up with sign-ins.
+    if (q.action === 'staffChat') return output(process_(q, Date.now()))
     const lock = LockService.getScriptLock()
     if (!lock.tryLock(8000)) return output({error:'limit'})
     let result
@@ -187,7 +189,7 @@ function process_(q, now) {
     const active = sessions.find(s => s.hash === q.session)
     if (!active) return {error:'session'}
     // Renew at most daily, so returning visitors stay signed in until they sign out.
-    if (q.action !== 'logout' && active.expires < now + SESSION - 24 * HOUR) {
+    if (!['logout','staffChat'].includes(q.action) && active.expires < now + SESSION - 24 * HOUR) {
       active.expires = now + SESSION
       sheet.getRange(row, 7).setValue(JSON.stringify(sessions))
     }

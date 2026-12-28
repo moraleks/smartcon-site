@@ -144,3 +144,128 @@ test('wrong cards and documents are refused',async() => {
   // A customer upload cannot be turned into an employee document.
   assert.equal((await post(admin,{action:'start',staff:id,name:'x.pdf',size:10})).status,400)
 })
+
+async function team() {
+  const space = fixture(), {join,post,card} = space
+  const admin = join('owner@example.com',{role:'admin'}), nino = join('nino@example.com'), gio = join('gio@example.com')
+  nino.id = (await post(admin,card)).value.employee.id
+  gio.id = (await post(admin,{...card,name:'გიორგი ბერიძე',email:'gio@example.com'})).value.employee.id
+  const project = {name:'ოფისი',text:'აღწერა',address:'თბილისი',start:'2026-12-01',end:'2027-02-01',status:'active',stages:[{name:'მონტაჟი',until:'2027-01-10',done:false}],members:[nino.id,gio.id]}
+  const act = async (who, action, item, data) => post(who,{action,...item ? {id:item.id,updated:item.updated} : {},data})
+  const made = async (...args) => {
+    const result = await act(...args)
+    assert.equal(result.status,200,JSON.stringify(result.value))
+    space.advance(1000)
+    return result.value.item
+  }
+  return {...space,admin,nino,gio,act,made,project,office:await made(admin,'staffProject',null,project),
+    task:{staff:nino.id,title:'კაბელის გაყვანა',text:'მეორე სართული',start:'2026-12-29',due:'2027-01-05',pay:'150'},
+    see:async who => (await post(who,{action:who === admin ? 'staffAll' : 'staffMe'})).value}
+}
+
+test('a task goes from offer to approved pay, and only its own employee can answer',async() => {
+  const {admin,nino,gio,act,made,office,task,see,mail,upload,get,post} = await team()
+  let item = await made(admin,'staffTask',null,{...task,project:office.id})
+  assert.equal(item.status,'new')
+  assert.equal(mail.at(-1).to,'nino@example.com')
+  assert.ok(!mail.at(-1).body.includes('150'))
+  assert.notEqual((await act(gio,'staffTaskAnswer',item,{status:'accepted',comment:''})).status,200)
+  assert.notEqual((await act(nino,'staffTaskReport',item,{report:'მზადაა',hours:'8'})).status,200)
+  assert.equal((await act(nino,'staffTaskAnswer',item,{status:'declined',comment:''})).status,400)
+  assert.equal((await act(nino,'staffTaskReview',item,{status:'approved',comment:''})).status,403)
+  assert.equal((await upload(nino,nino.id,pdf,{kind:'report',task:item.id})).status === 200,false)
+  item = await made(nino,'staffTaskAnswer',item,{status:'accepted',comment:''})
+  const photo = await upload(nino,nino.id,pdf,{kind:'report',task:item.id})
+  assert.equal(photo.status,200)
+  assert.equal((await get(gio,photo.value.file.id)).status,404)
+  assert.notEqual((await upload(gio,gio.id,pdf,{kind:'report',task:item.id})).status,200)
+  assert.notEqual((await upload(nino,nino.id,pdf)).status,200)
+  item = await made(nino,'staffTaskReport',item,{report:'მზადაა',hours:'8'})
+  assert.notEqual((await post(nino,{action:'staffDrop',file:photo.value.file.id})).status,200)
+  assert.equal((await act(admin,'staffTask',item,{...task,project:office.id,pay:'1'})).value.error,'stale')
+  assert.equal((await act(admin,'staffTaskReview',item,{status:'returned',comment:''})).status,400)
+  item = await made(admin,'staffTaskReview',item,{status:'returned',comment:'დაამატეთ ფოტო'})
+  item = await made(nino,'staffTaskReport',item,{report:'დავამატე',hours:'9'})
+  const old = item
+  item = await made(admin,'staffTaskReview',item,{status:'approved',comment:''})
+  assert.equal((await act(admin,'staffTaskReview',old,{status:'approved',comment:''})).value.error,'stale')
+  const mine = await see(nino)
+  assert.deepEqual(mine.pay.map(p => [p.kind,p.amount,p.status,p.task]),[['task','150','expected',item.id]])
+  const other = await see(gio)
+  assert.deepEqual([other.pay,other.tasks],[[],[]])
+  // A colleague's calendar shows the work but not its pay or report.
+  assert.deepEqual(Object.keys(other.team[0]).sort(),['due','id','project','staff','start','title'])
+})
+
+test('changed terms need a new answer',async() => {
+  const {admin,nino,act,made,office,task} = await team()
+  let item = await made(admin,'staffTask',null,{...task,project:office.id})
+  item = await made(nino,'staffTaskAnswer',item,{status:'accepted',comment:''})
+  assert.equal((await made(admin,'staffTask',item,{...task,project:office.id})).status,'accepted')
+  assert.equal((await made(admin,'staffTask',item,{...task,project:office.id,pay:'90'})).status,'new')
+  assert.equal((await act(nino,'staffTaskReport',item,{report:'x',hours:''})).value.error,'stale')
+})
+
+test('projects are seen by their members and changed by administrators only',async() => {
+  const {admin,nino,gio,act,made,office,project,see} = await team()
+  assert.deepEqual((await see(nino)).projects.map(p => p.id),[office.id])
+  await made(admin,'staffProject',office,{...project,members:[gio.id]})
+  assert.deepEqual((await see(nino)).projects,[])
+  assert.equal((await act(gio,'staffProject',null,project)).status,403)
+  assert.equal((await act(admin,'staffProject',null,{...project,members:[crypto.randomUUID()]})).status,400)
+})
+
+test('materials are asked for, issued and confirmed by the one who asked',async() => {
+  const {admin,nino,gio,act,made,office,see} = await team()
+  const ask = {project:office.id,text:'კაბელი 3x2.5',amount:'100 მ',until:'2027-01-02'}
+  let item = await made(nino,'staffAsk',null,ask)
+  assert.notEqual((await act(nino,'staffGot',item,{})).status,200)
+  assert.equal((await act(nino,'staffMaterial',item,{status:'approved',comment:''})).status,403)
+  item = await made(admin,'staffMaterial',item,{status:'approved',comment:''})
+  assert.notEqual((await act(gio,'staffGot',item,{})).status,200)
+  assert.equal((await made(nino,'staffGot',item,{})).status,'received')
+  assert.deepEqual((await see(gio)).materials,[])
+  assert.notEqual((await act(nino,'staffAsk',null,{...ask,project:crypto.randomUUID()})).status,200)
+})
+
+test('pay is entered by administrators and seen by its own employee',async() => {
+  const {admin,nino,gio,act,made,see} = await team()
+  const pay = {staff:nino.id,kind:'salary',amount:'1500',date:'2026-12-31',status:'expected',note:'დეკემბერი'}
+  assert.equal((await act(nino,'staffPay',null,pay)).status,403)
+  for (const more of [{amount:'-5'},{amount:'x'},{date:''},{kind:'gift'}]) assert.equal((await act(admin,'staffPay',null,{...pay,...more})).status,400,JSON.stringify(more))
+  const item = await made(admin,'staffPay',null,pay)
+  assert.equal((await made(admin,'staffPay',item,{...pay,status:'paid'})).status,'paid')
+  assert.equal((await see(nino)).pay[0].amount,'1500')
+  assert.deepEqual((await see(gio)).pay,[])
+  const paid = (await see(admin)).pay[0]
+  await made(admin,'staffPay',paid,{status:'deleted'})
+  assert.deepEqual((await see(nino)).pay,[])
+})
+
+test('company documents are for every employee, and only administrators add them',async() => {
+  const {admin,nino,gio,upload,get,see,join} = await team()
+  assert.notEqual((await upload(nino,'company',pdf)).status,200)
+  const {value} = await upload(admin,'company',pdf,{kind:'bulletin'})
+  assert.deepEqual((await see(gio)).company.map(d => d.kind),['bulletin'])
+  assert.equal((await get(nino,value.file.id)).status,200)
+  assert.equal((await get(join('customer@example.com'),value.file.id)).status,403)
+})
+
+test('chat messages reach only the people they were sent to',async() => {
+  const {admin,nino,gio,post,join,advance,card,see} = await team()
+  const say = async (who, to, text) => { const r = await post(who,{action:'staffSay',to,text}); advance(1000); return r }
+  const read = async who => (await post(who,{action:'staffChat',since:0})).value.messages?.map(m => m.text)
+  assert.equal((await say(nino,'all','სალამი')).status,200)
+  assert.equal((await say(nino,gio.id,'პირადი')).status,200)
+  assert.equal((await say(gio,'office','კითხვა')).status,200)
+  assert.equal((await say(admin,nino.id,'პასუხი')).status,200)
+  assert.deepEqual(await read(nino),['სალამი','პირადი','პასუხი'])
+  assert.deepEqual(await read(gio),['სალამი','პირადი','კითხვა'])
+  assert.deepEqual(await read(admin),['სალამი','კითხვა','პასუხი'])
+  for (const [to,text] of [['all','  '],['x','a'],[nino.id,'a'],['all','a'.repeat(2001)]]) assert.equal((await say(nino,to,text)).status,400)
+  const guest = join('customer@example.com'), device = join('customer2@example.com',{trusted:false})
+  for (const who of [guest,device]) assert.equal((await post(who,{action:'staffChat',since:0})).status,403)
+  const own = (await see(admin)).employees.find(e => e.id === gio.id)
+  await post(admin,{...card,name:own.name,email:own.email,staff:own.id,updated:own.updated,status:'ended'})
+  assert.equal((await post(gio,{action:'staffChat',since:0})).status,403)
+})

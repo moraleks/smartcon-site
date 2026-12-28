@@ -45,7 +45,7 @@ function fixture(model) {
   const chats=[]
   const sheets = {Accounts:makeSheet(rows)}
   const key = 'a'.repeat(64)
-  const source=['Code','Files','Knowledge','Staff'].map(name=>fs.readFileSync(`workspace/${name}.gs`,'utf8')).join('\n').replace('REPLACE_WITH_SHA256_OF_SERVER_KEY',createHash('sha256').update(key).digest('hex'))
+  const source=['Code','Files','Knowledge','Staff','Work'].map(name=>fs.readFileSync(`workspace/${name}.gs`,'utf8')).join('\n').replace('REPLACE_WITH_SHA256_OF_SERVER_KEY',createHash('sha256').update(key).digest('hex'))
   const ctx=vm.createContext({
     Date:class extends Date {static now(){return now}},
     ContentService:{createTextOutput:value=>({setMimeType:()=>JSON.parse(value)}),MimeType:{}},

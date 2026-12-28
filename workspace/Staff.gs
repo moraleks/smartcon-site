@@ -3,11 +3,12 @@
 // spreadsheet shows no employee data, and one folder per employee. Nothing is shared.
 // An account belongs to an employee when its verified email is on an active card.
 const STAFF_COLUMNS = ['ID','Email','Name','Phone','Position','Start date','Status','Drive folder','Created (UTC)','Updated (UTC)','Invited (UTC)']
-const PAPER_COLUMNS = ['ID','Employee','Kind','Valid until','Name','Type','Size','Uploaded (UTC)','Status','Drive file']
+const PAPER_COLUMNS = ['ID','Employee','Kind','Valid until','Name','Type','Size','Uploaded (UTC)','Status','Drive file','Task']
 const HISTORY_COLUMNS = ['Time (UTC)','Account','Action','Employee','Details']
 const STAFF_COUNT = 300
 const PAPER_COUNT = 200 // documents per employee
 const PAPER_LIMIT = 1024 * MB // per employee
+const COMPANY = 'company' // documents for everyone
 
 const staffRoot_ = () => keptFolder_('drive-staff-root','Smartcon - თანამშრომლები')
 const staffFolder_ = s => keptFolder_('drive-staff-' + s[0],s[2],staffRoot_())
@@ -41,12 +42,17 @@ function staff_(q, now, values, trusted, trust) {
     return {ok:true}
   }
   if (!trusted) return {error:'confirm'}
+  if (q.action === 'staffChat') {
+    const book = store.getProperty('staff-book')
+    const fresh = book && !(Number(store.getProperty('staff-chat') || 0) <= q.since)
+    return {ok:true,messages:fresh ? messages_(book,admin ? OFFICE : own,q.since) : []}
+  }
 
   const stamp = new Date(now).toISOString()
   const book = staffBook_()
   const cards = table_('Employees',STAFF_COLUMNS,book)
   const papers = table_('Documents',PAPER_COLUMNS,book)
-  const paper = p => ({id:p[0],staff:p[1],kind:p[2],until:p[3],name:p[4],size:Number(p[6]),time:p[7]})
+  const paper = p => ({id:p[0],staff:p[1],kind:p[2],until:p[3],name:p[4],size:Number(p[6]),time:p[7],task:p[10]})
   const ready = papers.rows.filter(({values:p}) => p[8] === 'ready')
   const note = (action, staff, details = '') => {
     const history = table_('History',HISTORY_COLUMNS,book)
@@ -55,12 +61,18 @@ function staff_(q, now, values, trusted, trust) {
   const card = s => ({id:s[0],email:s[1],name:s[2],phone:s[3],position:s[4],started:s[5],status:s[6],updated:s[9],
     documents:ready.filter(({values:p}) => p[1] === s[0]).map(({values:p}) => paper(p))})
 
+  const listed = cards.rows.filter(({values:s}) => s[6] !== 'deleted')
+  const people = listed.map(({values:s}) => ({id:s[0],email:s[1],name:s[2],position:s[4],status:s[6]}))
+  const company = () => ready.filter(({values:p}) => p[1] === COMPANY).map(({values:p}) => paper(p))
   if (q.action === 'staffMe') {
-    const found = cards.rows.find(({values:s}) => s[0] === own && s[6] === 'active')
-    return found ? {ok:true,employee:card(found.values)} : {error:'missing'}
+    const found = listed.find(({values:s}) => s[0] === own && s[6] === 'active')
+    if (!found) return {error:'missing'}
+    // Colleagues are listed for the chat, without their contact details.
+    return {ok:true,account,employee:card(found.values),company:company(),...workLists_(book,own),
+      people:people.map(({id,name,position,status}) => ({id,name,position,status}))}
   }
   if (q.action === 'staffRead') {
-    const found = ready.find(({values:p}) => p[0] === q.file && (admin || p[1] === own))
+    const found = ready.find(({values:p}) => p[0] === q.file && (admin || p[1] === own || p[1] === COMPANY))
     if (!found) return {error:'missing'}
     const p = found.values
     if (!(Number.isSafeInteger(q.from) && q.from >= 0 && q.from < Number(p[6]))) return {error:'invalid'}
@@ -68,17 +80,20 @@ function staff_(q, now, values, trusted, trust) {
     return {ok:true,name:p[4],size:Number(p[6]),drive:{read:p[9],from:q.from}}
   }
 
-  if (!admin) return {error:'admin'}
-  const listed = cards.rows.filter(({values:s}) => s[6] !== 'deleted')
   if (q.action === 'staffAll') {
+    if (!admin) return {error:'admin'}
     const sheet = SpreadsheetApp.openById(BOOK).getSheetByName('Accounts')
     const registered = new Set(sheet.getRange(2,1,sheet.getLastRow() - 1,1).getValues().map(([address]) => address))
-    return {ok:true,account,employees:listed.map(({values:s}) => ({...card(s),invited:s[10],registered:registered.has(s[1])}))}
+    return {ok:true,account,company:company(),...workLists_(book,''),people,
+      employees:listed.map(({values:s}) => ({...card(s),invited:s[10],registered:registered.has(s[1])}))}
   }
   // Everything below changes something, so the page must belong to the signed-in account.
   if (q.account !== account) return {error:'session'}
+  // Employees may add photos and files to the report of a task they have accepted, and take them back until it is sent.
+  const openTask = id => !!id && workTable_('Tasks',book).items.some(({item}) => item.id === id && item.staff === own && ['accepted','returned'].includes(item.status))
 
   if (q.action === 'staffSave') {
+    if (!admin) return {error:'admin'}
     const old = listed.find(({values:s}) => s[0] === q.staff)
     // Another window may have changed the card since this page loaded it.
     if (q.staff && (!old || old.values[9] !== q.updated)) return {error:'stale'}
@@ -103,8 +118,10 @@ function staff_(q, now, values, trusted, trust) {
     const found = papers.rows.find(({values:p}) => p[0] === q.file)
     if (!found) return {error:'missing'}
     const p = found.values
+    if (!admin && p[1] !== own) return {error:'missing'}
     if (q.action === 'staffDrop') {
       if (p[8] === 'deleted') return {error:'missing'}
+      if (!admin && p[8] === 'ready' && !openTask(p[10])) return {error:'admin'}
       if (p[8] === 'ready') {
         trash_(p[9])
         note('delete document',p[1],p[4])
@@ -127,7 +144,14 @@ function staff_(q, now, values, trusted, trust) {
     return {ok:true,file:paper(p)}
   }
 
-  const chosen = listed.find(({values:s}) => s[0] === q.staff)
+  if (!['staffInvite','staffDelete','staffStart'].includes(q.action)) {
+    const name = admin ? values[1] || 'ადმინისტრაცია' : people.find(p => p.id === own).name
+    return work_(q,now,{admin,own,name,stamp,book,people,note})
+  }
+  if (!admin && !(q.action === 'staffStart' && q.staff === own && q.kind === 'report' && openTask(q.task))) return {error:'admin'}
+  const chosen = q.staff === COMPANY && q.action === 'staffStart'
+    ? {values:[COMPANY,'','','','','','',keptFolder_('drive-staff-company','კომპანიის დოკუმენტები',staffRoot_())]}
+    : listed.find(({values:s}) => s[0] === q.staff)
   if (!chosen) return {error:'missing'}
   const s = chosen.values
   if (q.action === 'staffInvite') {
@@ -172,6 +196,6 @@ function staff_(q, now, values, trusted, trust) {
   if (held.length >= PAPER_COUNT || held.reduce((sum,{values:p}) => sum + Number(p[6]),0) + q.size > PAPER_LIMIT) return {error:'full'}
   const drive = Drive.Files.generateIds({count:1,space:'drive',type:'files'}).ids[0]
   const id = Utilities.getUuid()
-  papers.write(papers.next,[id,s[0],q.kind,q.until,q.name,q.type,q.size,stamp,'uploading',drive])
+  papers.write(papers.next,[id,s[0],q.kind,q.until,q.name,q.type,q.size,stamp,'uploading',drive,q.task || ''])
   return {ok:true,file:id,drive:{create:{id:drive,name:q.name,mimeType:q.type,parents:[s[7]]},size:q.size}}
 }

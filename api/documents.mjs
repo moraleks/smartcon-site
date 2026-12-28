@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'node:crypto'
 import { workspace, errors, origins, cookie } from './account.mjs'
-import { employee, kinds, date } from '../lib/staff.mjs'
+import { employee, kinds, date, changes } from '../lib/staff.mjs'
 
 // Vercel accepts request bodies up to 4.5 MB, and Drive wants pieces in multiples of 256 KB.
 export const CHUNK = 4 * 1024 * 1024
@@ -112,7 +112,7 @@ export function handler(call, key, send = fetch) {
       }
 
       const body = req.body
-      if (!/^application\/json(?:;|$)/i.test(type) || !body || typeof body !== 'object' || JSON.stringify(body).length > 4096) return fail('invalid')
+      if (!/^application\/json(?:;|$)/i.test(type) || !body || typeof body !== 'object' || JSON.stringify(body).length > (String(body.action).startsWith('staff') ? 16000 : 4096)) return fail('invalid')
       const {action,account,project,file,staff} = body
       const lists = {list:'docList',all:'docAll',staffMe:'staffMe',staffAll:'staffAll'}
       if (Object.hasOwn(lists,action)) {
@@ -121,6 +121,13 @@ export function handler(call, key, send = fetch) {
         if (result.ok !== true) throw Error()
         const {ok,...data} = result
         return reply(200,data)
+      }
+      if (action === 'staffChat') {
+        if (!Number.isSafeInteger(body.since) || body.since < 0) return fail('invalid')
+        const result = await ask(action,{since:body.since})
+        if (result.error) return fail(result.error)
+        if (result.ok !== true) throw Error()
+        return reply(200,{messages:result.messages})
       }
       if (typeof account !== 'string') return fail('invalid')
       if (project !== undefined && !uuid.test(project)) return fail('invalid')
@@ -135,13 +142,23 @@ export function handler(call, key, send = fetch) {
         if (!name || (action === 'renameProject') !== !!project) return fail('invalid')
         return await run(project ? 'docRenameProject' : 'docAddProject',{name,project})
       }
-      if (staff !== undefined && !uuid.test(staff)) return fail('invalid')
+      if (staff !== undefined && !uuid.test(staff) && !(action === 'staffStart' && staff === 'company')) return fail('invalid')
       const answer = async (name, data) => {
         const result = await ask(name,{account,...data})
         if (result.error) return fail(result.error)
         if (result.ok !== true) throw Error()
         const {ok,...rest} = result
         return reply(200,rest)
+      }
+      if (action === 'staffSay') {
+        const text = typeof body.text === 'string' && body.text.length <= 2000 ? body.text.trim() : ''
+        if (!text || !(['all','office'].includes(body.to) || uuid.test(body.to))) return fail('invalid')
+        return await answer(action,{to:body.to,text})
+      }
+      if (Object.hasOwn(changes,action)) {
+        const {id,updated} = body, data = changes[action](body.data)
+        if (!data || (id !== undefined && (!uuid.test(id) || typeof updated !== 'string'))) return fail('invalid')
+        return await answer(action,{id,updated,data})
       }
       if (action === 'staffSave') {
         const card = employee(body,label)
@@ -153,12 +170,12 @@ export function handler(call, key, send = fetch) {
       if (action === 'staffDrop' && uuid.test(file)) return await answer(action,{file})
       if (action === 'deleteProject' && project) return await run('docDeleteProject',{project})
       if (action === 'deleteFile' && uuid.test(file)) return await run('docDelete',{file})
-      if (action === 'staffStart' ? !staff || !kinds.includes(body.kind) || !date(body.until) : action !== 'start' || !project) return fail('invalid')
+      if (action === 'staffStart' ? !staff || !kinds.includes(body.kind) || !date(body.until) || (body.task !== undefined && !uuid.test(body.task)) : action !== 'start' || !project) return fail('invalid')
       const name = label(body.name,150), size = body.size
       if (!name || !Number.isSafeInteger(size) || size < 1) return fail('invalid')
       if (!kind(name)) return fail('type')
       const result = await ask(action === 'staffStart' ? action : 'docStart',
-        {account,...action === 'staffStart' ? {staff,kind:body.kind,until:body.until} : {project},name,size,type:kind(name)[0]})
+        {account,...action === 'staffStart' ? {staff,kind:body.kind,until:body.until,task:body.task} : {project},name,size,type:kind(name)[0]})
       if (result.error) return fail(result.error)
       if (result.ok !== true || !/^https:\/\/www\.googleapis\.com\/upload\/drive\/v3\/files\?/.test(result.upload)) throw Error()
       return reply(200,{file:result.file,chunk:CHUNK,

@@ -3,7 +3,7 @@ import {pricesPage, forgetPrices} from './prices.js'
 import {knowledgePage, forgetKnowledge} from './knowledge.js'
 import {documentsPage, customerFilesPage, forgetDocuments} from './documents.js'
 import {forgetResults, setMember, takeReopened} from './results.js'
-import {staffPage, workPage, forgetStaff} from './staff.js'
+import {workPage, workSections, forgetWork} from './work.js'
 import {coldroomHtml, startColdroom} from './coldroom-detail.js'
 import {solarHtml, startSolar} from './solar-detail.js'
 const en = document.documentElement.lang === 'en'
@@ -102,7 +102,14 @@ const icons = {
   prices:'M4 4h9l7 7-9 9-7-7ZM8 8h0',
   knowledge:'M12 6c-2-2-5-2-9-2v14c4 0 7 0 9 2 2-2 5-2 9-2V4c-4 0-7 0-9 2ZM12 6v14',
   work:'M4 7h16v13H4zM9 7V4h6v3M8 13l3 3 5-5',
-  staff:'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM2.5 20v-1a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v1M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5a5 5 0 0 1 3.5 4.5v1',
+  people:'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM2.5 20v-1a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v1M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5a5 5 0 0 1 3.5 4.5v1',
+  docs:'M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h7',
+  projects:'M3 21h18M5 21V8l7-5 7 5v13M9 21v-5h6v5M9 11h1m4 0h1',
+  tasks:'M5 4h14v17H5zM9 4V2h6v2M8.5 13l2.5 2.5 4.5-5',
+  calendar:'M4 5h16v16H4zM4 10h16M8 2v5M16 2v5',
+  materials:'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',
+  pay:'M3 6h18v13H3zM3 10h18M7 15h4',
+  team:'M4 4h16v12H11l-5 4v-4H4zM8 9h8M8 12h5',
   logout:'M10 4H4v16h6M9 12h12m-4-4 4 4-4 4'
 }
 // Add a section here and in home() when it is ready. The menu lists only what works.
@@ -113,18 +120,36 @@ const sections = [
   ['documents',t('ჩემი დოკუმენტები','My documents')],
   ['profile',t('ჩემი პროფილი','My profile')]
 ]
-const workSection = ['work',t('ჩემი სამუშაო','My work')]
-const adminSections = [['staff',t('თანამშრომლები','Employees')],['prices',t('ფასები','Prices')],['knowledge',t('ცოდნის ბაზა','Knowledge base')],['files',t('კლიენტების დოკუმენტები','Customer documents')]]
+const adminSections = [['prices',t('ფასები','Prices')],['knowledge',t('ცოდნის ბაზა','Knowledge base')],['files',t('კლიენტების დოკუმენტები','Customer documents')]]
+const workName = () => member.admin ? t('კომპანიის მართვა','Company') : t('ჩემი სამუშაო','My work')
+// The open work section, or nothing on the customer's pages. An employee starts at work.
+function workHash() {
+  if (!(member.staff || member.admin)) return
+  if (member.admin && location.hash === '#staff') return 'people'
+  if (!/^#work(-|$)/.test(location.hash) && (member.admin || !['','#chat'].includes(location.hash))) return
+  const all = workSections(member.admin).map(([id]) => id), id = location.hash.slice(6)
+  return all.includes(id) ? id : all[0]
+}
+// Work and the customer's cabinet have different menus. The chat button is the same in both.
+function fillMenu(work) {
+  if ($('menu').dataset.work === String(work)) return
+  $('menu').dataset.work = work
+  $('menu').querySelectorAll('a').forEach(link => link.remove())
+  const link = (id, label, name = id) => `<a href="#${id}">${icon(icons[name])}<span>${label}</span><b class="badge" hidden></b></a>`
+  if (work) $('ask').insertAdjacentHTML('beforebegin',workSections(member.admin).map(([id,label]) => link('work-'+id,label,id === 'chat' ? 'team' : id)).join(''))
+  else $('ask').insertAdjacentHTML('afterend',(member.staff || member.admin ? link('work',workName()) : '')
+    +[...sections,...member.admin ? adminSections : []].map(([id,label]) => link(id,label)).join(''))
+}
 function enterCabinet() {
   if (!$('menu')) {
     document.body.classList.add('cabinet')
     document.querySelector('main > section').insertAdjacentHTML('beforebegin',`<h1 id="greeting"></h1>
       <nav id="menu" aria-label="${t('კაბინეტის მენიუ','Account menu')}">
-      <button id="ask" aria-expanded="false">${icon(icons.chat)}SmartAI</button>
-      ${[...member.staff ? [workSection] : [],...sections,...member.admin ? adminSections : []].map(([id,label]) => `<a href="#${id}">${icon(icons[id])}${label}</a>`).join('')}</nav>`)
+      <button id="ask" aria-expanded="false">${icon(icons.chat)}SmartAI</button></nav>`)
     document.querySelector('header .account-link').insertAdjacentHTML('afterend',`<div id="account">
       <button class="account-link" id="account-toggle" aria-controls="account-menu" aria-expanded="false" aria-label="${t('ჩემი ანგარიში','My account')}">${icon(icons.profile)}</button>
-      <div id="account-menu" hidden><a href="#profile">${icon(icons.profile)}${t('ჩემი პროფილი','My profile')}</a>
+      <div id="account-menu" hidden>${member.staff || member.admin ? `<a href="#work">${icon(icons.work)}${workName()}</a>
+      <a href="#overview">${icon(icons.overview)}${t('მომხმარებლის კაბინეტი','Customer account')}</a>` : ''}<a href="#profile">${icon(icons.profile)}${t('ჩემი პროფილი','My profile')}</a>
       <button id="logout">${icon(icons.logout)}${t('გასვლა','Sign out')}</button></div></div>`)
     $('account-toggle').onclick = () => accountMenu($('account-menu').hidden)
     $('account-menu').onclick = () => accountMenu(false)
@@ -147,7 +172,7 @@ function leaveCabinet() {
   forgetKnowledge()
   forgetDocuments()
   forgetResults()
-  forgetStaff()
+  forgetWork()
   closeChat()
   document.body.classList.remove('cabinet','chat-open')
   for (const id of ['greeting','menu','account','dock','fab']) $(id)?.remove()
@@ -164,7 +189,13 @@ function home(user) {
   if (!member) return phoneNumber(user)
   setMember(member.id)
   enterCabinet()
-  if (location.hash === '#coldroom') coldroomPage()
+  const work = workHash()
+  fillMenu(!!work)
+  if (work) {
+    workPage(render, request, message, start, user, work)
+    current('work-'+work)
+  }
+  else if (location.hash === '#coldroom') coldroomPage()
   else if (location.hash === '#solar') solarPage()
   else if (location.hash === '#profile') profile(user)
   else if (location.hash === '#prices' && user.admin) {
@@ -174,14 +205,6 @@ function home(user) {
   else if (location.hash === '#knowledge' && user.admin) {
     knowledgePage(render, request, message)
     current('knowledge')
-  }
-  else if (location.hash === '#staff' && user.admin) {
-    staffPage(render, request, message, start, user)
-    current('staff')
-  }
-  else if (location.hash === '#work' && user.staff) {
-    workPage(render, request, message, start, user)
-    current('work')
   }
   else if (location.hash === '#documents') {
     documentsPage(render, message, start)
