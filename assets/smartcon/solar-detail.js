@@ -164,7 +164,14 @@ export function startSolar(estimate, signedOut, saved) {
     if (id === 'place') delete own.tilt
     if (id === 'user') delete own.profile
     if (id === 'cover') delete own.kw
-    if (derived.includes(id)) own[id] = event.target.value.trim() !== ''
+    if (derived.includes(id)) own[id] = true
+    update()
+  })
+  // An emptied field gets its suggested value back only after the visitor leaves it, so that a new number can be typed.
+  form.addEventListener('focusout', event => {
+    const id = event.target.id.slice(2)
+    if (!derived.includes(id) || event.target.value.trim()) return
+    delete own[id]
     update()
   })
   form.onsubmit = event => event.preventDefault()
