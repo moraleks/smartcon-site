@@ -1,13 +1,14 @@
 // Projects, tasks, materials, pay and messages of the employees. Used by Staff.gs, in the same spreadsheet.
 const WORK_COLUMNS = {
-  Projects:['ID','Name','Description','Address','Start','End','Status','Stages (JSON)','Members (JSON)','Updated (UTC)','Order days before installation','Planned materials (JSON)'],
+  Projects:['ID','Name','Description','Address','Start','End','Status','Stages (JSON)','Members (JSON)','Updated (UTC)','Order days before installation','Planned materials (JSON)',
+    'Site lead','Coordinates','Work from','Work until','Work days (1 is Monday)','Attendance since'],
   Tasks:['ID','Project','Employee','Title','Details','Start','Due','Pay','Status','Comment','Report','Hours','Reported (UTC)','Updated (UTC)'],
   Materials:['ID','Employee','Project','Planned material','Material','Quantity','Unit','Installation','Deliver on','Deliver at','Address','Order by','Status','Comment','Requested (UTC)','Received (UTC)','Updated (UTC)'],
   Pay:['ID','Employee','Kind','Amount','Date','Status','Note','Task','Updated (UTC)'],
   Messages:['ID','Time (ms)','From','Name','To','Text']
 }
 const WORK_KEYS = {
-  Projects:['id','name','text','address','start','end','status','stages','members','updated','lead','plan'],
+  Projects:['id','name','text','address','start','end','status','stages','members','updated','lead','plan','head','place','from','to','days','since'],
   Tasks:['id','project','staff','title','text','start','due','pay','status','comment','report','hours','reported','updated'],
   Materials:['id','staff','project','plan','text','amount','unit','install','until','hour','address','order','status','comment','time','received','updated'],
   Pay:['id','staff','kind','amount','date','status','note','task','updated']
@@ -116,8 +117,10 @@ function work_(q, now, {admin,own,role,name,stamp,book,people,note,suppliers}) {
   const allowed = admin || (q.action === 'staffMaterial' && role === 'supplier') || (q.action === 'staffPay' && role === 'accountant')
   if (!allowed) return {error:'admin'}
   if (q.action === 'staffProject') {
-    if (data.members.some(id => !people.some(p => p.id === id))) return {error:'invalid'}
-    return save(data)
+    if (data.members.some(id => !people.some(p => p.id === id)) || (data.head && !data.members.includes(data.head))) return {error:'invalid'}
+    // Days before the working hours were entered are never shown as unmarked.
+    const since = !data.from ? '' : old && old.item.from && old.item.since || local_(now).slice(0,10)
+    return save({...data,since})
   }
   if (q.action === 'staffTask') {
     // Approved work has already been counted in the pay.

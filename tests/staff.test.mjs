@@ -173,7 +173,7 @@ async function team() {
   const admin = join('owner@example.com',{role:'admin'}), nino = join('nino@example.com'), gio = join('gio@example.com')
   nino.id = (await hire(admin,nino)).id
   gio.id = (await hire(admin,gio,{name:'გიორგი ბერიძე'})).id
-  const project = {name:'ოფისი',text:'აღწერა',address:'თბილისი',start:'2026-12-01',end:'2027-02-01',status:'active',stages:[{name:'მონტაჟი',until:'2027-01-10',done:false}],members:[nino.id,gio.id],lead:'2',plan:[{id:crypto.randomUUID(),name:'კაბელი',amount:'100',unit:'მეტრი',date:'2027-01-10'}]}
+  const project = {name:'ოფისი',text:'აღწერა',address:'თბილისი',start:'2026-12-01',end:'2027-02-01',status:'active',stages:[{name:'მონტაჟი',until:'2027-01-10',done:false}],members:[nino.id,gio.id],lead:'2',head:'',place:'',from:'',to:'',days:'12345',plan:[{id:crypto.randomUUID(),name:'კაბელი',amount:'100',unit:'მეტრი',date:'2027-01-10'}]}
   const act = async (who, action, item, data) => space.post(who,{action,...item ? {id:item.id,updated:item.updated} : {},data})
   const made = async (...args) => {
     const result = await act(...args)
@@ -413,4 +413,101 @@ test('the administrator\'s own cabinet lists names and positions, without an ema
   // The full cards still answer only on the employees' address, after the code.
   assert.equal((await post(admin,{action:'staffAll'},'smartcon.ge')).status,403)
   assert.equal((await post(admin,{action:'staffAll'})).value.error,'confirm')
+})
+
+test('attendance: marks with place, phone and photo, and a forgotten mark is never an absence',async() => {
+  const {join,post,hire,card,get,staff,drive,mail,tick,advance,pending} = fixture()
+  const admin = join('owner@example.com',{role:'admin'}), a = join('nino@example.com'), b = join('gio@example.com'), c = join('ana@example.com')
+  const nino = await hire(admin,a), gio = await hire(admin,b,{name:'გიო'}), ana = await hire(admin,c,{name:'ანა'})
+  const made = await post(admin,{action:'staffProject',data:{name:'ოფისი',text:'',address:'თბილისი',start:'2026-12-01',end:'',status:'active',stages:[],plan:[],lead:'2',
+    members:[nino.id,gio.id],head:gio.id,place:'41.7151,44.8271',from:'09:00',to:'18:00',days:'12345'}})
+  assert.equal(made.status,200)
+  const project = made.value.item.id, phone = crypto.randomUUID(), other = crypto.randomUUID()
+  const jpeg = Buffer.concat([Buffer.from([255,216,255]),randomBytes(3000)])
+  const mark = (who, data, photo = jpeg, id = crypto.randomUUID()) => post(who,{action:'staffMark',id,photo:photo ? photo.toString('base64') : '',data:{project,...data}})
+  const here = {lat:41.7152,lng:44.8272,accuracy:12,device:phone}
+  // Nothing is recorded before the employee has read the notice.
+  assert.equal((await mark(a,{kind:'in',...here})).status,400)
+  for (const who of [a,b]) assert.ok((await mark(who,{kind:'notice'},null)).value.noticed)
+  assert.equal((await mark(c,{kind:'notice'},null)).status,200)
+  assert.equal((await mark(c,{kind:'in',...here})).status,404) // not on the project
+
+  // 28 December 2026 is a Monday. The clock starts at 04:00 in Tbilisi.
+  tick()
+  assert.equal(mail.length,0)
+  advance(5.3 * 3600000) // 09:18
+  tick()
+  tick()
+  assert.deepEqual(mail.map(m => m.to).sort(),['gio@example.com','nino@example.com']) // once each
+  const id = crypto.randomUUID()
+  const came = (await mark(a,{kind:'in',...here},jpeg,id)).value.item
+  assert.deepEqual([came.day,came.flags,came.photo,Number(came.distance) < 20],['2026-12-28','',true,true])
+  assert.equal(came.time.slice(11,16),'05:18') // the server's clock
+  // A repeated request adds nothing, a second arrival is refused.
+  assert.equal((await mark(a,{kind:'in',...here},jpeg,id)).value.item.id,id)
+  assert.equal((await mark(a,{kind:'in',...here})).status,409)
+  const far = (await mark(b,{kind:'in',lat:41.73,lng:44.8271,accuracy:20,device:phone},null)).value.item
+  assert.deepEqual(far.flags.split(' ').sort(),['far','nophoto','shared'])
+
+  // Photos: the employee and the administrators.
+  const photo = (who, mark = id) => get(who,mark+'&month=2026-12','mark')
+  assert.ok((await photo(a)).bytes.equals(jpeg))
+  assert.ok((await photo(admin)).bytes.equals(jpeg))
+  assert.equal((await photo(b)).status,404)
+
+  // The unexpected check comes by email and is answered once.
+  mail.length = 0
+  for (let i = 0; i < 50; i++) { advance(600000); tick() } // until 17:38
+  const asked = (await post(a,{action:'staffMe'})).value.days.marks.filter(m => m.kind === 'ask' && m.staff === nino.id)
+  assert.ok(asked.length >= 1 && asked.length <= 2)
+  assert.equal(mail.filter(m => m.to === 'nino@example.com' && m.subject.includes('შემოწმება')).length,asked.length)
+  assert.equal((await mark(a,{kind:'check',answers:asked[0].id,...here,device:other})).value.item.flags,'newphone')
+  assert.equal((await mark(a,{kind:'check',answers:asked[0].id,...here})).status,409)
+  assert.equal((await mark(a,{kind:'start',note:'კაბელი',...here},null)).status,200)
+
+  // Forgetting to leave brings a reminder, and the time can be added with a reason.
+  mail.length = 0
+  for (let i = 0; i < 7; i++) { advance(600000); tick() } // until 18:48
+  assert.equal(mail.filter(m => m.to === 'nino@example.com').length,1)
+  assert.equal((await mark(a,{kind:'out',stated:'18:05',day:'2026-12-28',note:''},null)).status,400)
+  assert.equal((await mark(a,{kind:'out',stated:'23:05',day:'2026-12-28',note:'დამავიწყდა'},null)).status,400) // still ahead
+  const left = (await mark(a,{kind:'out',stated:'18:05',day:'2026-12-28',note:'დამავიწყდა'},null)).value.item
+  assert.deepEqual([left.flags,left.stated],['late','18:05'])
+
+  // The lead sees the times, not the places, and confirms others but not themselves.
+  const seen = (await post(b,{action:'staffDays',month:'2026-12'})).value.marks.filter(m => m.staff === nino.id)
+  assert.ok(seen.length && seen.every(m => !('lat' in m) && !m.photo && !('device' in m)))
+  const verdict = (who, staff, kind, day = '2026-12-28') => post(who,{action:'staffVerdict',data:{staff,project,day,kind,note:''}})
+  assert.equal((await verdict(b,nino.id,'present')).value.item.by,gio.id)
+  assert.equal((await verdict(b,gio.id,'present')).status,403)
+  assert.equal((await verdict(a,gio.id,'absent')).status,403)
+  assert.equal((await verdict(admin,gio.id,'absent','2026-12-30')).status,400)
+  assert.equal((await verdict(admin,gio.id,'leave','2026-12-30')).status,200)
+  // Other employees see only their own days.
+  assert.ok((await post(a,{action:'staffDays',month:'2026-12'})).value.marks.every(m => m.staff === nino.id))
+  assert.deepEqual((await post(c,{action:'staffDays',month:'2026-12'})).value.marks,[])
+  // No row anywhere calls a missing mark an absence.
+  assert.ok(!staff['დასწრება 2026-12'].some(row => row[4] === 'absent'))
+  // Leave stops the reminders, and nothing is sent on a public holiday.
+  mail.length = 0
+  advance(39 * 3600000) // 30 December, 09:48
+  tick()
+  assert.deepEqual(mail.map(m => m.to),['nino@example.com'])
+  advance(48 * 3600000) // 1 January
+  tick()
+  assert.equal(mail.length,1)
+})
+
+test('a photo that does not arrive leaves the mark in place',async() => {
+  const {join,post,hire,pending} = fixture()
+  const admin = join('owner@example.com',{role:'admin'}), a = join('nino@example.com'), nino = await hire(admin,a)
+  const project = (await post(admin,{action:'staffProject',data:{name:'ოფისი',text:'',address:'',start:'',end:'',status:'active',stages:[],plan:[],lead:'2',members:[nino.id],head:'',place:'',from:'',to:'',days:''}})).value.item.id
+  const send = (data, photo) => post(a,{action:'staffMark',id:crypto.randomUUID(),photo,data:{project,...data}})
+  await send({kind:'notice'},'')
+  assert.equal((await send({kind:'in',device:crypto.randomUUID()},Buffer.from('GIF89a').toString('base64'))).status,400)
+  const set = pending.set
+  pending.set = () => pending // Drive loses the upload
+  const {item} = (await send({kind:'in',device:crypto.randomUUID()},Buffer.from([255,216,255,1,2]).toString('base64'))).value
+  pending.set = set
+  assert.deepEqual([item.flags,item.photo],['nolocation nophoto',false])
 })

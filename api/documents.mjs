@@ -24,6 +24,8 @@ const types = {
 const extension = name => name.toLowerCase().match(/\.([a-z]+)$/)?.[1]
 const kind = name => Object.hasOwn(types,extension(name) || '') ? types[extension(name)] : null
 const uuid = /^[a-f0-9-]{36}$/
+const monthly = /^20\d\d-(0[1-9]|1[0-2])$/
+const PHOTO = 500000 // bytes, taken and reduced by the page
 // Control and direction marks could disguise a name, for example its extension.
 const label = (value, max) => typeof value === 'string' && value.trim() && value.length <= max &&
   !/[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069/\\]/.test(value) ? value.trim() : ''
@@ -61,6 +63,18 @@ export function handler(call, key, send = fetch) {
 
       if (req.method === 'GET') {
         const query = new URL(req.url,'https://smartcon.ge').searchParams
+        // A photo of an attendance mark. It was checked to be a JPEG, so the page may show it.
+        const mark = query.get('mark')
+        if (mark) {
+          if (!uuid.test(mark) || !monthly.test(query.get('month')) || !staffHost(req.headers.host)) return fail('invalid')
+          const photo = await ask('staffPhoto',{file:mark,month:query.get('month')})
+          if (photo.error) return fail(photo.error)
+          if (photo.ok !== true || !photo.data) throw Error()
+          res.setHeader('Content-Type','image/jpeg')
+          res.setHeader('X-Content-Type-Options','nosniff')
+          res.write(Buffer.from(photo.data,'base64'))
+          return res.end()
+        }
         // An employee's document has its own storage and permissions.
         const staff = query.get('staff'), file = staff || query.get('id')
         if (!uuid.test(file) || (staff && !staffHost(req.headers.host))) return fail('invalid')
@@ -112,7 +126,7 @@ export function handler(call, key, send = fetch) {
       }
 
       const body = req.body
-      if (!/^application\/json(?:;|$)/i.test(type) || !body || typeof body !== 'object' || JSON.stringify(body).length > (String(body.action).startsWith('staff') ? 24000 : 4096)) return fail('invalid')
+      if (!/^application\/json(?:;|$)/i.test(type) || !body || typeof body !== 'object' || JSON.stringify(body).length > (body.action === 'staffMark' ? 700000 : String(body.action).startsWith('staff') ? 24000 : 4096)) return fail('invalid')
       const {action,account,project,file,staff} = body
       if (String(action).startsWith('staff') && !staffHost(req.headers.host)) return reply(403,{error:'invalid'})
       const lists = {list:'docList',all:'docAll',staffMe:'staffMe',staffAll:'staffAll',team:'staffNames'}
@@ -130,6 +144,14 @@ export function handler(call, key, send = fetch) {
         if (result.error) return fail(result.error)
         if (result.ok !== true) throw Error()
         return reply(200,{messages:result.messages})
+      }
+      if (action === 'staffDays') {
+        if (!monthly.test(body.month) || (staff !== undefined && !uuid.test(staff))) return fail('invalid')
+        const result = await ask(action,{month:body.month,staff})
+        if (result.error) return fail(result.error)
+        if (result.ok !== true) throw Error()
+        const {ok,...data} = result
+        return reply(200,data)
       }
       if (typeof account !== 'string') return fail('invalid')
       if (project !== undefined && !uuid.test(project)) return fail('invalid')
@@ -156,6 +178,22 @@ export function handler(call, key, send = fetch) {
         const text = typeof body.text === 'string' && body.text.length <= 2000 ? body.text.trim() : ''
         if (!text || !(['all','office'].includes(body.to) || uuid.test(body.to))) return fail('invalid')
         return await answer(action,{to:body.to,text})
+      }
+      if (action === 'staffMark') {
+        const data = changes.staffMark(body.data), id = body.id
+        const photo = typeof body.photo === 'string' ? Buffer.from(body.photo,'base64') : Buffer.alloc(0)
+        if (!data || !uuid.test(id) || photo.length > PHOTO || (photo.length && !types.jpg[1](photo))) return fail('invalid')
+        const result = await ask(action,{account,id,data,size:photo.length})
+        if (result.error) return fail(result.error)
+        if (result.ok !== true) throw Error()
+        let {item} = result
+        if (result.upload) {
+          // The mark counts from the moment it is saved. A photo that gets lost on the way is only noted.
+          const sent = /^https:\/\/www\.googleapis\.com\/upload\/drive\/v3\/files\?/.test(result.upload) && await send(result.upload,{method:'PUT',redirect:'manual',signal:AbortSignal.timeout(20000),
+            headers:{'Content-Range':`bytes 0-${photo.length - 1}/${photo.length}`},body:photo}).catch(() => null)
+          if (!sent || ![200,201].includes(sent.status)) item = (await ask('staffPhotoLost',{account,id,month:item.day.slice(0,7)})).item || item
+        }
+        return reply(200,{item,noticed:result.noticed})
       }
       if (Object.hasOwn(changes,action)) {
         const {id,updated} = body, data = changes[action](body.data)

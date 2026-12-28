@@ -55,7 +55,7 @@ export function workspace() {
     }}
   })
   // One context keeps the shared constants visible in both files, as in Apps Script.
-  vm.runInContext([code,...['Files','Results','Staff','Work'].map(name => fs.readFileSync(`workspace/${name}.gs`,'utf8'))].join('\n'),ctx)
+  vm.runInContext([code,...['Files','Results','Staff','Work','Attendance'].map(name => fs.readFileSync(`workspace/${name}.gs`,'utf8'))].join('\n'),ctx)
   // Drive's resumable upload endpoint.
   async function send(address,{headers,body}) {
     const item = pending.get(address)
@@ -68,5 +68,5 @@ export function workspace() {
     }
     return new Response(null,{status:308,headers:item.bytes.length ? {Range:'bytes=0-'+(item.bytes.length-1)} : {}})
   }
-  return {sheets,staff,mail,drive,pending,props,send,call:body => ctx.doPost({postData:{contents:JSON.stringify(body)}}),advance:ms => now += ms}
+  return {now:() => now,tick:() => ctx.attendanceTick(),sheets,staff,mail,drive,pending,props,send,call:body => ctx.doPost({postData:{contents:JSON.stringify(body)}}),advance:ms => now += ms}
 }

@@ -18,7 +18,9 @@ function table_(name, columns, id = BOOK) {
   const sheet = book.getSheetByName(name) || book.insertSheet(name)
   if (!sheet.getLastRow()) sheet.appendRow(columns)
   const count = sheet.getLastRow() - 1
-  const rows = count > 0 ? sheet.getRange(2,1,count,columns.length).getValues() : []
+  const [heads,...rows] = sheet.getRange(1,1,count + 1,columns.length).getValues()
+  // Columns were added since this tab was made.
+  if (heads[columns.length - 1] === '') sheet.getRange(1,1,1,columns.length).setValues([columns])
   return {
     rows:rows.map((values,i) => ({row:i + 2,values})),
     // Text format keeps names that begin with a formula marker literal.

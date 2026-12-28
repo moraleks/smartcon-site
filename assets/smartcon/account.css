@@ -433,3 +433,33 @@ body:has(.team-chat) #fab{display:none}
  #team td:last-child{color:var(--muted);font-size:13px}
  #team td.pending{color:#8a4300}
 }
+
+/* Attendance */
+.camera{width:min(480px,94vw);max-height:94dvh;margin:auto;padding:18px;border:0;border-radius:18px;overflow:auto}
+.camera::backdrop{background:#0a2137b3}
+.camera h3{margin:0 0 12px}
+.camera video{display:block;width:100%;aspect-ratio:3/4;max-height:52dvh;object-fit:cover;border-radius:12px;background:#0a2137}
+.camera p{margin:10px 0;font-size:14px}
+.camera .place{color:var(--muted)}
+.camera .btn{width:100%;min-height:54px}
+.camera div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 14px;margin-top:8px}
+.camera .text-button{min-height:44px}
+.today h3{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.today .ready-actions .btn{min-height:60px;font-size:18px}
+.asked{background:#fff0e0}
+.today .state,.crew .state{padding:4px 11px;border-radius:12px;background:#e8f1fc;color:#135cbb;font-weight:600;font-size:12px}
+.today .state.requested{background:#fff0e0;color:#8a4300}
+.today .state.approved{background:#e0f4ec;color:#08624c}
+.project .state.late{background:#fbe6e5;color:#a12722}
+.marks li{align-items:flex-start;flex-wrap:wrap}
+.marks li>b{flex:0 0 48px;font-variant-numeric:tabular-nums}
+.marks .doc-name>span{display:block}
+.marks .mark-links{display:flex;align-items:center;gap:14px}
+#staff .mark-links .text-button{display:inline-flex;align-items:center;min-height:32px;margin:0;padding:0}
+.mark-photo{flex:0 0 100%}
+.mark-photo img{display:block;width:100%;max-width:420px;border-radius:12px}
+.soon{color:#8a4300}
+.part{margin:26px 0 12px}
+.week{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:12px}
+.history .project{margin-top:10px}
+@media(max-width:480px){.today .ready-actions .btn{width:100%}.marks .doc-name{flex:1 1 60%}}
