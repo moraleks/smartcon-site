@@ -38,6 +38,7 @@ The older tools/build.py generator and assets/site.* belong to the previous desi
 ## Cold-room calculator
 
 - `assets/smartcon/coldroom.js` holds the heat-load calculation. The refrigeration service pages show an approximate capacity range from the room size and product. The detailed calculator at `/account#coldroom` (`coldroom-detail.js`) opens after sign-in and needs a phone number on the account.
+- The detailed calculator offers the owner's list of room temperatures: +5, 0, −2, −15, −18 and −20 °C. A product starts at the nearest one that is not warmer than it needs. A saved result with another temperature keeps it.
 - The gate is in the page: the formula itself is public client code. Keep prices out of these files.
 - A phone number is required after registration. It is stored unverified. Column J is empty until a verification step is added, and changing the number clears it. Deploy `workspace/Code.gs` before the site, because the older script rejects the `phone` action.
 - Cost estimate: signed-in accounts with a phone number can request one. `api/account.mjs` checks the inputs, reads the price list and returns item names, quantities and one rounded total (`lib/estimate.mjs`), never prices or percentages. Each account gets 30 estimates a day.

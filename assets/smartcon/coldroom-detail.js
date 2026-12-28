@@ -10,18 +10,22 @@ const t = (ka, english) => en ? english : ka
 const fmt = v => number(v,en)
 const w = words(en)
 const {kw, m, numbers} = w
-const derived = ['ti','tp','day','stock','mm','run']
+const derived = ['tp','day','stock','mm','run']
+// Room temperatures to choose from. A product starts at the nearest one that is not warmer than it needs.
+const temperatures = [5,0,-2,-15,-18,-20]
+const degrees = v => (v > 0 ? '+' : v < 0 ? '−' : '')+fmt(Math.abs(v))+' °C'
+const suited = prod => temperatures.find(v => v <= products[prod][2]) ?? temperatures.at(-1)
 const input = id => {
   const [,label,unit] = numbers.find(n => n[0] === id)
   return `<label>${label}, ${unit}<input id="c-${id}" inputmode="${id[0] === 't' ? 'text' : 'decimal'}" maxlength="10" autocomplete="off"></label>`
 }
-const select = (id, label, options) => `<label class="all">${label}<select id="c-${id}">${options.map(([v,text]) => `<option value="${v}">${text}</option>`).join('')}</select></label>`
+const select = (id, label, options, width = 'all') => `<label class="${width}">${label}<select id="c-${id}">${options.map(([v,text]) => `<option value="${v}">${text}</option>`).join('')}</select></label>`
 
 export const coldroomHtml = `<h2>${t('სამაცივრო საკნის დეტალური კალკულატორი','Detailed cold-room calculator')}</h2>
   <div class="calc-grid"><form id="coldroom" novalidate>
     <div class="fields three">${input('L')}${input('W')}${input('H')}</div>
     <div class="fields">${select('prod',w.product,Object.entries(products).map(([id,p]) => [id,p[en?1:0]]))}
-      ${input('ti')}${input('tp')}${input('day')}${input('stock')}
+      ${select('ti',numbers.find(n => n[0] === 'ti')[1],temperatures.map(v => [v,degrees(v)]),'half')}${input('tp')}${input('day')}${input('stock')}
       ${select('place',w.place,w.places)}
       ${select('door',w.door,w.doors)}</div>
     <details><summary>${t('დამატებითი მონაცემები','More settings')}</summary><div class="fields">
@@ -50,8 +54,9 @@ export function startColdroom(room = {}, estimate, signedOut, saved) {
   }
   function fill() {
     const size = {L:read('L'),W:read('W'),H:read('H')}
+    if (!own.ti) $('ti').value = suited($('prod').value)
     const given = id => own[id] && !Number.isNaN(read(id)) ? read(id) : undefined
-    const base = defaults({...size,prod:$('prod').value,ti:given('ti'),stock:given('stock')})
+    const base = defaults({...size,prod:$('prod').value,ti:read('ti'),stock:given('stock')})
     for (const id of derived) if (!own[id] && !Number.isNaN(base[id])) $(id).value = base[id]
   }
   function update() {
@@ -98,6 +103,7 @@ export function startColdroom(room = {}, estimate, signedOut, saved) {
   document.getElementById('coldroom').addEventListener('input', event => {
     const id = event.target.id.slice(2)
     if (id === 'prod') for (const key of ['ti','tp','mm','run']) delete own[key]
+    else if (id === 'ti') own.ti = true
     else if (derived.includes(id)) own[id] = event.target.value.trim() !== ''
     update()
   })
@@ -122,13 +128,15 @@ export function startColdroom(room = {}, estimate, signedOut, saved) {
   $('reset').onclick = () => reset()
   reset(room)
   if (saved) {
+    // Results saved before this list may have another temperature.
+    if (!temperatures.includes(saved.ti)) $('ti').add(new Option(degrees(saved.ti),saved.ti))
     for (const [id] of numbers) $(id).value = saved[id]
     $('prod').value = saved.prod
     $('place').value = saved.to+(saved.sun ? 's' : '')
     $('door').value = saved.door
     $('mm').value = saved.mm
     $('floor').value = saved.floor ? '1' : '0'
-    own = Object.fromEntries(derived.map(id => [id,true]))
+    own = Object.fromEntries(['ti',...derived].map(id => [id,true]))
     update()
   }
 }
