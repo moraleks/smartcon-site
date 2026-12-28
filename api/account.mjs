@@ -8,6 +8,7 @@ async function verifier(password, salt = randomBytes(16).toString('hex')) {
   return 'pbkdf2-sha256:600000:'+salt+':'+hash.toString('hex')
 }
 import { consult, prompt } from '../lib/consultant.mjs'
+import { note } from '../lib/knowledge.mjs'
 import { estimate, clean, defaults } from '../lib/estimate.mjs'
 import coldroom from '../assets/smartcon/coldroom.js'
 
@@ -114,7 +115,7 @@ export function handler(call, key, model = consult) {
         }
         let result = await call(data)
         if (action === 'ask' && result.ok === true && result.ticket) {
-          const {answer,cost} = await model(prompt(question.trim(),result.turns,payload.lang))
+          const {answer,cost} = await model(prompt(question.trim(),result.turns,payload.lang,result.notes))
           result = await call({...data,action:'finish',ticket:result.ticket,thread:result.thread,
             question:question.trim(),answer,cost})
         }
@@ -154,6 +155,17 @@ export function handler(call, key, model = consult) {
         if (action === 'prices') return reply(200,{items:list,version:result.version})
         // The price list stays here. The visitor gets item names, quantities and the total.
         return reply(200,{estimate:estimate(payload.room,list)})
+      }
+      if (['knowledge','knowledgeSave','knowledgeDelete'].includes(action)) {
+        if (!token) return reply(401,{error:'session'})
+        const item = action === 'knowledgeSave' ? note(payload) : {id:payload.id,updated:payload.updated}
+        if (!item || (action === 'knowledgeDelete' && (typeof item.id !== 'string' || typeof item.updated !== 'string'))) return invalid()
+        // The Workspace script checks the administrator role stored with the account.
+        const result = await call({...data,...item,session:digest('session:'+token)})
+        if (result.error) return reply(errors[result.error] || 503,{error:result.error})
+        if (result.ok !== true) throw Error()
+        res.setHeader('Set-Cookie', sessionCookie(token))
+        return reply(200,{items:result.items,item:result.item})
       }
       let next
       const passwordAction = ['passwordLogin','register','createPassword','resetPassword'].includes(action)
