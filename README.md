@@ -67,7 +67,7 @@ The older tools/build.py generator and assets/site.* belong to the previous desi
 
 - `assets/smartcon/account.js` draws the left menu, the content and the chat after sign-in. To add a section, extend `sections` and the routes in `home()`. List only sections that work.
 - Account pages carry their own copy of the public header. When the main menu changes, update `account/index.html` and `en/account/index.html` too.
-- Routes are `#overview`, `#coldroom`, `#solar`, `#documents`, `#profile` and `#chat`, plus `#prices`, `#knowledge` and `#files` for administrators. A signed-in visitor without a phone number sees the phone form first.
+- Routes are `#overview`, `#coldroom`, `#solar`, `#documents`, `#profile` and `#chat`, plus `#staff`, `#prices`, `#knowledge` and `#files` for administrators and `#work` for employees. A signed-in visitor without a phone number sees the phone form first.
 - The consultant is called SmartAI in both languages. It is orange on every page. In the cabinet it stays beside the content from 1180px wide. On narrower screens it opens as a popup from the menu.
 
 ## Knowledge base
@@ -85,6 +85,17 @@ The older tools/build.py generator and assets/site.* belong to the previous desi
 - Limits: 50 MB per file, 500 MB, 200 files and 30 projects per account, 1000 MB of uploads per account in 24 hours, 500 GB in total. Accepted: PDF, DWG, DXF, JPG, PNG, WEBP, HEIC, DOC, DOCX, XLS, XLSX. The server compares the first bytes with the extension. Files are always sent as downloads.
 - Deleting a file or project moves it to the Drive trash, where it stays for 30 days.
 - The Apps Script project needs every `.gs` file in `workspace/` and `workspace/appsscript.json`. That file lists every permission the script has, so add new ones there. `drive.file` covers only files the script created. Deploy the script before the site.
+
+## Employees
+
+- Administrators add employees at `/account#staff`: a card, documents and an emailed invitation. An employee sees their own card and documents at `/account#work`. The page code is in `staff.js`, the input checks in `lib/staff.mjs`, the rules in `workspace/Staff.gs`. Files travel through `api/documents.mjs` like customer documents.
+- Everything is in one folder of the info@smartcon.ge Drive, `Smartcon - თანამშრომლები`: a folder per employee and the spreadsheet `თანამშრომლების ბაზა` with the tabs `Employees`, `Documents` and `History`. The script creates them on first use and remembers their IDs in script properties, so they can be moved or renamed. Do not share the folder, and do not add employee data to the customer spreadsheet.
+- An account belongs to an employee when its email, confirmed by a code at registration, is on a card with the status `active`. Setting the status to ended or changing the email removes the access at once.
+- Each device needs an emailed code once before these pages open, for administrators too. Registering on a device counts as that code. It lasts as long as the session.
+- `History` records who added, changed, invited, uploaded, downloaded or deleted. It holds no old values.
+- A card can be deleted only after its status is ended. That empties its row and moves the folder to the Drive trash for 30 days. File names stay in `History`.
+- Limits: 50 MB per file, 200 documents and 1 GB per employee, 300 employees.
+- Deploy `workspace/Code.gs`, `Files.gs` and `Staff.gs` before the site. No new Google permission is needed.
 
 ## Saved and downloaded calculator results
 

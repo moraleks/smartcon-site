@@ -3,6 +3,7 @@ import {pricesPage, forgetPrices} from './prices.js'
 import {knowledgePage, forgetKnowledge} from './knowledge.js'
 import {documentsPage, customerFilesPage, forgetDocuments} from './documents.js'
 import {forgetResults, setMember, takeReopened} from './results.js'
+import {staffPage, workPage, forgetStaff} from './staff.js'
 import {coldroomHtml, startColdroom} from './coldroom-detail.js'
 import {solarHtml, startSolar} from './solar-detail.js'
 const en = document.documentElement.lang === 'en'
@@ -25,6 +26,7 @@ const errors = {
   credentials:t('ელფოსტა ან პაროლი არასწორია.', 'Incorrect email or password.'),
   invalid: t('შეამოწმეთ შეყვანილი მონაცემები.', 'Check your details.'),
   phone: t('მიუთითეთ მობილურის ნომერი, მაგალითად 5XX XX XX XX.', 'Enter a mobile number, for example 5XX XX XX XX.'),
+  confirm: t('დაადასტურეთ მოწყობილობა ელფოსტაზე მიღებული კოდით.', 'Confirm this device with the code sent to your email.'),
   code: t('კოდი არასწორია ან ვადა გაუვიდა.', 'The code is incorrect or has expired.'),
   limit: t('გთხოვთ, ცოტა ხანში სცადოთ ხელახლა.', 'Please wait before trying again.'),
   session: t('სესია დასრულდა. შედით ხელახლა.', 'Your session has ended. Sign in again.'),
@@ -84,7 +86,7 @@ async function request(action, payload, done, failed) {
   done(data)
 }
 function signedIn(user) {
-  if (['#signin','#register'].includes(location.hash)) history.replaceState(null,'','#chat')
+  if (['#signin','#register'].includes(location.hash)) history.replaceState(null,'',user.staff ? '#work' : '#chat')
   home(user)
 }
 const icon = path => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`
@@ -99,6 +101,8 @@ const icons = {
   services:'M4 7h16v13H4zM9 7V4h6v3M4 12h16',
   prices:'M4 4h9l7 7-9 9-7-7ZM8 8h0',
   knowledge:'M12 6c-2-2-5-2-9-2v14c4 0 7 0 9 2 2-2 5-2 9-2V4c-4 0-7 0-9 2ZM12 6v14',
+  work:'M4 7h16v13H4zM9 7V4h6v3M8 13l3 3 5-5',
+  staff:'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM2.5 20v-1a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v1M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5a5 5 0 0 1 3.5 4.5v1',
   logout:'M10 4H4v16h6M9 12h12m-4-4 4 4-4 4'
 }
 // Add a section here and in home() when it is ready. The menu lists only what works.
@@ -109,14 +113,15 @@ const sections = [
   ['documents',t('ჩემი დოკუმენტები','My documents')],
   ['profile',t('ჩემი პროფილი','My profile')]
 ]
-const adminSections = [['prices',t('ფასები','Prices')],['knowledge',t('ცოდნის ბაზა','Knowledge base')],['files',t('კლიენტების დოკუმენტები','Customer documents')]]
+const workSection = ['work',t('ჩემი სამუშაო','My work')]
+const adminSections = [['staff',t('თანამშრომლები','Employees')],['prices',t('ფასები','Prices')],['knowledge',t('ცოდნის ბაზა','Knowledge base')],['files',t('კლიენტების დოკუმენტები','Customer documents')]]
 function enterCabinet() {
   if (!$('menu')) {
     document.body.classList.add('cabinet')
     document.querySelector('main > section').insertAdjacentHTML('beforebegin',`<h1 id="greeting"></h1>
       <nav id="menu" aria-label="${t('კაბინეტის მენიუ','Account menu')}">
       <button id="ask" aria-expanded="false">${icon(icons.chat)}SmartAI</button>
-      ${[...sections,...member.admin ? adminSections : []].map(([id,label]) => `<a href="#${id}">${icon(icons[id])}${label}</a>`).join('')}</nav>`)
+      ${[...member.staff ? [workSection] : [],...sections,...member.admin ? adminSections : []].map(([id,label]) => `<a href="#${id}">${icon(icons[id])}${label}</a>`).join('')}</nav>`)
     document.querySelector('header .account-link').insertAdjacentHTML('afterend',`<div id="account">
       <button class="account-link" id="account-toggle" aria-controls="account-menu" aria-expanded="false" aria-label="${t('ჩემი ანგარიში','My account')}">${icon(icons.profile)}</button>
       <div id="account-menu" hidden><a href="#profile">${icon(icons.profile)}${t('ჩემი პროფილი','My profile')}</a>
@@ -142,6 +147,7 @@ function leaveCabinet() {
   forgetKnowledge()
   forgetDocuments()
   forgetResults()
+  forgetStaff()
   closeChat()
   document.body.classList.remove('cabinet','chat-open')
   for (const id of ['greeting','menu','account','dock','fab']) $(id)?.remove()
@@ -168,6 +174,14 @@ function home(user) {
   else if (location.hash === '#knowledge' && user.admin) {
     knowledgePage(render, request, message)
     current('knowledge')
+  }
+  else if (location.hash === '#staff' && user.admin) {
+    staffPage(render, request, message, start, user)
+    current('staff')
+  }
+  else if (location.hash === '#work' && user.staff) {
+    workPage(render, request, message, start, user)
+    current('work')
   }
   else if (location.hash === '#documents') {
     documentsPage(render, message, start)

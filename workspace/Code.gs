@@ -55,7 +55,7 @@ function challenge_(q, now) {
   const key = 'mail-' + hash_(q.email)
   const read = k => JSON.parse(properties.getProperty(k) || '{}')
   const item = read(key)
-  if (['verify','register','resetPassword'].includes(q.action)) {
+  if (['verify','register','resetPassword','staffVerify'].includes(q.action)) {
     if (!(item.until > now && item.tries > 0 && q.proof)) return {error:'code'}
     const correct = item.proof === q.proof
     item.tries = correct ? 0 : item.tries - 1
@@ -84,6 +84,8 @@ function challenge_(q, now) {
     ? (english ? 'Smartcon password reset code' : 'Smartcon-ის პაროლის აღდგენის კოდი')
     : q.action === 'sendRegister'
     ? (english ? 'Confirm your Smartcon registration' : 'Smartcon-ის რეგისტრაციის დადასტურება')
+    : q.action === 'staffCode'
+    ? (english ? 'Confirm this device for your Smartcon work account' : 'Smartcon-ის სამუშაო კაბინეტი: მოწყობილობის დადასტურება')
     : (english ? 'Your Smartcon sign-in code' : 'Smartcon-ის ერთჯერადი კოდი')
   const note = english
     ? 'This code expires in 10 minutes. Never share it. If you did not request it, ignore this email.'
@@ -173,7 +175,9 @@ function process_(q, now) {
     if (q.action === 'passwordLogin' && (!values[7] || q.verifier !== values[7])) return {error:'credentials'}
     PropertiesService.getScriptProperties().deleteProperty('pwmail-'+hash_(q.email))
     sessions.push({hash:q.session, expires:now + SESSION,
-      setupUntil:q.action === 'verify' && !values[7] ? now + 600000 : 0})
+      setupUntil:q.action === 'verify' && !values[7] ? now + 600000 : 0,
+      // The employee pages ask each device for an emailed code once. Registering has just done that.
+      ...register ? {trusted:now} : {}})
     values[4] = stamp
     values[6] = JSON.stringify(sessions.slice(-20))
     if (match) sheet.getRange(row, 5, 1, 4).setValues([values.slice(4,8)])
@@ -191,6 +195,10 @@ function process_(q, now) {
     if (['estimate','prices','savePrices'].includes(q.action)) return prices_(q, now, values)
     if (q.action.startsWith('doc')) return documents_(q, now, values)
     if (q.action.startsWith('calc')) return results_(q, now, values)
+    if (q.action.startsWith('staff')) return staff_(q, now, values, !!active.trusted, () => {
+      active.trusted = now
+      sheet.getRange(row, 7).setValue(JSON.stringify(sessions))
+    })
     if (q.action.startsWith('knowledge')) return knowledge_(q, now, values)
     if (q.action === 'logout') {
       sheet.getRange(row, 7).setValue(JSON.stringify(sessions.filter(s => s.hash !== q.session)))
@@ -223,7 +231,7 @@ function process_(q, now) {
   }
   return {ok:true, id:values[5], email:values[0], name:values[1], services:values[2] ? values[2].split(', ') : [],
     phone:values[8],phoneVerified:!!values[9],
-    admin:values[10] === 'admin',hasPassword:!!values[7],canCreatePassword:!values[7] && sessions.some(s=>s.hash === q.session && s.setupUntil > now)}
+    admin:values[10] === 'admin',staff:isStaff_(values[0]),hasPassword:!!values[7],canCreatePassword:!values[7] && sessions.some(s=>s.hash === q.session && s.setupUntil > now)}
 }
 
 // Each save adds a row to the Prices tab. The last row is the current list and older rows are its history.

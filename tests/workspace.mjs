@@ -6,7 +6,7 @@ import {createHash,randomUUID} from 'node:crypto'
 export const key = 'a'.repeat(64)
 export const sessionAddress = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id='
 export function workspace() {
-  const props = {}, sheets = {Accounts:[Array(11).fill('')]}, drive = new Map(), pending = new Map()
+  const props = {}, mail = [], staff = {}, sheets = {Accounts:[Array(11).fill('')]}, drive = new Map(), pending = new Map()
   let now = Date.UTC(2026,11,28), ids = 0
   const sheet = rows => ({
     getLastRow:() => rows.length, getMaxRows:() => 1000, getMaxColumns:() => 11,
@@ -46,11 +46,16 @@ export function workspace() {
     Session:{getEffectiveUser:() => ({getEmail:() => 'info@smartcon.ge'})},
     LockService:{getScriptLock:() => ({tryLock:() => true,releaseLock(){}})},
     Utilities:{DigestAlgorithm:{},Charset:{},computeDigest:(_,s) => [...createHash('sha256').update(s).digest()],getUuid:randomUUID,base64Encode:b => Buffer.from(b).toString('base64')},
-    PropertiesService:{getScriptProperties:() => ({getProperty:k => props[k] ?? null,getProperties:() => ({...props}),setProperty:(k,v) => props[k]=v,deleteProperty:k => delete props[k]})},
-    SpreadsheetApp:{flush(){},openById:() => ({getSheetByName:name => sheets[name] ? sheet(sheets[name]) : null,insertSheet:name => sheet(sheets[name]=[])})}
+    PropertiesService:{getScriptProperties:() => ({getProperty:k => props[k] ?? null,getProperties:() => ({...props}),setProperty:(k,v) => props[k]=v,setProperties:v => Object.assign(props,v),deleteProperty:k => delete props[k]})},
+    MailApp:{sendEmail:m => mail.push(m),getRemainingDailyQuota:() => 500},
+    // The employee spreadsheet is a separate file.
+    SpreadsheetApp:{flush(){},openById:id => {
+      const tabs = id === 'REPLACE_WITH_SHEET_ID' ? sheets : staff
+      return {getSheetByName:name => tabs[name] ? sheet(tabs[name]) : null,insertSheet:name => sheet(tabs[name]=[])}
+    }}
   })
   // One context keeps the shared constants visible in both files, as in Apps Script.
-  vm.runInContext(code+'\n'+fs.readFileSync('workspace/Files.gs','utf8')+'\n'+fs.readFileSync('workspace/Results.gs','utf8'),ctx)
+  vm.runInContext([code,...['Files','Results','Staff'].map(name => fs.readFileSync(`workspace/${name}.gs`,'utf8'))].join('\n'),ctx)
   // Drive's resumable upload endpoint.
   async function send(address,{headers,body}) {
     const item = pending.get(address)
@@ -63,5 +68,5 @@ export function workspace() {
     }
     return new Response(null,{status:308,headers:item.bytes.length ? {Range:'bytes=0-'+(item.bytes.length-1)} : {}})
   }
-  return {sheets,drive,pending,props,send,call:body => ctx.doPost({postData:{contents:JSON.stringify(body)}}),advance:ms => now += ms}
+  return {sheets,staff,mail,drive,pending,props,send,call:body => ctx.doPost({postData:{contents:JSON.stringify(body)}}),advance:ms => now += ms}
 }
