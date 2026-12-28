@@ -2,6 +2,7 @@ import {openChat, closeChat, dockChat} from './chat.js'
 import {pricesPage, forgetPrices} from './prices.js'
 import {knowledgePage, forgetKnowledge} from './knowledge.js'
 import {documentsPage, customerFilesPage, forgetDocuments} from './documents.js'
+import {forgetResults, takeReopened} from './results.js'
 import {coldroomHtml, startColdroom} from './coldroom-detail.js'
 const en = document.documentElement.lang === 'en'
 const t = (ka, english) => en ? english : ka
@@ -127,6 +128,7 @@ function leaveCabinet() {
   forgetPrices()
   forgetKnowledge()
   forgetDocuments()
+  forgetResults()
   closeChat()
   document.body.classList.remove('cabinet','chat-open')
   for (const id of ['greeting','menu','dock','fab']) $(id)?.remove()
@@ -189,7 +191,7 @@ function coldroomPage() {
   try { room = JSON.parse(sessionStorage.getItem('smartcon-coldroom')) || {} } catch {}
   render(coldroomHtml)
   current('coldroom')
-  startColdroom(room, (entered, done) => request('estimate', {room:entered, account:member.id}, done))
+  startColdroom(room, (entered, done) => request('estimate', {room:entered, account:member.id}, done), start, takeReopened('coldroom'))
 }
 function phoneNumber(user) {
   render(`<h2>${t('ტელეფონის ნომერი','Phone number')}</h2>

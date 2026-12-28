@@ -190,6 +190,7 @@ function process_(q, now) {
     if (chat) return conversations_(q, now, 'u:' + values[5], values[5])
     if (['estimate','prices','savePrices'].includes(q.action)) return prices_(q, now, values)
     if (q.action.startsWith('doc')) return documents_(q, now, values)
+    if (q.action.startsWith('calc')) return results_(q, now, values)
     if (q.action.startsWith('knowledge')) return knowledge_(q, now, values)
     if (q.action === 'logout') {
       sheet.getRange(row, 7).setValue(JSON.stringify(sessions.filter(s => s.hash !== q.session)))
