@@ -254,7 +254,7 @@ section:has(#notes) #status:not(:empty){position:sticky;bottom:76px;padding:12px
 :is(.employee,.papers) .doc-name b{display:block;font-size:13px}
 .doc-name .soon{color:#8a5200}
 .doc-name .late{color:#a12722}
-.staff-facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 22px;margin:14px 0 0;font-size:14px}
+.staff-facts{display:grid;grid-template-columns:fit-content(45%) minmax(0,1fr);gap:8px 22px;margin:14px 0 0;font-size:14px}
 .staff-facts dt{color:var(--muted)}
 .staff-facts dd{margin:0;font-weight:550;overflow-wrap:anywhere}
 section:has(#staff) #status:not(:empty){position:sticky;bottom:76px;padding:12px 16px;border-radius:10px;background:white;box-shadow:0 6px 24px #0a294426}
@@ -376,3 +376,39 @@ body:has(.team-chat) #fab{display:none}
 @container(max-width:640px){.plan-line{grid-template-columns:1fr 1fr;padding-bottom:10px;border-bottom:1px solid var(--line)}.plan-line input:is(:first-child,:last-child){grid-column:1/-1}}
 @container(max-width:480px){.pay-line{grid-template-columns:1fr 110px}.pay-line input:last-child{grid-column:1/-1}}
 #staff .project+.ready{margin-top:16px}
+
+/* The employees' pages on phones */
+#menu-toggle{display:none}
+@media(max-width:800px){
+ .work-page main.wrap{width:92%;margin-top:14px;gap:12px}
+ .cabinet.work-page .site-link{display:none}
+ .work-page #account{margin-left:auto}
+ .work-page #menu-toggle{display:flex;align-items:center;gap:12px;position:sticky;top:74px;z-index:5;width:100%;min-height:52px;padding:10px 16px;border-radius:12px;background:#135cbb;color:white;font-size:16px;font-weight:600;text-align:left;box-shadow:0 6px 18px #0a294426}
+ #menu-toggle span{flex:1;min-width:0}
+ .work-page:not(.menu-open) #menu{display:none}
+ .work-page #menu{gap:8px}
+ .work-page #panel>h2{display:none}
+ .work-page #fab{width:56px;height:56px;min-height:0;padding:0;justify-content:center;font-size:0;gap:0;border-radius:50%}
+ .work-page :is(.ready,.project){border-radius:16px}
+ .cabinet.work-page main.wrap{margin-bottom:100px}
+ .cabinet.work-page .ready:not(.team-chat){padding:18px}
+ .work-page .ready-actions .btn{padding-block:10px;line-height:1.4}
+ .cabinet.work-page .project{padding:0 16px;margin-top:12px}
+ .work-page #staff .ready+.ready{margin-top:12px}
+ #staff :is(input,select,textarea){min-width:0;max-width:100%;font-size:16px}
+ #staff .text-button{min-height:44px}
+ .talk{height:clamp(340px,100dvh - 330px,640px)}
+ .team-chat nav{scrollbar-width:none}
+}
+@media(max-width:480px){
+ .work-page .project summary{flex-wrap:wrap;gap:8px}
+ .work-page .project summary>span{flex:1 0 calc(100% - 40px)}
+ .work-page .note-actions{flex-wrap:wrap;gap:8px 18px}
+ .work-page .note-actions .btn{flex:1 0 100%}
+ .plan-table thead{display:none}
+ .plan-table :is(table,tbody){display:block}
+ .plan-table tr{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;padding:12px 0;border-bottom:1px solid var(--line)}
+ .plan-table td{padding:0;border:0;text-align:left;white-space:normal}
+ .plan-table td:first-child{grid-column:1/-1;font-weight:600}
+ .plan-table td[data-label]::before{content:attr(data-label);display:block;color:var(--muted);font-size:12px}
+}

@@ -111,6 +111,11 @@ export function workPage(render, request, show, signedOut, user, section) {
     set('materials',admin ? count('materials','requested') : count('materials','approved'))
     if (data.buying) set('buying',data.buying.materials.filter(m => m.status === 'requested').length)
     set('chat',messages.filter(unread).length)
+    // The folded menu on phones shows the sum.
+    const total = [...document.querySelectorAll('#menu .badge:not([hidden])')].reduce((all,badge) => all + Number(badge.textContent),0)
+    const folded = document.querySelector('#menu-toggle .badge')
+    folded.hidden = !total
+    folded.textContent = total
   }
   // Puts the server's version of an entry into the list and draws the section again.
   const keep = (list, text) => ({item, items = [item]}) => {
@@ -468,13 +473,15 @@ export function workPage(render, request, show, signedOut, user, section) {
         ${['requested','ordered'].includes(m.status) ? `<form novalidate>${field(t('კომენტარი. უარისას აუცილებელია','Comment. Required when you decline'),'comment',{max:1000,rows:2,value:m.comment})}
           ${actions(`${m.status === 'requested' ? `<button class="btn" value="ordered">${t('შევუკვეთე','Ordered')}</button>` : ''}<button class="btn ${m.status === 'requested' ? 'soft' : ''}" value="approved">${t('მიტანილია, გაცემულია','Delivered and issued')}</button><button class="text-button" value="declined">${t('უარი','Decline')}</button>`)}</form>` : ''}</div>`)
     }
+    const heads = [t('მასალა','Material'),t('გეგმა','Planned'),t('მოთხოვნილი','Requested'),t('შეკვეთილი','Ordered'),t('დარჩენილი','Left'),t('შეკვეთის ბოლო დღე','Order by')]
     const plans = places.filter(p => p.status === 'active' && p.plan.length)
     root.innerHTML = (list.slice().sort((a,b) => rank.indexOf(a.status) - rank.indexOf(b.status) || a.order.localeCompare(b.order)).map(row).join('') || nothing(t('მოთხოვნები ჯერ არ არის.','There are no requests yet.')))
       + plans.map(p => `<div class="ready papers plan-table"><h3>${escape(p.name)}: ${t('გეგმა და შესყიდვა','plan and purchases')}</h3><p>${escape(p.address)}</p>
-        <div class="scroll"><table><thead><tr>${[t('მასალა','Material'),t('გეგმა','Planned'),t('მოთხოვნილი','Requested'),t('შეკვეთილი','Ordered'),t('დარჩენილი','Left'),t('შეკვეთის ბოლო დღე','Order by')].map(name => `<th>${name}</th>`).join('')}</tr></thead><tbody>
+        <div class="scroll"><table><thead><tr>${heads.map(name => `<th>${name}</th>`).join('')}</tr></thead><tbody>
         ${p.plan.map(line => {
           const bought = total(line,'ordered','approved','received'), asked = total(line,'requested','ordered','approved','received'), left = round(Number(line.amount) - bought), order = daysBefore(line.date,p.lead)
-          return `<tr><td>${escape(line.name)}, ${escape(line.unit)}</td><td>${line.amount}</td><td class="${asked > Number(line.amount) ? 'late' : ''}">${asked}</td><td>${bought}</td><td>${Math.max(0,left)}</td><td class="${left > 0 && order && order < today() ? 'late' : ''}">${date(order)}</td></tr>`
+          const cell = (label, value, late) => `<td data-label="${label}" class="${late ? 'late' : ''}">${value}</td>`
+          return `<tr><td>${escape(line.name)}, ${escape(line.unit)}</td>${cell(heads[1],line.amount)}${cell(heads[2],asked,asked > Number(line.amount))}${cell(heads[3],bought)}${cell(heads[4],Math.max(0,left))}${cell(heads[5],date(order) || '–',left > 0 && order && order < today())}</tr>`
         }).join('')}</tbody></table></div></div>`).join('')
     root.onsubmit = event => {
       event.preventDefault()

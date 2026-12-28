@@ -144,8 +144,13 @@ function enterCabinet() {
   if (!$('menu')) {
     document.body.classList.add('cabinet')
     document.querySelector('main > section').insertAdjacentHTML('beforebegin',`<h1 id="greeting"></h1>
+      ${workSite ? `<button id="menu-toggle" aria-controls="menu" aria-expanded="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span></span><b class="badge" hidden></b></button>` : ''}
       <nav id="menu" aria-label="${t('კაბინეტის მენიუ','Account menu')}">
       <button id="ask" aria-expanded="false">${icon(icons.chat)}SmartAI</button></nav>`)
+    if (workSite) {
+      $('menu-toggle').onclick = () => showMenu(!document.body.classList.contains('menu-open'))
+      $('menu').addEventListener('click',() => showMenu(false))
+    }
     document.querySelector('header :is(.account-link,.site-link)').insertAdjacentHTML('afterend',`<div id="account">
       <button class="account-link" id="account-toggle" aria-controls="account-menu" aria-expanded="false" aria-label="${t('ჩემი ანგარიში','My account')}">${icon(icons.profile)}</button>
       <div id="account-menu" hidden>${member.staff || member.admin ? workSite ? `<a href="https://smartcon.ge${en ? '/en' : ''}/account">${icon(icons.overview)}${t('მომხმარებლის კაბინეტი','Customer account')}</a>`
@@ -162,6 +167,11 @@ function enterCabinet() {
   }
   $('greeting').textContent = t('მოგესალმებით','Welcome') + (member.name ? ', '+member.name : '')
 }
+// On phones the work menu is folded into one button with the name of the open section.
+function showMenu(open) {
+  document.body.classList.toggle('menu-open',open)
+  $('menu-toggle').setAttribute('aria-expanded',String(open))
+}
 function accountMenu(open) {
   if (!$('account')) return
   $('account-menu').hidden = !open
@@ -174,10 +184,11 @@ function leaveCabinet() {
   forgetResults()
   forgetWork()
   closeChat()
-  document.body.classList.remove('cabinet','chat-open')
-  for (const id of ['greeting','menu','account','dock','fab']) $(id)?.remove()
+  document.body.classList.remove('cabinet','chat-open','menu-open')
+  for (const id of ['greeting','menu-toggle','menu','account','dock','fab']) $(id)?.remove()
 }
 function current(id) {
+  if (workSite) $('menu-toggle').querySelector('span').textContent = $('menu').querySelector(`a[href="#${id}"] span`)?.textContent.trim() || t('მენიუ','Menu')
   for (const link of $('menu').querySelectorAll('a')) {
     if (link.hash === '#'+id) link.setAttribute('aria-current','page')
     else link.removeAttribute('aria-current')
@@ -191,7 +202,10 @@ function home(user) {
     if (['#signin','#register'].includes(location.hash)) history.replaceState(null,'','#work')
     enterCabinet()
     fillMenu()
-    if (location.hash === '#profile') return accountSettings(user)
+    if (location.hash === '#profile') {
+      accountSettings(user)
+      return current('profile')
+    }
     const work = workHash()
     workPage(render, request, message, start, user, work)
     return current('work-'+work)
