@@ -269,6 +269,8 @@ section:has(#staff) #status:not(:empty){position:sticky;bottom:76px;padding:12px
 .editor summary{color:var(--blue);font-weight:650}
 .work-form>label{margin-bottom:16px}
 .work-form fieldset,.rights{margin-bottom:18px}
+.briefs{margin:18px 0}
+.briefs .drop{margin-top:10px}
 .rights .choice{align-items:flex-start}
 .rights .choice small{display:block;color:var(--muted)}
 .reports{margin:4px 0 8px 28px;padding-left:14px;border-left:2px solid #d5e2f0}

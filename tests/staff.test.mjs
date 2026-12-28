@@ -307,6 +307,53 @@ test('a manager gives tasks to their own people only, and hears the answer',asyn
   assert.equal((await act(gio,'staffTask',null,mine)).status,403)
 })
 
+test('drawings go with a task to whoever has it',async() => {
+  const {admin,nino,gio,join,hire,post,made,office,task,see,mail,upload,get,advance,drive} = await team()
+  const mari = join('mari@example.com')
+  mari.id = (await hire(admin,mari,{name:'მარიამი'})).id
+  const one = (await see(admin)).employees.find(e => e.id === gio.id)
+  const {name,email,phone,position,started,status,contract,home} = one
+  assert.equal((await post(admin,{action:'staffSave',staff:one.id,updated:one.updated,name,email,phone,position,started,status,contract,home,role:'',reports:[nino.id]})).status,200)
+  advance(1000)
+  const mine = {...task,project:office.id,pay:''}
+  let item = await made(gio,'staffTask',null,mine)
+  const other = await made(admin,'staffTask',null,{...mine,staff:mari.id})
+  const give = (who, id, more = {}) => upload(who,'tasks',pdf,{kind:'brief',task:id,name:'ნახაზი.pdf',...more})
+  const sent = await give(gio,item.id)
+  assert.equal(sent.status,200,JSON.stringify(sent.value))
+  const file = sent.value.file.id
+  const theirs = (await give(admin,other.id)).value.file.id
+  assert.ok([...drive.values()].some(f => f.name === 'დავალებების ფაილები'))
+  // Only the one who gives the task adds files to it.
+  for (const [who,id] of [[nino,item.id],[mari,item.id],[gio,other.id],[gio,crypto.randomUUID()]]) assert.notEqual((await give(who,id)).status,200)
+  for (const more of [{kind:'other'},{task:undefined}]) assert.equal((await give(admin,item.id,more)).status,400)
+  assert.equal((await upload(admin,nino.id,pdf,{kind:'brief',task:item.id})).status,400)
+  assert.deepEqual((await see(nino)).attached.map(f => f.id),[file])
+  assert.deepEqual((await see(gio)).attached.map(f => f.id),[file])
+  assert.deepEqual((await see(mari)).attached.map(f => f.id),[theirs])
+  assert.deepEqual((await see(admin)).attached.map(f => f.id),[file,theirs])
+  assert.ok((await get(nino,file)).bytes.equals(pdf))
+  assert.deepEqual([(await get(gio,file)).status,(await get(mari,file)).status,(await get(nino,theirs)).status],[200,404,404])
+  assert.notEqual((await post(nino,{action:'staffDrop',file})).status,200)
+
+  // Files added after the answer are announced once, and the answer stays.
+  advance(11 * 60000)
+  item = await made(nino,'staffTaskAnswer',item,{status:'accepted',comment:''})
+  mail.length = 0
+  await give(gio,item.id)
+  await give(gio,item.id)
+  assert.deepEqual(mail.map(m => m.to),['nino@example.com'])
+  assert.equal((await see(nino)).tasks[0].status,'accepted')
+  assert.equal((await post(gio,{action:'staffDrop',file})).status,200)
+  assert.equal((await get(nino,file)).status,404)
+
+  // With another employee the files go along.
+  await made(admin,'staffTask',item,{...mine,staff:mari.id})
+  assert.equal((await see(nino)).attached.length,0)
+  assert.equal((await see(mari)).attached.length,3)
+  assert.notEqual((await give(gio,item.id)).status,200)
+})
+
 test('only an administrator or somebody they trust with it sets a position, never their own',async() => {
   const {admin,nino,gio,post,see,advance,account} = await team()
   const set = (who, staff, position, was = '') => post(who,{action:'staffPosition',staff,position,was})
@@ -589,4 +636,10 @@ test('a photo that does not arrive leaves the mark in place',async() => {
   const {item} = (await send({kind:'in',device:crypto.randomUUID()},Buffer.from([255,216,255,1,2]).toString('base64'))).value
   pending.set = set
   assert.deepEqual([item.flags,item.photo],['nolocation nophoto',false])
+  // Google refuses the upload before it begins.
+  pending.set = () => { throw Error('no permission') }
+  const out = await send({kind:'out',device:item.device || crypto.randomUUID()},Buffer.from([255,216,255,1,2]).toString('base64'))
+  pending.set = set
+  assert.equal(out.status,200)
+  assert.equal(out.value.item.photo,false)
 })

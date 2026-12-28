@@ -1,7 +1,7 @@
 // The company workspace: employees see their own work, administrators run everything from the same sections.
 // The server checks the role and the confirmed device on every request.
 import {api, escape} from './documents.js'
-import {t, date, problems, paperRow, paperForm, paperBox, sendPaper, fileField, peoplePage, connect, sure, forgetStaff} from './staff.js'
+import {t, date, problems, paperRow, paperForm, paperBox, sendPaper, sendFile, wrongFile, fileField, peoplePage, connect, sure, forgetStaff} from './staff.js'
 import {attendancePage, forgetAttendance, keepDays, dueMarks} from './attendance.js'
 const en = document.documentElement.lang === 'en'
 
@@ -108,7 +108,7 @@ export function workPage(render, request, show, signedOut, user, section) {
     root.onclick = root.onsubmit = null
     ;({people:() => peoplePage(root,ctx),attendance,docs,projects,tasks,calendar,materials:admin ? buying : materials,pay:admin ? payroll : pay,payroll,buying,crew:tasks,titles:positions,profile,chat})[section]()
     // What an employee would send is not for the administrator to send.
-    if (viewed) for (const part of root.querySelectorAll('form, .editor, .ready-actions, .hint, button:not([data-day], [data-step], [data-photo])')) part.remove()
+    if (viewed) for (const part of root.querySelectorAll('form, .editor, .ready-actions, .drop, .hint, button:not([data-day], [data-step], [data-photo])')) part.remove()
     badges()
   }
   function badges() {
@@ -326,12 +326,41 @@ export function workPage(render, request, show, signedOut, user, section) {
     const manages = task => admin || lead && task.by === data.employee.id
     const rank = gives ? ['reported','declined','new','returned','accepted','approved','cancelled'] : ['new','returned','accepted','reported','approved','declined','cancelled']
     const order = all.slice().sort((a,b) => rank.indexOf(a.status) - rank.indexOf(b.status) || a.due.localeCompare(b.due))
+    // Drawings and documents that go with the task. For a new one they wait here until it is saved.
+    let picked = []
+    const open = task => ['new','accepted','declined','returned'].includes(task.status)
+    const briefField = fileField(t('ნახაზის ან დოკუმენტის დამატება','Add drawings or documents'),t('ერთად რამდენიმეც შეგიძლიათ აირჩიოთ. თითო 50 მბ-მდე.','You can choose several at once. Up to 50 MB each.'),true)
+    const briefRow = (paper, editable) => paperRow(paper,editable ? button(t('წაშლა','Delete'),`data-file="${paper.id}"`,true) : '')
+    const briefs = task => {
+      const list = data.attached.filter(paper => paper.task === task.id), editable = gives && manages(task) && open(task)
+      return list.length || editable ? `<div class="briefs"><h3>${t('ნახაზები და დოკუმენტები','Drawings and documents')}</h3><ul class="docs">${list.map(paper => briefRow(paper,editable)).join('')}</ul>${editable ? briefField : ''}</div>` : ''
+    }
+    const showPicked = () => {
+      root.querySelector('.editor .docs').innerHTML = picked.map((file,i) => `<li><span class="doc-name">${escape(file.name)}</span>${button(t('მოხსნა','Remove'),`data-picked="${i}"`,true)}</li>`).join('')
+    }
+    // Sends the files one after another. The ones that fail can be added again from the open task.
+    async function sendBriefs(id, chosen) {
+      const list = () => [...root.querySelectorAll('details[data-id]')].find(row => row.dataset.id === id)?.querySelector('.briefs .docs')
+      const failed = []
+      for (const file of chosen) {
+        if (!list()) break
+        const paper = await sendFile(file,list(),ctx,{staff:'tasks',kind:'brief',task:id})
+        if (!live()) return
+        if (!paper) failed.push(file.name)
+        else {
+          data.attached.push(paper)
+          list()?.insertAdjacentHTML('beforeend',briefRow(paper,true))
+        }
+      }
+      if (failed.length) message(t('ეს ფაილები ვერ აიტვირთა, სცადეთ თავიდან','These files were not uploaded, try again')+': '+failed.join(', '),true)
+    }
     const form = (task = {project:'',staff:'',title:'',text:'',start:'',due:'',pay:''}) => `<form class="work-form" data-do="save" novalidate>
       ${field(t('დავალება *','Task *'),'title',{value:task.title})}${field(t('რა უნდა გაკეთდეს','What has to be done'),'text',{value:task.text,max:3000,rows:4})}
       <div class="fields">${field(t('პროექტი *','Project *'),'project',{value:task.project,options:[...places,...task.project && !places.some(p => p.id === task.project) ? [{id:task.project,name:project(task.project)}] : []].map(p => [p.id,p.name])})}
       ${field(t('შემსრულებელი *','Employee *'),'staff',{value:task.staff,options:hands(task.staff)})}
       ${field(t('დაწყება','Start'),'start',{type:'date',value:task.start})}${field(t('ვადა *','Deadline *'),'due',{type:'date',value:task.due})}
       ${lead ? '' : field(t('ანაზღაურება ლარში, თუ აქვს','Pay in lari, if any'),'pay',{value:task.pay,max:10,hint:'150'})}</div>
+      ${task.id ? '' : `<ul class="docs"></ul>${briefField}`}
       ${actions(`<button class="btn">${task.id ? t('შეცვლა','Change') : t('დავალების გაგზავნა','Send task')}</button>${task.id ? button(t('დავალების გაუქმება','Cancel the task'),'data-cancel',true) : ''}`)}
       ${task.id ? `<p class="hint">${t('შეცვლილ დავალებას თანამშრომელი თავიდან უპასუხებს.','The employee answers a changed task again.')}</p>` : ''}</form>`
     const report = task => task.report ? `<h3>${t('შესრულების რეპორტი','Report')}</h3>${lines(task.report)}${facts([[t('საათები','Hours'),task.hours],[t('გაიგზავნა','Sent'),task.reported && date(task.reported.slice(0,10))]])}` : ''
@@ -339,7 +368,7 @@ export function workPage(render, request, show, signedOut, user, section) {
     const reason = (label, max = 1000) => field(label,'comment',{max,rows:2})
     const body = task => {
       const about = `${lines(task.text)}${facts([[t('პროექტი','Project'),project(task.project)],[t('შემსრულებელი','Employee'),gives && person(task.staff)],[t('ვინ მისცა','Given by'),task.by && person(task.by)],
-        [t('ვადები','Dates'),range(task.start,task.due)],[t('ანაზღაურება','Pay'),task.pay && lari(task.pay)],[t('კომენტარი','Comment'),task.comment]])}`
+        [t('ვადები','Dates'),range(task.start,task.due)],[t('ანაზღაურება','Pay'),task.pay && lari(task.pay)],[t('კომენტარი','Comment'),task.comment]])}${briefs(task)}`
       if (gives) return `<div class="work-view">${about}${report(task)}${task.report ? attached(task) : ''}
         ${task.status === 'reported' && manages(task) ? `<form data-do="review" novalidate>${reason(t('კომენტარი. დაბრუნებისას აუცილებელია','Comment. Required when you return the work'))}
           ${actions(`<button class="btn" value="approved">${t('დამტკიცება','Approve')}</button><button class="text-button" value="returned">${t('დაბრუნება შესასწორებლად','Return for correction')}</button>`)}
@@ -360,14 +389,29 @@ export function workPage(render, request, show, signedOut, user, section) {
       || (gives && !ready ? '' : nothing(t('დავალებები ჯერ არ არის.','There are no tasks yet.'))))
     const of = element => all.find(task => task.id === element.closest('[data-id]')?.dataset.id)
     root.onclick = ({target}) => {
+      if (target.dataset.picked) {
+        picked.splice(Number(target.dataset.picked),1)
+        showPicked()
+      }
       if ('cancel' in target.dataset && sure(target,t('ნამდვილად გაუქმდეს?','Really cancel?'))) ctx.change(target,{action:'staffTask',...update(of(target),{status:'cancelled'})},keep(all,t('დავალება გაუქმდა.','Task cancelled.')))
       if (target.dataset.file && sure(target)) ctx.change(target,{action:'staffDrop',file:target.dataset.file}, () => {
-        data.employee.documents = data.employee.documents.filter(paper => paper.id !== target.dataset.file)
+        if (data.employee) data.employee.documents = data.employee.documents.filter(paper => paper.id !== target.dataset.file)
+        data.attached = data.attached.filter(paper => paper.id !== target.dataset.file)
         target.closest('li').remove()
       })
     }
     root.onchange = async ({target}) => {
       if (target.type !== 'file') return
+      if (gives) {
+        const files = [...target.files], wrong = files.find(wrongFile), task = of(target)
+        target.value = ''
+        if (wrong) message(wrong.name+': '+wrongFile(wrong),true)
+        const good = files.filter(file => !wrongFile(file))
+        if (task) return sendBriefs(task.id,good)
+        picked.push(...good)
+        dirty = true
+        return showPicked()
+      }
       const task = of(target), list = target.closest('form').querySelector('.docs')
       const paper = await sendPaper(target,list,ctx,{staff:data.employee.id,kind:'report',task:task.id})
       if (!paper) return
@@ -380,7 +424,13 @@ export function workPage(render, request, show, signedOut, user, section) {
       const go = (action, more, text) => ctx.change(event.submitter,{action,...update(task || {},more)},result => {
         // An approved task has added a payment on the server.
         if (more.status === 'approved') loaded = 0
+        const waiting = task ? [] : picked
         keep(all,text)(result)
+        if (!waiting.length) return
+        const row = [...root.querySelectorAll('details[data-id]')].find(one => one.dataset.id === result.item.id)
+        row.open = true
+        row.scrollIntoView({block:'center'})
+        sendBriefs(result.item.id,waiting)
       })
       if (sent.dataset.do === 'save') return missing(sent,'title','project','staff','due') || go('staffTask',{pay:'',...entered},t('დავალება გაიგზავნა.','Task sent.'))
       if (sent.dataset.do === 'report') return missing(sent,'report') || go('staffTaskReport',entered,t('რეპორტი გაიგზავნა.','Report sent.'))
