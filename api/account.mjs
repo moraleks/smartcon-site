@@ -44,6 +44,7 @@ export function request(form) {
   return data.city && /^\+?\d{9,15}$/.test(phone) && Object.values(data).every(v => v !== null) ? data : null
 }
 export const cookie = '__Host-smartcon'
+const guestAnswers = 5 // answers before a visitor has to register
 const sessionAge = 400*86400 // the longest browsers allow; renewed on each authenticated request
 export const errors = { invalid:400, code:400, phone:400, credentials:401, reverify:403, session:401, limit:429, budget:429, admin:403, stale:409, missing:404, exists:409, size:413, type:415, full:409, busy:409, unavailable:503 }
 export const origins = ['https://smartcon.ge', 'https://www.smartcon.ge']
@@ -92,13 +93,19 @@ export function handler(call, key, model = consult) {
         const {thread = '', question} = payload
         if (typeof thread !== 'string' || (thread && !/^[a-f0-9-]{36}$/.test(thread))) return invalid()
         if (action === 'ask' && (typeof question !== 'string' || !question.trim() || question.length > 1200)) return invalid()
-        if (!token && action === 'chat' && !guest) return thread ? reply(404,{error:'missing'}) : reply(200,{threads:[],turns:[],thread:'',account:''})
+        // A signed count of answers this browser has had. The per-address daily limit in Code.gs covers cleared cookies.
+        const seen = req.headers.cookie?.match(/(?:^|;\s*)__Host-smartcon-asked=(\d)\.([0-9a-f]{64})(?:;|$)/)
+        const asked = seen && seen[2] === digest('asked:'+seen[1]) ? Number(seen[1]) : 0
+        const left = token ? undefined : Math.max(0,guestAnswers - asked)
+        if (!token && action === 'ask' && !left) return reply(403,{error:'register'})
+        if (!token && action === 'chat' && !guest) return thread ? reply(404,{error:'missing'}) : reply(200,{threads:[],turns:[],thread:'',account:'',left})
+        let newGuest = ''
         data.thread = thread
         if (token) data.session = digest('session:'+token)
         else {
           const id = guest || randomBytes(32).toString('hex')
           data.guest = digest('guest:'+id)
-          if (!guest) res.setHeader('Set-Cookie', guestCookie(id))
+          if (!guest) res.setHeader('Set-Cookie', newGuest = guestCookie(id))
         }
         if (action === 'ask') {
           if (model === consult && !process.env.OPENAI_API_KEY?.trim()) throw Error('Missing configuration')
@@ -111,11 +118,17 @@ export function handler(call, key, model = consult) {
           result = await call({...data,action:'finish',ticket:result.ticket,thread:result.thread,
             question:question.trim(),answer,cost})
         }
+        if (result.error === 'limit' && !token && action === 'ask') return reply(403,{error:'register'})
         if (result.error === 'session' && action === 'chat') setSession('')
         if (result.error) return reply(errors[result.error] || 503,{error:result.error})
         if (!result.ok || !Array.isArray(result.threads) || !Array.isArray(result.turns)) throw Error()
         if (token) res.setHeader('Set-Cookie', sessionCookie(token))
-        return reply(200,{threads:result.threads,turns:result.turns,thread:result.thread,account:result.account})
+        else if (action === 'ask') {
+          const value = `${cookie}-asked=${asked + 1}.${digest('asked:'+(asked + 1))}; Max-Age=${sessionAge}; Path=/; HttpOnly; Secure; SameSite=Lax`
+          res.setHeader('Set-Cookie', newGuest ? [newGuest,value] : value)
+        }
+        return reply(200,{threads:result.threads,turns:result.turns,thread:result.thread,account:result.account,
+          left:left === undefined || action === 'chat' ? left : left - 1})
       }
       if (action === 'request') {
         const form = request(payload)

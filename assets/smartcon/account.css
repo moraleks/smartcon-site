@@ -170,3 +170,8 @@ section:has(#price-form) #status:not(:empty){position:sticky;bottom:76px;padding
 .project .project-name{font-size:16px;color:var(--ink);margin-top:6px}
 .result-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:0 16px}
 @container(max-width:560px){.results li{display:block}.result-actions{justify-content:flex-start;margin-top:4px}}
+
+/* Floating chat button, shown while the cabinet chat is closed */
+.chat-open #fab{display:none}
+@media(max-width:760px){#fab{bottom:calc(16px + env(safe-area-inset-bottom))}}
+@media(max-width:359px){#menu{grid-template-columns:minmax(0,1fr)}}

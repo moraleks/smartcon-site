@@ -74,7 +74,7 @@ function documents_(q, now, values) {
     const live = projects_()
     const sheet = SpreadsheetApp.openById(BOOK).getSheetByName('Accounts')
     const people = sheet.getRange(2,1,sheet.getLastRow() - 1,9).getValues()
-    return {ok:true,customers:people.map(p => ({email:p[0],name:p[1],phone:String(p[8] || ''),
+    return {ok:true,customers:people.map(p => ({email:p[0],name:p[1],phone:readPhone_(p[8]),
       projects:live.filter(({values:r}) => r[1] === p[5]).map(r => project(r.values)),
       files:ready.filter(({values:f}) => f[1] === p[5]).map(f => file(f.values))})).filter(p => p.files.length)}
   }
