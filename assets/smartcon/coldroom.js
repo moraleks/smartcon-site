@@ -64,11 +64,22 @@ var coldroom = (() => {
     return {volume, area, heat, total, day, kw:day/x.run, freezes:from > freezing && to < freezing,
       panels:walls+area*(x.floor?2:1)}
   }
+  // Electricity in kWh per day at the entered surrounding temperature: compressor, fans, defrost and lighting.
+  function electricity(x) {
+    const {heat,total,area} = load(x)
+    const boils = x.ti-8, condenses = x.to+12
+    // Share of the ideal efficiency that real units reach, fitted to rated units at −10 and −35 °C.
+    const share = .43-.0032*Math.min(25,Math.max(0,-10-boils))
+    const cop = share*(boils+273.15)/(condenses-boils)
+    return total/cop + heat.fan + area*8*x.lit/1000
+  }
+  // The same room with each panel thickness: [mm, kWh per day]
+  const usage = x => thicknesses.map(mm => [mm,electricity({...x,mm})])
   // The public page shows a band, because most inputs are assumed.
   function range(room) {
     const {kw} = load({...defaults(room),...room})
     return [Math.max(.5,Math.floor(kw*.8*2)/2), Math.ceil(kw*1.2*2)/2]
   }
-  return {products, limits, thicknesses, grades, valid, changes, defaults, load, range}
+  return {products, limits, thicknesses, grades, valid, changes, defaults, load, usage, range}
 })()
 if (typeof module === 'object') module.exports = coldroom // the server prices estimates with the same formula

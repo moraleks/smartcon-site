@@ -14,7 +14,7 @@ export const calculators = {
     file:t('სამაცივრო საკანი','cold room'),
     title:({input}) => `${t('სამაცივრო საკანი','Cold room')}, ${[input.L,input.W,input.H].map(v => number(v,en)).join(' × ')} ${words(en).m}`,
     figure:({result}) => number(result.kw,en)+' '+words(en).kw,
-    report:({input,...rest}, details) => coldroomReport({room:input,...rest,details},coldroom.products,en)
+    report:({input,...rest}, details) => coldroomReport({room:input,usage:coldroom.usage(input),...rest,details},coldroom.products,en)
   },
   solar:{
     page:'solar',

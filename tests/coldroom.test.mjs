@@ -5,7 +5,7 @@ import fs from 'node:fs'
 
 const context = vm.createContext({})
 vm.runInContext(fs.readFileSync('assets/smartcon/coldroom.js','utf8'),context)
-const {products,changes,defaults,load,range} = context.coldroom
+const {products,changes,defaults,load,usage,range} = context.coldroom
 const room = {L:5,W:4,H:3,prod:'mix'}
 const calc = extra => load({...defaults({...room,...extra}),...room,...extra})
 
@@ -36,5 +36,13 @@ test('the public range surrounds the calculated value for every product',()=>{
   for(const prod of Object.keys(products)) {
     const [low,high]=range({...room,prod}), {kw}=calc({prod})
     assert.ok(low<kw && kw<high)
+  }
+})
+test('electricity falls with thicker panels and stays near rated units',()=>{
+  for(const prod of ['mix','frozen']) {
+    const x={...defaults({...room,prod}),...room,prod,lit:0}, list=usage(x)
+    for(let i=1;i<list.length;i++) assert.ok(list[i][1]<list[i-1][1])
+    const {heat,total}=load(x), cop=total/(list.find(([mm])=>mm===x.mm)[1]-heat.fan)
+    assert.ok(prod==='mix' ? cop>2.07 && cop<2.9 : cop>1.1 && cop<1.6,prod+': '+cop)
   }
 })

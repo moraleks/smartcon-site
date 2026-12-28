@@ -1,10 +1,10 @@
 // Detailed cold-room calculator, shown in the account to signed-in visitors with a phone number.
 import {number} from './office.js'
-import {words, warnings, needs} from './coldroom-report.js'
+import {words, warnings, needs, energyUse} from './coldroom-report.js'
 import {downloadHtml, bindDownloads} from './download.js'
 import {saveHtml, bindSave} from './save-result.js'
 import {calculators} from './results.js'
-const {products, limits, thicknesses, defaults, load} = coldroom
+const {products, limits, thicknesses, defaults, load, usage} = coldroom
 const en = document.documentElement.lang === 'en'
 const t = (ka, english) => en ? english : ka
 const fmt = v => number(v,en)
@@ -28,11 +28,10 @@ export const coldroomHtml = `<h2>${t('სამაცივრო საკნ�
       ${select('ti',numbers.find(n => n[0] === 'ti')[1],temperatures.map(v => [v,degrees(v)]),'half')}${input('tp')}${input('day')}${input('stock')}
       ${select('place',w.place,w.places)}
       ${select('door',w.door,w.doors)}
-      ${select('grade',w.grade,w.grades)}</div>
-    <details><summary>${t('დამატებითი მონაცემები','More settings')}</summary><div class="fields">
+      ${select('grade',w.grade,w.grades)}
       ${select('mm',w.panel+', '+w.mm,thicknesses.map(v => [v,v]))}
       ${select('floor',w.floor,w.floors)}
-      ${input('hrs')}${input('man')}${input('lit')}${input('run')}${input('safe')}</div></details>
+      ${input('hrs')}${input('man')}${input('lit')}${input('run')}${input('safe')}</div>
     <button type="button" class="text-button" id="c-reset">${t('საწყისი მონაცემები','Reset')}</button>
   </form>
   <div class="calc-result"><p>${w.capacity}</p>
@@ -87,10 +86,14 @@ export function startColdroom(room = {}, estimate, signedOut, saved) {
     const r = load(x)
     $('warn').textContent = warnings(x,r,en).join(' ')
     $('kw').textContent = fmt(r.kw)+' '+kw
-    $('out').innerHTML = `<h3>${w.sources}</h3>
+    const rows = list => `<dl>${list.map(([label,value,unit]) => `<dt>${label}</dt><dd>${fmt(value)}${unit === '°' ? '' : ' '}${unit}</dd>`).join('')}</dl>`
+    const energy = energyUse(x,usage(x),en)
+    $('out').innerHTML = `<h3>${w.energy}</h3>${rows(energy.chosen)}
+      <h3>${w.byThickness}</h3>${rows(energy.compared)}<p>${w.energyNote}</p>
+      <h3>${w.sources}</h3>
       ${Object.entries(r.heat).sort((a,b) => b[1]-a[1]).map(([id,v]) => `<div class="heat"><span>${w.heat[id]}</span><b>${Math.round(v/r.total*100)}%</b><progress max="100" value="${v/r.total*100}" aria-hidden="true"></progress></div>`).join('')}
       <h3>${w.needs}</h3>
-      <dl>${needs(x,r,en).map(([label,value,unit]) => `<dt>${label}</dt><dd>${fmt(value)}${unit === '°' ? '' : ' '}${unit}</dd>`).join('')}</dl>
+      ${rows(needs(x,r,en))}
       <p>${w.preliminary}</p>`
   }
   function reset(size = {}) {
