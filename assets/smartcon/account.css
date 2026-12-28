@@ -467,3 +467,40 @@ body:has(.team-chat) #fab{display:none}
 .week{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:12px}
 .history .project{margin-top:10px}
 @media(max-width:480px){.today .ready-actions .btn{width:100%}.marks .doc-name{flex:1 1 60%}}
+
+/* SmartAI conversations */
+#talks .ready{margin-bottom:18px}
+#talks .ready h3{margin-top:0}
+#talks .ready h4{margin:18px 0 8px;font-size:14px}
+#talks .late{color:#a12722}
+#talks [aria-invalid=true]{border-color:#c83528}
+.talk-asks{background:#fff6ee;border-color:#ffcfa6}
+.talk-asks li{flex-wrap:wrap}
+.talk-more{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#talks .talk-more .btn{width:auto;min-height:44px;padding:8px 16px}
+#talks .remove{padding:0 10px;min-height:44px;color:#a12722}
+.talk-sums{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.talk-sums small{display:block}
+.talk-sums b{font-size:24px;color:var(--ink)}
+.talk-sums span{font-size:15px;font-weight:500;color:var(--muted)}
+.talk-form{grid-template-columns:minmax(0,260px) auto;align-items:end;justify-content:start;gap:12px;margin-top:18px}
+#talks .talk-form .btn{width:auto;min-height:50px}
+#talks .login-method{flex-wrap:wrap;background:#e4edf8;margin-bottom:12px}
+#talks .login-method button{flex:1 0 auto;padding:6px 12px}
+.talk-people{list-style:none;margin:12px 0 0;padding:0;background:white;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.talk-people li+li{border-top:1px solid var(--line)}
+.talk-people .none{padding:18px;color:var(--muted);font-size:14px}
+.talk-people button{display:flex;justify-content:space-between;gap:16px;width:100%;padding:14px 18px;text-align:left;font-size:15px}
+.talk-people button:hover{background:var(--pale)}
+.talk-people button>span{min-width:0;overflow-wrap:anywhere}
+.talk-people small{display:block;color:var(--muted);font-size:13px;font-weight:450;line-height:1.55}
+.talk-people .talk-count{flex:none;text-align:right}
+#talk-threads{display:grid;gap:12px}
+#talk-threads small{display:block;margin-top:3px;color:var(--muted);font-size:13px;font-weight:450}
+.talk-turns{display:grid;gap:18px;padding-bottom:18px}
+.talk-turns div{display:grid;gap:8px}
+.talk-turns p{max-width:88%;padding:10px 14px;font-size:14px;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
+.talk-turns .asked-text{justify-self:end;border-radius:14px 4px 14px 14px;background:#135cbb;color:white}
+.talk-turns .answer-text{justify-self:start;border-radius:4px 14px 14px;background:var(--pale)}
+section:has(#talks) #status:not(:empty){position:sticky;bottom:76px;padding:12px 16px;border-radius:10px;background:white;box-shadow:0 6px 24px #0a294426}
+@container(max-width:480px){.talk-people button{flex-direction:column;gap:6px}.talk-people .talk-count{text-align:left}.talk-form{grid-template-columns:minmax(0,1fr) auto}}

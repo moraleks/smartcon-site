@@ -9,6 +9,7 @@ async function verifier(password, salt = randomBytes(16).toString('hex')) {
 }
 import { consult, prompt } from '../lib/consultant.mjs'
 import { note } from '../lib/knowledge.mjs'
+import { topic, main } from '../lib/topics.mjs'
 import { estimate, clean, defaults } from '../lib/estimate.mjs'
 import { solarEstimate, solarDefaults, businessTariff } from '../lib/solar-price.mjs'
 import { calculators, seal } from '../lib/calculators.mjs'
@@ -48,7 +49,7 @@ export function request(form) {
 export const cookie = '__Host-smartcon'
 const guestAnswers = 5 // answers before a visitor has to register
 const sessionAge = 400*86400 // the longest browsers allow; renewed on each authenticated request
-export const errors = { invalid:400, code:400, phone:400, credentials:401, reverify:403, session:401, limit:429, budget:429, admin:403, confirm:403, stale:409, missing:404, exists:409, size:413, type:415, full:409, busy:409, unavailable:503 }
+export const errors = { invalid:400, code:400, phone:400, credentials:401, reverify:403, session:401, limit:429, budget:429, quota:403, admin:403, confirm:403, stale:409, missing:404, exists:409, size:413, type:415, full:409, busy:409, unavailable:503 }
 export const origins = ['https://smartcon.ge', 'https://www.smartcon.ge', 'https://staff.smartcon.ge']
 // Employees have their own address. Its sessions are separate, because the cookies belong to one host.
 export const staffHost = host => host === 'staff.smartcon.ge' || (!!process.env.VERCEL_URL && host === process.env.VERCEL_URL)
@@ -120,7 +121,7 @@ export function handler(call, key, model = consult) {
         if (action === 'ask' && result.ok === true && result.ticket) {
           const {answer,cost} = await model(prompt(question.trim(),result.turns,payload.lang,result.notes))
           result = await call({...data,action:'finish',ticket:result.ticket,thread:result.thread,
-            question:question.trim(),answer,cost})
+            question:question.trim(),answer,cost,topic:topic(question)})
         }
         if (result.error === 'limit' && !token && action === 'ask') return reply(403,{error:'register'})
         if (result.error === 'session' && action === 'chat') setSession('')
@@ -131,7 +132,7 @@ export function handler(call, key, model = consult) {
           const value = `${cookie}-asked=${asked + 1}.${digest('asked:'+(asked + 1))}; Max-Age=${sessionAge}; Path=/; HttpOnly; Secure; SameSite=Lax`
           res.setHeader('Set-Cookie', newGuest ? [newGuest,value] : value)
         }
-        return reply(200,{threads:result.threads,turns:result.turns,thread:result.thread,account:result.account,
+        return reply(200,{threads:result.threads,turns:result.turns,thread:result.thread,account:result.account,quota:result.quota,
           left:left === undefined || action === 'chat' ? left : left - 1})
       }
       if (action === 'request') {
@@ -165,6 +166,19 @@ export function handler(call, key, model = consult) {
         // The price list stays here. The visitor gets item names, quantities and the total.
         const offer = (calculator === 'solar' ? solarEstimate : estimate)(payload.room,list)
         return reply(200,{estimate:offer,seal:seal({calculator,input:payload.room,estimate:offer,account},key)})
+      }
+      if (['talks','talkLimit','talkMore','talkAsk'].includes(action)) {
+        if (!token) return reply(401,{error:'session'})
+        const {person = '', limit, amount} = payload
+        if (typeof person !== 'string' || (person && !/^(u:[a-f0-9-]{36}|g:[a-f0-9]{64})$/.test(person)) ||
+            typeof (payload.thread ?? '') !== 'string' || (action === 'talkAsk' && typeof account !== 'string')) return invalid()
+        // The Workspace script checks the administrator role stored with the account.
+        const result = await call({...data,person,thread:payload.thread,limit,amount,account,session:digest('session:'+token)})
+        if (result.error) return reply(errors[result.error] || 503,{error:result.error})
+        if (result.ok !== true) throw Error()
+        res.setHeader('Set-Cookie', sessionCookie(token))
+        const threads = result.threads?.map(({topics,...thread}) => ({...thread,topic:main(topics,thread.title)}))
+        return reply(200,{quota:result.quota,people:result.people,limit:result.limit,spent:result.spent,budget:result.budget,threads,turns:result.turns})
       }
       if (['knowledge','knowledgeSave','knowledgeDelete'].includes(action)) {
         if (!token) return reply(401,{error:'session'})

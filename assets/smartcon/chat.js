@@ -10,6 +10,7 @@ const suggestions = [
 const errors = {
   full:t('საუბარი დასრულებულია. დაიწყეთ ახალი ჩატი.', 'This conversation is full. Start a new chat.'),
   budget:t('ამ თვის AI ლიმიტი ამოიწურა. მოგვწერეთ info@smartcon.ge-ზე.', 'Monthly AI limit reached. Contact info@smartcon.ge.'),
+  quota:t('ამ თვის კითხვების ლიმიტი ამოიწურა.', 'You have used this month\'s questions.'),
   busy:t('პასუხი მზადდება. ცოტა ხანში სცადეთ ხელახლა.', 'A reply is in progress. Please try again shortly.'),
   missing:t('საუბარი ვერ მოიძებნა.', 'Conversation unavailable.'),
   limit:t('გთხოვთ, ცოტა ხანში სცადოთ ხელახლა.', 'Please wait before trying again.'),
@@ -68,25 +69,28 @@ function createChat({parent,onToggle} = {}) {
       </div>
       <div id="status" role="status"></div>
       <div id="invite" hidden><span></span><a class="register" href="${accountPath}#register">${t('რეგისტრაცია','Register')}</a></div>
+      <div id="quota" hidden><span></span><button>${t('მეტის მოთხოვნა','Ask for more')}</button></div>
       <button id="retry" hidden>${t('ხელახლა ცდა','Retry')}</button>
       <div class="bottom">
         <form>
           <textarea rows="1" maxlength="1200" required aria-label="${t('თქვენი კითხვა','Your question')}" placeholder="${t('დაწერეთ კითხვა…','Ask a question…')}"></textarea>
           <button type="submit" aria-label="${t('გაგზავნა','Send')}" disabled>${icon('M4 12h16m-7-7 7 7-7 7')}</button>
         </form>
-        <p>${t('OpenAI იღებს კითხვასა და ამ საუბრის ბოლო შეტყობინებებს. ნუ დაწერთ პირად მონაცემებს. ტექნიკური გადაწყვეტილება გადაამოწმეთ ინჟინერთან.', 'OpenAI receives your question and recent messages in this chat. Avoid personal data. Confirm technical decisions with an engineer.')}</p>
+        <p>${t('საუბარი ინახება და მისი ნახვა Smartcon-ის ადმინისტრატორს შეუძლია. OpenAI იღებს კითხვასა და ამ საუბრის ბოლო შეტყობინებებს. ნუ დაწერთ პირად მონაცემებს. ტექნიკური გადაწყვეტილება გადაამოწმეთ ინჟინერთან.', 'Conversations are saved and Smartcon\'s administrator can read them. OpenAI receives your question and recent messages in this chat. Avoid personal data. Confirm technical decisions with an engineer.')}</p>
       </div>
     </div>`
   const get = selector => root.querySelector(selector)
   const input = get('textarea'), log = get('#log'), list = get('#threads')
   const status = get('#status'), history = get('#history'), account = get('#account')
   const reset = get('#new'), close = get('#close'), retry = get('#retry')
-  const invite = get('#invite')
+  const invite = get('#invite'), quota = get('#quota')
   const form = get('form'), send = get('[type=submit]')
   let trigger, data, busy = false, loaded = false, destroyed = false
+  // Employees have a monthly number of questions.
+  const spent = () => !!data?.quota && data.quota.used >= data.quota.limit
   const focus = el => el?.focus({preventScroll:true})
   function controls() {
-    send.disabled = busy || !data || !input.value.trim()
+    send.disabled = busy || !data || spent() || !input.value.trim()
     reset.disabled = history.disabled = busy || !data
     input.readOnly = busy && !!data
     account.toggleAttribute('inert', busy)
@@ -129,6 +133,15 @@ function createChat({parent,onToggle} = {}) {
     if (!invite.hidden) invite.firstChild.textContent = data.left
       ? t(`რეგისტრაციამდე დარჩენილია ${data.left} პასუხი. `,`${data.left} ${data.left === 1 ? 'answer' : 'answers'} left before you register. `)
       : t('უფასო პასუხები ამოიწურა. ','You have used your free answers. ')
+    quota.hidden = !data.quota
+    if (data.quota) {
+      const {used,limit,asked,declined} = data.quota, left = Math.max(0,limit - used)
+      quota.classList.toggle('empty',!left)
+      quota.lastChild.hidden = left > 0 || asked || declined
+      quota.firstChild.textContent = left ? t(`ამ თვეში დარჩენილია ${left} კითხვა ${limit}-დან.`,`${left} of ${limit} questions left this month.`)
+        : t('ამ თვის კითხვები ამოიწურა. ','You have used this month\'s questions. ') + (asked ? t('მოთხოვნა ადმინისტრატორს გაეგზავნა.','Your request was sent to the administrator.')
+        : declined ? t('ადმინისტრატორმა ამ თვეში ლიმიტი აღარ გაზარდა.','The administrator did not add more this month.') : '')
+    }
     if (!data.turns.length) {
       const welcome = bubble('')
       welcome.innerHTML = `<strong>${t('გამარჯობა!','Hello!')} 👋</strong> ${t('მე ვარ SmartAI, სმარტკონის AI ასისტენტი. მზად ვარ, დაგეხმაროთ საინჟინრო გადაწყვეტილებებში.','I’m SmartAI, Smartcon’s AI assistant. I’m ready to help you with engineering decisions.')}<br><br>${t('მომწერეთ თქვენი კითხვა და რა გჭირდებათ, და გიპასუხებთ.','Send me your question and what you need, and I’ll reply.')}`
@@ -171,6 +184,7 @@ function createChat({parent,onToggle} = {}) {
         throw new Error(result.error)
       }
       status.textContent = ''
+      if (action === 'talkAsk') return render({...data,quota:result.quota})
       if (asking || data) input.value = ''
       render(result)
       if (asking && !host.hidden && matchMedia('(pointer:fine)').matches) focus(input)
@@ -229,6 +243,7 @@ function createChat({parent,onToggle} = {}) {
     render({...data,thread:'',turns:[]})
     focus(input)
   }
+  quota.lastChild.onclick = () => request('talkAsk',{account:data.account})
   retry.onclick = () => request('chat')
   input.oninput = controls
   input.onkeydown = e => {
@@ -265,7 +280,8 @@ function createChat({parent,onToggle} = {}) {
       trigger = el
       quiet = false
       reveal()
-      if (!data) request('chat')
+      // The administrator may have added questions since.
+      if (!data || spent()) request('chat',{thread:data?.thread || ''})
     },
     dock(el) {
       trigger = el
