@@ -397,3 +397,20 @@ test('an administrator can look at an employee\'s pages, without the messages',a
   // Nobody else can ask for another employee.
   assert.equal((await post(gio,{action:'staffMe',staff:nino.id})).value.employee.id,gio.id)
 })
+
+test('the administrator\'s own cabinet lists names and positions, without an emailed code',async() => {
+  const {join,post,card,apply} = fixture()
+  const admin = join('owner@example.com',{role:'admin',trusted:false}), manager = join('manager@example.com',{role:'admin'})
+  const nino = join('nino@example.com'), gio = join('gio@example.com')
+  const team = who => post(who,{action:'team'},'smartcon.ge')
+  assert.deepEqual((await team(admin)).value.people,[])
+  await post(manager,card)
+  await apply(gio,{name:'გიორგი ბერიძე'})
+  assert.deepEqual((await team(admin)).value,{people:[
+    {name:'ნინო მაისურაძე',position:'ელექტრიკოსი',status:'active',role:''},{name:'გიორგი ბერიძე',position:'',status:'pending',role:''}]})
+  assert.equal((await team(nino)).status,403)
+  assert.equal((await team()).status,401)
+  // The full cards still answer only on the employees' address, after the code.
+  assert.equal((await post(admin,{action:'staffAll'},'smartcon.ge')).status,403)
+  assert.equal((await post(admin,{action:'staffAll'})).value.error,'confirm')
+})
