@@ -113,8 +113,13 @@ function enterCabinet() {
     document.querySelector('main > section').insertAdjacentHTML('beforebegin',`<h1 id="greeting"></h1>
       <nav id="menu" aria-label="${t('კაბინეტის მენიუ','Account menu')}">
       <button id="ask" aria-expanded="false">${icon(icons.chat)}SmartAI</button>
-      ${[...sections,...member.admin ? adminSections : []].map(([id,label]) => `<a href="#${id}">${icon(icons[id])}${label}</a>`).join('')}
-      <button id="logout">${icon(icons.logout)}${t('გასვლა','Sign out')}</button></nav>`)
+      ${[...sections,...member.admin ? adminSections : []].map(([id,label]) => `<a href="#${id}">${icon(icons[id])}${label}</a>`).join('')}</nav>`)
+    document.querySelector('header .account-link').insertAdjacentHTML('afterend',`<div id="account">
+      <button class="account-link" id="account-toggle" aria-controls="account-menu" aria-expanded="false" aria-label="${t('ჩემი ანგარიში','My account')}">${icon(icons.profile)}</button>
+      <div id="account-menu" hidden><a href="#profile">${icon(icons.profile)}${t('ჩემი პროფილი','My profile')}</a>
+      <button id="logout">${icon(icons.logout)}${t('გასვლა','Sign out')}</button></div></div>`)
+    $('account-toggle').onclick = () => accountMenu($('account-menu').hidden)
+    $('account-menu').onclick = () => accountMenu(false)
     document.querySelector('main > section').insertAdjacentHTML('afterend','<div id="dock"></div>')
     document.body.insertAdjacentHTML('beforeend',`<button id="fab" class="consultant-link" aria-expanded="false">${icon(icons.chat)}${t('ჰკითხეთ SmartAI-ს','Ask SmartAI')}</button>`)
     for (const id of ['ask','fab']) $(id).onclick = () => openChat($(id))
@@ -124,6 +129,11 @@ function enterCabinet() {
   }
   $('greeting').textContent = t('მოგესალმებით','Welcome') + (member.name ? ', '+member.name : '')
 }
+function accountMenu(open) {
+  if (!$('account')) return
+  $('account-menu').hidden = !open
+  $('account-toggle').setAttribute('aria-expanded', String(open))
+}
 function leaveCabinet() {
   forgetPrices()
   forgetKnowledge()
@@ -131,7 +141,7 @@ function leaveCabinet() {
   forgetResults()
   closeChat()
   document.body.classList.remove('cabinet','chat-open')
-  for (const id of ['greeting','menu','dock','fab']) $(id)?.remove()
+  for (const id of ['greeting','menu','account','dock','fab']) $(id)?.remove()
 }
 function current(id) {
   for (const link of $('menu').querySelectorAll('a')) {
@@ -342,8 +352,7 @@ function start() {
   const chat = location.hash === '#chat'
   member = null
   document.querySelector('.language').hash = location.hash
-  render(`<button class="text-button" id="retry">${t('ხელახლა ცდა','Retry')}</button>`)
-  $('retry').onclick = start
+  render('')
   request('current', {}, data => {
     data.email ? home(data) : login('',['#coldroom','#register'].includes(location.hash))
     if (chat && !data.email) openChat(panel.querySelector('.chat-entry[href="#chat"]') || panel)
@@ -354,6 +363,14 @@ panel.addEventListener('click', event => {
   if (!link) return
   event.preventDefault()
   openChat(link)
+})
+for (const type of ['click','focusin']) document.addEventListener(type, event => {
+  if (!$('account')?.contains(event.target)) accountMenu(false)
+})
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || !$('account') || $('account-menu').hidden) return
+  accountMenu(false)
+  $('account-toggle').focus()
 })
 window.addEventListener('hashchange', () => {
   if (busy) return location.reload()
