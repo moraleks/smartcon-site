@@ -268,7 +268,11 @@ section:has(#staff) #status:not(:empty){position:sticky;bottom:76px;padding:12px
 #staff .drop{margin-bottom:16px}
 .editor summary{color:var(--blue);font-weight:650}
 .work-form>label{margin-bottom:16px}
-.work-form fieldset{margin-bottom:18px}
+.work-form fieldset,.rights{margin-bottom:18px}
+.rights .choice{align-items:flex-start}
+.rights .choice small{display:block;color:var(--muted)}
+.reports{margin:4px 0 8px 28px;padding-left:14px;border-left:2px solid #d5e2f0}
+.reports p{margin:4px 0;font-size:14px;color:var(--muted)}
 .work-form .drop+.note-actions,.work-view form .note-actions{margin-top:4px}
 .work-view>.note-actions{margin-top:18px}
 .work-view .doc-name b{display:block;font-size:13px}

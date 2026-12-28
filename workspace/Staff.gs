@@ -4,7 +4,8 @@
 // Employees register themselves on staff.smartcon.ge. An account sees the pages when an administrator has
 // approved its registration and the card with its verified email is active.
 const STAFF_COLUMNS = ['ID','Email','Name','Phone','Position','Start date','Status','Drive folder','Created (UTC)','Updated (UTC)','Invited (UTC)',
-  'Contract number','Home address','Registration waiting for approval (JSON)','Approved (UTC)','Role']
+  'Contract number','Home address','Registration waiting for approval (JSON)','Approved (UTC)','Role',
+  'Manager of (JSON)','May set positions']
 const PAPER_COLUMNS = ['ID','Employee','Kind','Valid until','Name','Type','Size','Uploaded (UTC)','Status','Drive file','Task']
 const HISTORY_COLUMNS = ['Time (UTC)','Account','Action','Employee','Details']
 const STAFF_COUNT = 300
@@ -29,7 +30,10 @@ function staffBook_() {
 // Looked up on every sign-in, so it is kept in script properties and not read from the spreadsheet.
 const staffKey_ = email => 'staff-' + hash_(email)
 const isStaff_ = email => !!PropertiesService.getScriptProperties().getProperty(staffKey_(email))
-// What an employee does for the whole company: accountant, supplier or nothing. Kept for the menu shown at sign-in.
+// Who works under this employee: null when the administrator has not made them a manager.
+const reports_ = s => s[16] ? JSON.parse(s[16]) : null
+// What an employee may do besides their own work, as words: accountant or supplier, manager, titles. Kept for the menu shown at sign-in.
+const rights_ = s => [s[15],s[16] && 'manager',s[17] && 'titles'].filter(Boolean).join(' ')
 const roleKey_ = id => 'staff-role-' + id
 function staffRole_(email) {
   const store = PropertiesService.getScriptProperties(), id = store.getProperty(staffKey_(email))
@@ -56,7 +60,7 @@ function staffApply_(q, now, email) {
   const cards = table_('Employees',STAFF_COLUMNS,book)
   const listed = cards.rows.filter(({values:s}) => s[6] !== 'deleted')
   const old = listed.find(({values:s}) => s[1] === email)
-  const s = old ? old.values : [Utilities.getUuid(),email,q.data.name,'','','','pending','',stamp,'','','','','','','']
+  const s = old ? old.values : [Utilities.getUuid(),email,q.data.name,'','','','pending','',stamp,'','','','','','','','','']
   if (s[13]) return {ok:true,application:'pending'}
   if (listed.filter(({values}) => values[13]).length >= STAFF_WAITING || (!old && listed.length >= STAFF_COUNT)) return {error:'limit'}
   if (s[6] === 'declined') {
@@ -120,7 +124,7 @@ function staff_(q, now, values, trusted, trust) {
     history.write(history.next,[stamp,email,action,staff,details])
   }
   const card = s => ({id:s[0],email:s[1],name:s[2],phone:readPhone_(s[3]),position:s[4],started:s[5],status:s[6],updated:s[9],
-    contract:s[11],home:s[12],role:s[15],
+    contract:s[11],home:s[12],role:s[15],reports:reports_(s),titles:!!s[17],rights:rights_(s),
     documents:ready.filter(({values:p}) => p[1] === s[0]).map(({values:p}) => paper(p))})
 
   // What administrators see besides: the registration that waits for an answer.
@@ -136,13 +140,19 @@ function staff_(q, now, values, trusted, trust) {
     if (!found) return {error:'missing'}
     if (view) note('view',view)
     // Colleagues are listed for the chat, without their contact details.
-    const lists = workLists_(book,found.values[0],found.values[15])
+    const lists = workLists_(book,found.values[0],found.values[15],reports_(found.values))
+    // Files that were sent with the tasks this manager has given.
+    if (lists.crew) lists.crew.files = ready.filter(({values:p}) => p[10] && lists.crew.tasks.some(task => task.id === p[10] && task.by === found.values[0])).map(({values:p}) => paper(p))
     return {ok:true,account,employee:card(found.values),company:company(),...lists,
       noticed:store.getProperty(noticeKey_(found.values[0])) || '',days:days_(book,local_(now).slice(0,7),{own:found.values[0]},lists.projects),
       people:people.map(({id,name,position,status}) => ({id,name,position,status}))}
   }
   if (q.action === 'staffRead') {
-    const found = ready.find(({values:p}) => p[0] === q.file && (admin || p[1] === own || p[1] === COMPANY))
+    const given = p => {
+      const boss = p[10] && listed.find(({values:s}) => s[0] === own), under = boss && reports_(boss.values)
+      return !!under && under.includes(p[1]) && workTable_('Tasks',book).items.some(({item}) => item.id === p[10] && item.by === own)
+    }
+    const found = ready.find(({values:p}) => p[0] === q.file && (admin || p[1] === own || p[1] === COMPANY || given(p)))
     if (!found) return {error:'missing'}
     const p = found.values
     if (!(Number.isSafeInteger(q.from) && q.from >= 0 && q.from < Number(p[6]))) return {error:'invalid'}
@@ -169,8 +179,14 @@ function staff_(q, now, values, trusted, trust) {
     if (!q.address || !q.name || !['active','ended'].includes(q.status)) return {error:'invalid'}
     if (listed.some(({values:s}) => s[1] === q.address && s[0] !== q.staff)) return {error:'exists'}
     if (!old && listed.length >= STAFF_COUNT) return {error:'full'}
-    const before = old ? old.values.slice() : [Utilities.getUuid(),'','','','','','','',stamp,'','','','','','','']
+    const before = old ? old.values.slice() : [Utilities.getUuid(),'','','','','','','',stamp,'','','','','','','','','']
     const next = before.slice()
+    // Left as they are when the page does not send them.
+    if (q.reports !== undefined) {
+      if (q.reports && q.reports.some(id => id === next[0] || !listed.some(({values:s}) => s[0] === id))) return {error:'invalid'}
+      next[16] = q.reports ? JSON.stringify(q.reports) : ''
+    }
+    if (q.titles !== undefined) next[17] = q.titles ? 'yes' : ''
     next.splice(1,6,q.address,q.name,q.phone,q.position,q.started,q.status)
     next[9] = stamp
     next.splice(11,2,q.contract,q.home)
@@ -180,13 +196,26 @@ function staff_(q, now, values, trusted, trust) {
     else if (before[2] !== q.name) Drive.Files.update({name:q.name},next[7])
     next[15] = q.role
     cards.write(old ? old.row : cards.next,next)
-    if (q.role) store.setProperty(roleKey_(next[0]),q.role)
+    if (rights_(next)) store.setProperty(roleKey_(next[0]),rights_(next))
     else store.deleteProperty(roleKey_(next[0]))
     if (before[1]) store.deleteProperty(staffKey_(before[1]))
     if (before[1] && before[1] !== q.address) store.deleteProperty(waitKey_(before[1]))
     if (q.status === 'active' && next[14]) store.setProperty(staffKey_(q.address),next[0])
-    note(old ? 'change' : 'add',next[0],STAFF_COLUMNS.filter((_,i) => (i > 0 && i < 7 || [11,12,15].includes(i)) && before[i] !== next[i]).join(', '))
+    note(old ? 'change' : 'add',next[0],STAFF_COLUMNS.filter((_,i) => (i > 0 && i < 7 || [11,12,15,16,17].includes(i)) && before[i] !== next[i]).join(', '))
     return {ok:true,employee:full(next)}
+  }
+
+  if (q.action === 'staffPosition') {
+    // Nobody sets their own position, and employees only with the administrator's permission.
+    const mine = listed.find(({values:s}) => s[0] === own)
+    if (!admin && !(mine && mine.values[17] && q.staff !== own)) return {error:'admin'}
+    const found = listed.find(({values:s}) => s[0] === q.staff && s[6] === 'active')
+    if (!found || found.values[4] !== q.was) return {error:'stale'}
+    found.values[4] = q.position
+    found.values[9] = stamp
+    cards.write(found.row,found.values)
+    note('position',q.staff)
+    return {ok:true,position:q.position}
   }
 
   if (q.action === 'staffApprove' || q.action === 'staffDecline') {
@@ -249,7 +278,7 @@ function staff_(q, now, values, trusted, trust) {
   if (!['staffInvite','staffDelete','staffStart'].includes(q.action)) {
     const name = admin ? values[1] || 'ადმინისტრაცია' : people.find(p => p.id === own).name
     const mine = listed.find(({values:s}) => s[0] === own)
-    return work_(q,now,{admin,own,role:mine ? mine.values[15] : '',name,stamp,book,people,note,
+    return work_(q,now,{admin,own,role:mine ? mine.values[15] : '',reports:mine && reports_(mine.values),name,stamp,book,people,note,
       suppliers:listed.filter(({values:s}) => s[15] === 'supplier' && s[6] === 'active' && s[14]).map(({values:s}) => s[1])})
   }
   if (!admin && !(q.action === 'staffStart' && q.staff === own && q.kind === 'report' && openTask(q.task))) return {error:'admin'}
@@ -281,7 +310,7 @@ function staff_(q, now, values, trusted, trust) {
       p.values[8] = 'deleted'
       papers.write(p.row,p.values)
     })
-    cards.write(chosen.row,[s[0],'','','','','','deleted','',s[8],stamp,'','','','','',''])
+    cards.write(chosen.row,[s[0],'','','','','','deleted','',s[8],stamp,'','','','','','','',''])
     for (const key of [staffKey_(s[1]),waitKey_(s[1]),roleKey_(s[0]),noticeKey_(s[0]),'drive-staff-photos-' + s[0]]) store.deleteProperty(key)
     store.deleteProperty('drive-staff-' + s[0])
     note('delete',s[0])

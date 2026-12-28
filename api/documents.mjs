@@ -206,6 +206,11 @@ export function handler(call, key, send = fetch) {
         if (staff && typeof body.updated !== 'string') return fail('invalid')
         return await answer('staffSave',{...card,staff,updated:body.updated})
       }
+      if (action === 'staffPosition') {
+        const position = body.position === '' ? '' : label(body.position,80)
+        if (!staff || (body.position !== '' && !position) || typeof body.was !== 'string') return fail('invalid')
+        return await answer(action,{staff,position,was:body.was})
+      }
       if (action === 'staffApply') {
         const data = application(body.data,label)
         return typeof data === 'string' ? fail(data) : await answer(action,{data})
