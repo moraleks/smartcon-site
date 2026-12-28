@@ -109,7 +109,15 @@ section:has(#notes) #status:not(:empty){position:sticky;bottom:76px;padding:12px
 #menu #ask{border-color:var(--orange);font-weight:650}
 #menu #ask svg{color:#c24e00}
 #menu #ask:hover,.chat-open #menu #ask{background:#fff3ea}
-#menu #logout{border-color:transparent;background:none;color:var(--muted)}
+/* The profile icon in the header opens a small menu here, so it also stays on very narrow phones. */
+.cabinet .top>.account-link{display:none}
+#account{position:relative;flex:none}
+#account .account-link{display:grid}
+#account-menu{position:absolute;top:calc(100% + 10px);right:0;width:max-content;min-width:200px;padding:8px;border:1px solid var(--line);border-radius:14px;background:white;box-shadow:0 14px 34px #0a294426}
+#account-menu[hidden]{display:none}
+#account-menu :is(a,button){display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:10px 14px;border-radius:9px;font-size:15px;font-weight:550;text-align:left}
+#account-menu :is(a,button):hover{background:#e8f1fc}
+#account-menu svg{width:21px;height:21px;color:var(--blue)}
 .cabinet main section{align-self:start;padding:0;container-type:inline-size}
 .cabinet #panel>h2{font-size:18px;letter-spacing:-.02em;margin-bottom:14px}
 .ready,.tile,.cabinet #panel>form:not(#coldroom){background:white;border:1px solid var(--line);border-radius:20px;padding:clamp(20px,2.4vw,34px)}
