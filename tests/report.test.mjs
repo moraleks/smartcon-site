@@ -6,7 +6,7 @@ import {docx,xlsx,zip} from '../assets/smartcon/office.js'
 
 const base={L:5,W:4,H:3,prod:'mix'},room={...coldroom.defaults(base),...base},result=coldroom.load(room)
 const estimate={total:2530,lines:[{name:'კარი',en:'Door',quantity:1,unit:'pc',price:777123}],markup:888321}
-const make=(extra={},en=false)=>coldroomReport({room,result,date:Date.UTC(2026,11,27,21),...extra},coldroom.products,en)
+const make=(extra={},en=false)=>coldroomReport({room,result,usage:coldroom.usage(room),date:Date.UTC(2026,11,27,21),...extra},coldroom.products,en)
 const logo=new Uint8Array([1,2,3])
 // The files are stored without compression, so their text can be read directly.
 const text=bytes=>new TextDecoder().decode(bytes)
@@ -21,12 +21,12 @@ test('both files hold the inputs, the result, the estimate and the preliminary n
   assert.ok(text(xlsx(report,logo)).includes('<v>2530</v>'))
 })
 test('the report covers every option and leaves out a price nobody asked for',()=>{
-  assert.equal(make().sections.length,3)
-  assert.equal(make().notes.length,1)
-  assert.equal(make({estimate:null}).notes.length,2)
+  assert.equal(make().sections.length,5)
+  assert.equal(make().notes.length,2)
+  assert.equal(make({estimate:null}).notes.length,3)
   for(const to of [25,32,35]) for(const door of [1,2,3]) for(const floor of [true,false]) for(const en of [true,false]) {
     const x={...room,to,door,floor,sun:to===35,ti:-20}
-    const report=coldroomReport({room:x,result:coldroom.load(x),date:0},coldroom.products,en)
+    const report=coldroomReport({room:x,result:coldroom.load(x),usage:coldroom.usage(x),date:0},coldroom.products,en)
     assert.equal(report.warnings.length,floor?1:2)
     for(const {rows} of report.sections) for(const [label,value] of rows) assert.ok(label && (typeof value==='string' ? value : Number.isFinite(value)))
   }
