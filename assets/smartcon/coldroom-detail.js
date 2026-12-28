@@ -27,7 +27,8 @@ export const coldroomHtml = `<h2>${t('სამაცივრო საკნ�
     <div class="fields">${select('prod',w.product,Object.entries(products).map(([id,p]) => [id,p[en?1:0]]))}
       ${select('ti',numbers.find(n => n[0] === 'ti')[1],temperatures.map(v => [v,degrees(v)]),'half')}${input('tp')}${input('day')}${input('stock')}
       ${select('place',w.place,w.places)}
-      ${select('door',w.door,w.doors)}</div>
+      ${select('door',w.door,w.doors)}
+      ${select('grade',w.grade,w.grades)}</div>
     <details><summary>${t('დამატებითი მონაცემები','More settings')}</summary><div class="fields">
       ${select('mm',w.panel+', '+w.mm,thicknesses.map(v => [v,v]))}
       ${select('floor',w.floor,w.floors)}
@@ -63,7 +64,7 @@ export function startColdroom(room = {}, estimate, signedOut, saved) {
     fill()
     let problem = ''
     const x = {prod:$('prod').value,to:parseInt($('place').value),sun:$('place').value.endsWith('s'),
-      door:Number($('door').value),mm:Number($('mm').value),floor:$('floor').value === '1'}
+      door:Number($('door').value),mm:Number($('mm').value),grade:$('grade').value,floor:$('floor').value === '1'}
     for (const [id,label,unit] of numbers) {
       const [min,max] = limits[id]
       x[id] = read(id)
@@ -94,7 +95,7 @@ export function startColdroom(room = {}, estimate, signedOut, saved) {
   }
   function reset(size = {}) {
     own = {}
-    const start = {L:5,W:4,H:3,prod:'mix',place:'32',door:'2',floor:'1',hrs:24,man:2,lit:4,safe:10}
+    const start = {L:5,W:4,H:3,prod:'mix',place:'32',door:'2',grade:'standard',floor:'1',hrs:24,man:2,lit:4,safe:10}
     for (const id in start) $(id).value = start[id]
     for (const id of ['L','W','H']) if (size[id] > 0) $(id).value = size[id]
     if (Object.hasOwn(products,size.prod)) $('prod').value = size.prod
@@ -142,6 +143,7 @@ export function startColdroom(room = {}, estimate, signedOut, saved) {
     $('place').value = saved.to+(saved.sun ? 's' : '')
     $('door').value = saved.door
     $('mm').value = saved.mm
+    $('grade').value = saved.grade ?? 'standard'
     $('floor').value = saved.floor ? '1' : '0'
     own = Object.fromEntries(['ti',...derived].map(id => [id,true]))
     update()

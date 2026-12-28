@@ -31,9 +31,10 @@ var coldroom = (() => {
   const limits = {L:[1,60],W:[1,60],H:[1.8,12],ti:[-30,15],tp:[-30,60],day:[0,1e6],stock:[0,1e7],
     hrs:[1,72],man:[0,200],lit:[0,24],run:[8,24],safe:[0,50]}
   const thicknesses = [60,80,100,120,150,200]
+  const grades = ['economy','standard','premium'] // panel grade, for the price only
   function valid(x) {
     return !!x && typeof x === 'object' && Object.hasOwn(products,x.prod) && [25,32,35].includes(x.to) &&
-      [1,2,3].includes(x.door) && thicknesses.includes(x.mm) && typeof x.sun === 'boolean' && typeof x.floor === 'boolean' &&
+      [1,2,3].includes(x.door) && thicknesses.includes(x.mm) && (x.grade === undefined || grades.includes(x.grade)) && typeof x.sun === 'boolean' && typeof x.floor === 'boolean' &&
       Object.entries(limits).every(([id,[min,max]]) => typeof x[id] === 'number' && x[id] >= min && x[id] <= max)
   }
   // Values a visitor has not entered.
@@ -68,6 +69,6 @@ var coldroom = (() => {
     const {kw} = load({...defaults(room),...room})
     return [Math.max(.5,Math.floor(kw*.8*2)/2), Math.ceil(kw*1.2*2)/2]
   }
-  return {products, limits, thicknesses, valid, changes, defaults, load, range}
+  return {products, limits, thicknesses, grades, valid, changes, defaults, load, range}
 })()
 if (typeof module === 'object') module.exports = coldroom // the server prices estimates with the same formula

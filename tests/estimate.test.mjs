@@ -34,6 +34,12 @@ test('panels are priced by type, grade and thickness',()=>{
   assert.equal(total(make(),list([panel(80,1,'wall','economy'),panel(80,99,'roof','premium'),panel(50,1),panel(50,1,'roof')])),2530)
   assert.equal(total(make(),priced.filter(i=>i.size!==80)),Math.round((94*22+1400)/10)*10)
   assert.equal(estimate(make(),priced.filter(i=>i.rule!=='panel')),null)
+  // The chosen grade sets the price. Without prices for it an engineer answers.
+  const premium=list([panel(80,50,'wall','premium'),panel(80,70,'roof','premium')])
+  assert.equal(total(make({grade:'premium'}),premium),Math.round((74*50+20*70+94*2+1400)/10)*10)
+  assert.equal(total(make({grade:'standard'}),premium),2530)
+  assert.equal(estimate(make({grade:'economy'}),premium),null)
+  assert.ok(!coldroom.valid(make({grade:'x'})))
   // Panels in lists saved before types and grades existed
   const old={name:'სენდვიჩ-პანელი, 80 მმ',en:'Sandwich panel, 80 mm',rule:'panel',when:'all',size:80}
   assert.deepEqual(clean([{...old,price:10},{...old,size:120,price:null}]),clean([panel(80,10)]))
