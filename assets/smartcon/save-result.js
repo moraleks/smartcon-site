@@ -1,5 +1,5 @@
 // The "save to a project" part of a calculator page.
-import {customerData, addProject, texts} from './documents.js'
+import {customerData, addProject, showProject, texts} from './documents.js'
 import {saveResult} from './results.js'
 const en = document.documentElement.lang === 'en'
 const t = (ka, english) => en ? english : ka
@@ -61,6 +61,7 @@ export function bindSave(parent, make, signedOut) {
         pick()
       }
       await saveResult({account,project,...entry})
+      showProject(project)
       form.hidden = true
       status.innerHTML = `✓ ${t('შედეგი შენახულია.','The result is saved.')} <a href="#documents">${t('პროექტის ნახვა','See the project')} →</a>`
     })

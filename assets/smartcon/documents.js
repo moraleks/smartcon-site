@@ -52,6 +52,7 @@ export async function customerData() {
   if (mine !== generation) throw Error('session')
   return data ||= result
 }
+export const showProject = project => open.add(project)
 // Call after customerData().
 export async function addProject(name) {
   const mine = generation
