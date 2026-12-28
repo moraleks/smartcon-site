@@ -20,6 +20,8 @@ export const words = en => {
     door:t('კარი რამდენად ხშირად იღება','How often the door opens'),
     doors:[['1',t('იშვიათად','Rarely')],['2',t('ჩვეულებრივად','Normally')],['3',t('ძალიან ხშირად','Very often')]],
     panel:t('პანელის სისქე','Panel thickness'),
+    grade:t('პანელის ხარისხი','Panel grade'),
+    grades:[['economy',t('ეკონომ','Economy')],['standard',t('სტანდარტული','Standard')],['premium',t('პრემიუმ','Premium')]],
     floor:t('იატაკი','Floor'),
     floors:[['1',t('თბოიზოლაციით','Insulated')],['0',t('თბოიზოლაციის გარეშე','Not insulated')]],
     capacity:t('საჭირო სამაცივრო სიმძლავრე','Required refrigeration capacity'),
@@ -59,7 +61,7 @@ export function coldroomReport({room, result, estimate, date, details = []}, pro
   const inputs = [...w.numbers.map(([id,label,unit]) => id === 'safe' ? [label,room.safe/100,'','percent'] : [label,room[id],unit])]
   inputs.splice(3,0,[w.product,products[room.prod][en ? 1 : 0],''])
   inputs.push([w.place,option(w.places,room.to+(room.sun ? 's' : '')),''],[w.door,option(w.doors,String(room.door)),''],
-    [w.panel,room.mm,w.mm],[w.floor,option(w.floors,room.floor ? '1' : '0'),''])
+    [w.panel,room.mm,w.mm],...room.grade ? [[w.grade,option(w.grades,room.grade),'']] : [],[w.floor,option(w.floors,room.floor ? '1' : '0'),''])
   const units = {m2:w.m+'²',kw:w.kw,pc:w.pc}
   const sections = [
     {title:w.needs,rows:needs(room,result,en).map(([label,value,unit]) => [label,round(value),unit])}

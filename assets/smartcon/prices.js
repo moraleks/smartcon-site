@@ -94,7 +94,7 @@ export function pricesPage(render, request, message) {
         ${choice(t('პანელის ადგილი','Where the panel goes'),types)}${choice(t('ხარისხი','Grade'),grades)}
         <p>${t('ფასი სისქის მიხედვით, ₾ / მ². რასაც არ ყიდით, ცარიელი დატოვეთ.','Price by thickness, ₾ / m². Leave the ones you do not sell empty.')}</p>
         <div class="panel-prices"></div>
-        <p>${t('კალკულატორი ჯერ სტანდარტული პანელის ფასს იყენებს.','For now the calculator uses the standard panel prices.')}</p>`
+        <p>${t('ხარისხს მომხმარებელი კალკულატორში თავად ირჩევს.','Customers choose the grade in the calculator.')}</p>`
       const find = size => draft.items.find(i => i.rule === 'panel' && i.type === type && i.grade === grade && i.size === size)
       const all = [...new Set([...thicknesses,...draft.items.filter(i => i.rule === 'panel').map(i => i.size)])].sort((a,b) => a-b)
       const fields = root.querySelector('.panel-prices')
