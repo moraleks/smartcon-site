@@ -16,7 +16,7 @@ function setup() {
 function doPost(event) {
   const output = value => ContentService.createTextOutput(JSON.stringify(value)).setMimeType(ContentService.MimeType.JSON)
   try {
-    if (event.postData.length > 48000) throw Error()
+    if (event.postData.length > 100000) throw Error()
     const q = JSON.parse(event.postData.contents)
     if (!q.key || hash_(q.key) !== KEY_HASH || Session.getEffectiveUser().getEmail() !== OWNER) throw Error()
     // Reading messages changes nothing, so open chats do not queue up with sign-ins.
@@ -233,7 +233,7 @@ function process_(q, now) {
   }
   return {ok:true, id:values[5], email:values[0], name:values[1], services:values[2] ? values[2].split(', ') : [],
     phone:values[8],phoneVerified:!!values[9],
-    admin:values[10] === 'admin',staff:isStaff_(values[0]),application:application_(values[0]),hasPassword:!!values[7],canCreatePassword:!values[7] && sessions.some(s=>s.hash === q.session && s.setupUntil > now)}
+    admin:values[10] === 'admin',staff:isStaff_(values[0]),application:application_(values[0]),role:staffRole_(values[0]),hasPassword:!!values[7],canCreatePassword:!values[7] && sessions.some(s=>s.hash === q.session && s.setupUntil > now)}
 }
 
 // Each save adds a row to the Prices tab. The last row is the current list and older rows are its history.

@@ -25,7 +25,7 @@ function fixture() {
   const post = (who, body, host) => run(files,'POST',who,{body:{account:who?.account,...body},host})
   const account = (who, body, host) => run(accounts,'POST',who,{body,host})
   const get = (who, id, name = 'staff') => run(files,'GET',who,{url:`/api/documents?${name}=${id}`})
-  const card = {action:'staffSave',name:'ნინო მაისურაძე',email:'nino@example.com',phone:'555 11 22 33',position:'ელექტრიკოსი',started:'2026-11-02',status:'active',contract:'',home:''}
+  const card = {action:'staffSave',name:'ნინო მაისურაძე',email:'nino@example.com',phone:'555 11 22 33',position:'ელექტრიკოსი',started:'2026-11-02',status:'active',contract:'',home:'',role:''}
   const form = {name:'ნინო მაისურაძე',phone:'555 11 22 33',contract:'12/2026',home:'თბილისი, საცდელი ქუჩა 1'}
   const apply = (who, more = {}) => post(who,{action:'staffApply',data:{...form,...more}})
   // The employee registers and the administrator approves.
@@ -173,7 +173,7 @@ async function team() {
   const admin = join('owner@example.com',{role:'admin'}), nino = join('nino@example.com'), gio = join('gio@example.com')
   nino.id = (await hire(admin,nino)).id
   gio.id = (await hire(admin,gio,{name:'გიორგი ბერიძე'})).id
-  const project = {name:'ოფისი',text:'აღწერა',address:'თბილისი',start:'2026-12-01',end:'2027-02-01',status:'active',stages:[{name:'მონტაჟი',until:'2027-01-10',done:false}],members:[nino.id,gio.id]}
+  const project = {name:'ოფისი',text:'აღწერა',address:'თბილისი',start:'2026-12-01',end:'2027-02-01',status:'active',stages:[{name:'მონტაჟი',until:'2027-01-10',done:false}],members:[nino.id,gio.id],lead:'2',plan:[{id:crypto.randomUUID(),name:'კაბელი',amount:'100',unit:'მეტრი',date:'2027-01-10'}]}
   const act = async (who, action, item, data) => space.post(who,{action,...item ? {id:item.id,updated:item.updated} : {},data})
   const made = async (...args) => {
     const result = await act(...args)
@@ -238,31 +238,76 @@ test('projects are seen by their members and changed by administrators only',asy
   assert.equal((await act(admin,'staffProject',null,{...project,members:[crypto.randomUUID()]})).status,400)
 })
 
-test('materials are asked for, issued and confirmed by the one who asked',async() => {
-  const {admin,nino,gio,act,made,office,see} = await team()
-  const ask = {project:office.id,text:'კაბელი 3x2.5',amount:'100 მ',until:'2027-01-02'}
+// Gives an employee a role the way the administrator's card does.
+async function appoint({admin,post,advance}, who, role) {
+  const one = (await post(admin,{action:'staffAll'})).value.employees.find(e => e.id === who.id)
+  const {name,email,phone,position,started,status,contract,home} = one
+  const result = await post(admin,{action:'staffSave',staff:one.id,updated:one.updated,name,email,phone,position,started,status,contract,home,role})
+  assert.equal(result.status,200,JSON.stringify(result.value))
+  advance(1000)
+}
+
+test('a material request goes to the supplier and is compared with the plan',async() => {
+  const all = await team(), {admin,nino,gio,act,made,office,see,mail,account} = all
+  const [line] = office.plan
+  const ask = {project:office.id,plan:line.id,text:'',unit:'',amount:'80',install:'2027-01-10',until:'2027-01-09',hour:'10:00',address:'თბილისი, საცდელი ქუჩა 1'}
+  assert.equal((await see(gio)).buying,undefined)
+  await appoint(all,gio,'supplier')
+  assert.equal((await account(gio,{action:'current'})).value.role,'supplier')
+  mail.length = 0
   let item = await made(nino,'staffAsk',null,ask)
+  // Two days before the installation, as the project says.
+  assert.deepEqual([item.text,item.unit,item.order,item.status],['კაბელი','მეტრი','2027-01-08','requested'])
+  assert.deepEqual(mail.map(m => m.to),['gio@example.com'])
+  assert.equal((await see(nino)).projects[0].plan[0].asked,80)
+  const other = await made(nino,'staffAsk',null,{...ask,plan:'',text:'სამაგრი',unit:'ცალი',amount:'5'})
+  for (const more of [{amount:'0'},{amount:'ბევრი'},{until:'2027-01-11'},{address:' '},{install:''},{hour:'25:00'},{plan:'',text:'',unit:'ცალი'}]) {
+    assert.equal((await act(nino,'staffAsk',null,{...ask,...more})).status,400,JSON.stringify(more))
+  }
+  assert.notEqual((await act(nino,'staffAsk',null,{...ask,plan:crypto.randomUUID()})).status,200)
+  assert.notEqual((await act(nino,'staffAsk',null,{...ask,project:crypto.randomUUID()})).status,200)
+  const {buying} = await see(gio)
+  assert.deepEqual([buying.materials.length,buying.projects[0].plan[0].amount],[2,'100'])
   assert.notEqual((await act(nino,'staffGot',item,{})).status,200)
   assert.equal((await act(nino,'staffMaterial',item,{status:'approved',comment:''})).status,403)
-  item = await made(admin,'staffMaterial',item,{status:'approved',comment:''})
+  item = await made(gio,'staffMaterial',item,{status:'ordered',comment:'ხვალ მოვა'})
+  assert.equal((await act(gio,'staffMaterial',item,{status:'ordered',comment:''})).value.error,'stale')
+  item = await made(gio,'staffMaterial',item,{status:'approved',comment:''})
   assert.notEqual((await act(gio,'staffGot',item,{})).status,200)
   assert.equal((await made(nino,'staffGot',item,{})).status,'received')
-  assert.deepEqual((await see(gio)).materials,[])
-  assert.notEqual((await act(nino,'staffAsk',null,{...ask,project:crypto.randomUUID()})).status,200)
+  assert.equal((await act(gio,'staffMaterial',other,{status:'declined',comment:''})).status,400)
+  await made(gio,'staffMaterial',other,{status:'declined',comment:'საწყობშია'})
+  // The supplier's role gives nothing else.
+  assert.equal((await act(gio,'staffPay',null,{staff:nino.id,date:'2026-12-31',status:'expected',rows:[{kind:'salary',amount:'1',note:''}]})).status,403)
+  assert.equal((await see(gio)).payroll,undefined)
+  await appoint(all,gio,'')
+  assert.equal((await see(gio)).buying,undefined)
+  item = (await see(admin)).materials[0]
+  assert.equal((await act(gio,'staffMaterial',item,{status:'approved',comment:''})).status,403)
 })
 
-test('pay is entered by administrators and seen by its own employee',async() => {
-  const {admin,nino,gio,act,made,see} = await team()
-  const pay = {staff:nino.id,kind:'salary',amount:'1500',date:'2026-12-31',status:'expected',note:'დეკემბერი'}
-  assert.equal((await act(nino,'staffPay',null,pay)).status,403)
-  for (const more of [{amount:'-5'},{amount:'x'},{date:''},{kind:'gift'}]) assert.equal((await act(admin,'staffPay',null,{...pay,...more})).status,400,JSON.stringify(more))
-  const item = await made(admin,'staffPay',null,pay)
-  assert.equal((await made(admin,'staffPay',item,{...pay,status:'paid'})).status,'paid')
-  assert.equal((await see(nino)).pay[0].amount,'1500')
-  assert.deepEqual((await see(gio)).pay,[])
-  const paid = (await see(admin)).pay[0]
-  await made(admin,'staffPay',paid,{status:'deleted'})
-  assert.deepEqual((await see(nino)).pay,[])
+test('the accountant enters pay with its purpose, and employees see only their own',async() => {
+  const all = await team(), {admin,nino,gio,post,act,made,see,advance} = all
+  const pay = {staff:nino.id,date:'2026-12-31',status:'expected',rows:[{kind:'salary',amount:'1000',note:'დეკემბერი'},{kind:'bonus',amount:'500',note:'ვადამდე დასრულება'},{kind:'fine',amount:'200',note:'დაგვიანება'},{kind:'travel',amount:'150',note:'ბათუმი'}]}
+  assert.equal((await act(gio,'staffPay',null,pay)).status,403)
+  await appoint(all,gio,'accountant')
+  for (const rows of [[],[{kind:'salary',amount:'-5',note:''}],[{kind:'salary',amount:'0',note:''}],[{kind:'gift',amount:'5',note:''}],[{kind:'task',amount:'5',note:''}]]) {
+    assert.equal((await act(gio,'staffPay',null,{...pay,rows})).status,400,JSON.stringify(rows))
+  }
+  assert.equal((await act(gio,'staffPay',null,{...pay,date:''})).status,400)
+  const {items} = (await act(gio,'staffPay',null,pay)).value
+  advance(1000)
+  assert.deepEqual((await see(nino)).pay.map(p => [p.kind,p.amount,p.note]),pay.rows.map(({kind,amount,note}) => [kind,amount,note]))
+  assert.deepEqual([(await see(nino)).payroll,(await see(gio)).pay.length,(await see(gio)).payroll.length],[undefined,0,4])
+  const [salary] = items
+  assert.equal((await act(nino,'staffPay',salary,{status:'deleted'})).status,403)
+  assert.equal((await made(gio,'staffPay',salary,{staff:nino.id,kind:'salary',amount:'1000',date:'2026-12-31',status:'paid',note:'დეკემბერი'})).status,'paid')
+  await made(gio,'staffPay',items[2],{status:'deleted'})
+  assert.deepEqual((await see(nino)).pay.map(p => p.kind),['salary','bonus','travel'])
+  // The accountant's role gives nothing else.
+  assert.equal((await act(gio,'staffTask',null,{})).status === 200,false)
+  assert.equal((await post(gio,{action:'staffAll'})).status,403)
+  assert.equal((await see(gio)).buying,undefined)
 })
 
 test('company documents are for every employee, and only administrators add them',async() => {

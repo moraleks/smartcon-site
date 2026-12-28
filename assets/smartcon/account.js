@@ -107,6 +107,8 @@ const icons = {
   people:'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM2.5 20v-1a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v1M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5a5 5 0 0 1 3.5 4.5v1',
   docs:'M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h7',
   projects:'M3 21h18M5 21V8l7-5 7 5v13M9 21v-5h6v5M9 11h1m4 0h1',
+  payroll:'M4 5h16v14H4zM4 9h16M8 13h3M8 16h5M16 12v5',
+  buying:'M3 4h3l2 11h10l2-8H7M9 20h0M17 20h0',
   tasks:'M5 4h14v17H5zM9 4V2h6v2M8.5 13l2.5 2.5 4.5-5',
   calendar:'M4 5h16v16H4zM4 10h16M8 2v5M16 2v5',
   materials:'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',
@@ -125,12 +127,12 @@ const sections = [
 const adminSections = [['prices',t('ფასები','Prices')],['knowledge',t('ცოდნის ბაზა','Knowledge base')],['files',t('კლიენტების დოკუმენტები','Customer documents')]]
 // The open work section. The profile page with the password is there too.
 function workHash() {
-  const all = workSections(member.admin).map(([id]) => id), id = location.hash.slice(6)
+  const all = workSections(member).map(([id]) => id), id = location.hash.slice(6)
   return all.includes(id) ? id : all[0]
 }
 function fillMenu() {
   const link = (id, label, name = id) => `<a href="#${id}">${icon(icons[name])}<span>${label}</span><b class="badge" hidden></b></a>`
-  const links = workSite ? workSections(member.admin).map(([id,label]) => link('work-'+id,label,id === 'chat' ? 'team' : id)).join('')
+  const links = workSite ? workSections(member).map(([id,label]) => link('work-'+id,label,id === 'chat' ? 'team' : id)).join('')
     : [...sections,...member.admin ? adminSections : []].map(([id,label]) => link(id,label)).join('')
   // The badges stay while the menu is the same.
   if ($('menu').dataset.links === links) return

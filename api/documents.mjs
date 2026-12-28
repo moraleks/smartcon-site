@@ -112,7 +112,7 @@ export function handler(call, key, send = fetch) {
       }
 
       const body = req.body
-      if (!/^application\/json(?:;|$)/i.test(type) || !body || typeof body !== 'object' || JSON.stringify(body).length > (String(body.action).startsWith('staff') ? 16000 : 4096)) return fail('invalid')
+      if (!/^application\/json(?:;|$)/i.test(type) || !body || typeof body !== 'object' || JSON.stringify(body).length > (String(body.action).startsWith('staff') ? 24000 : 4096)) return fail('invalid')
       const {action,account,project,file,staff} = body
       if (String(action).startsWith('staff') && !staffHost(req.headers.host)) return reply(403,{error:'invalid'})
       const lists = {list:'docList',all:'docAll',staffMe:'staffMe',staffAll:'staffAll'}

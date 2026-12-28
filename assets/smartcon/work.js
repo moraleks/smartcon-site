@@ -7,10 +7,14 @@ const en = document.documentElement.lang === 'en'
 const titles = {
   people:t('თანამშრომლები','Employees'), docs:t('კომპანიის დოკუმენტები','Company documents'), projects:t('პროექტები','Projects'),
   tasks:t('დავალებები','Tasks'), calendar:t('კალენდარი','Calendar'), materials:t('მასალები','Materials'),
-  pay:t('ფინანსები','Finances'), profile:t('პირადი პროფილი','My profile'), chat:t('შიდა ჩატი','Team chat')
+  pay:t('ფინანსები','Finances'), payroll:t('ხელფასები და თანხები','Payroll'), buying:t('საყიდელი მასალები','Materials to buy'), profile:t('პირადი პროფილი','My profile'), chat:t('შიდა ჩატი','Team chat')
 }
-export const workSections = role => (role && !viewed ? ['people','docs','projects','tasks','calendar','materials','pay','chat']
-  : ['docs','projects','tasks','calendar','materials','pay','profile','chat']).filter(id => !viewed || id !== 'chat').map(id => [id,(!role || viewed) && id === 'projects' ? t('ჩემი პროექტები','My projects') : titles[id]])
+// The menu depends on the role: the accountant also enters everybody's pay, the supplier buys for all projects.
+export function workSections({admin, role}) {
+  if (admin && !viewed) return ['people','docs','projects','tasks','calendar','materials','pay','chat'].map(id => [id,id === 'materials' ? titles.buying : titles[id]])
+  const extra = {accountant:['payroll'],supplier:['buying']}[viewed ? viewed.role : role] || []
+  return [...extra,'docs','projects','tasks','calendar','materials','pay','profile',...viewed ? [] : ['chat']].map(id => [id,id === 'projects' ? t('ჩემი პროექტები','My projects') : titles[id]])
+}
 
 // An administrator may look at an employee's pages. Then everything is read-only and the chat is left out.
 let viewed = null
@@ -31,13 +35,17 @@ export function forgetWork() {
 const states = {
   new:t('ახალი','New'), accepted:t('მიღებულია','Accepted'), declined:t('უარყოფილია','Declined'), reported:t('შესამოწმებელია','Waiting for review'),
   returned:t('შესასწორებელია','To be corrected'), approved:t('დამტკიცებულია','Approved'), cancelled:t('გაუქმებულია','Cancelled'),
-  requested:t('მოთხოვნილია','Requested'), received:t('მიღებულია','Received'), expected:t('მოსალოდნელი','Expected'), paid:t('გაცემულია','Paid')
+  requested:t('მოთხოვნილია','Requested'), ordered:t('შეკვეთილია','Ordered'), received:t('მიღებულია','Received'), expected:t('მოსალოდნელი','Expected'), paid:t('გაცემულია','Paid')
 }
-const payKinds = {salary:t('ხელფასი','Salary'), bonus:t('ბონუსი','Bonus'), task:t('დავალება','Task')}
+const payKinds = {salary:t('ხელფასი','Salary'), bonus:t('ბონუსი','Bonus'), fine:t('ჯარიმა','Fine'), travel:t('სამივლინებო','Travel'), other:t('სხვა','Other'), task:t('დავალება','Task')}
+const worth = p => (p.kind === 'fine' ? -1 : 1) * Number(p.amount) // a fine is taken off
 const today = () => new Date().toLocaleDateString('sv')
-const lari = amount => Number(amount).toLocaleString('en-US',{minimumFractionDigits:Number(amount) % 1 ? 2 : 0,maximumFractionDigits:2}).replaceAll(',','\u00a0')+' ₾'
-const sum = list => list.reduce((total,item) => total + Math.round(Number(item.amount)*100),0)/100
-const state = (item, label = states[item.status]) => `<small class="state ${item.status}">${label}</small>`
+const lari = amount => Number(amount).toLocaleString('en-US',{minimumFractionDigits:Number(amount) % 1 ? 2 : 0,maximumFractionDigits:2}).replaceAll(',','\u00a0').replace('-','−')+' ₾'
+// 1234.5 and not 1234.500
+const round = number => Math.round(number * 1000) / 1000
+const daysBefore = (day, days) => day ? new Date(Date.parse(day) - Number(days) * 86400000).toISOString().slice(0,10) : ''
+const sum = list => list.reduce((total,item) => total + Math.round(worth(item)*100),0)/100
+const state = (item, label) => `<small class="state ${item.status}">${label || states[item.status]}</small>`
 const lines = text => text ? `<p class="lines">${escape(text)}</p>` : ''
 const facts = rows => `<dl class="staff-facts">${rows.filter(([,value]) => value).map(([name,value]) => `<dt>${name}</dt><dd>${escape(value)}</dd>`).join('')}</dl>`
 const range = (from, to) => [from,to].filter(Boolean).map(date).join(' – ')
@@ -60,7 +68,7 @@ export function workPage(render, request, show, signedOut, user, section) {
   const admin = user.admin && !viewed, mine = generation
   const ctx = {user,message,signedOut}
   ctx.change = connect(ctx)
-  render(`<h2>${workSections(user.admin).find(([id]) => id === section)[1]}</h2>${viewed ? `<div class="viewing"><p>${t('ათვალიერებთ თანამშრომლის გვერდს','You are looking at the pages of')}: <b>${escape(viewed.name)}</b><small>${t('მხოლოდ ნახვა. პირადი მიმოწერა აქ არ ჩანს.','View only. Private messages are not shown.')}</small></p><button class="btn" id="view-end">${t('დასრულება','Close')}</button></div>` : ''}<div id="staff"></div>`)
+  render(`<h2>${workSections(user).find(([id]) => id === section)[1]}</h2>${viewed ? `<div class="viewing"><p>${t('ათვალიერებთ თანამშრომლის გვერდს','You are looking at the pages of')}: <b>${escape(viewed.name)}</b><small>${t('მხოლოდ ნახვა. პირადი მიმოწერა აქ არ ჩანს.','View only. Private messages are not shown.')}</small></p><button class="btn" id="view-end">${t('დასრულება','Close')}</button></div>` : ''}<div id="staff"></div>`)
   const root = document.getElementById('staff')
   const open = (person, hash) => {
     viewed = person
@@ -85,9 +93,9 @@ export function workPage(render, request, show, signedOut, user, section) {
     dirty = false
     root.innerHTML = ''
     root.onclick = root.onsubmit = null
-    ;({people:() => peoplePage(root,ctx),docs,projects,tasks,calendar,materials,pay,profile,chat})[section]()
+    ;({people:() => peoplePage(root,ctx),docs,projects,tasks,calendar,materials:admin ? buying : materials,pay:admin ? payroll : pay,payroll,buying,profile,chat})[section]()
     // What an employee would send is not for the administrator to send.
-    if (viewed) for (const part of root.querySelectorAll('form, .editor, [data-got], .ready-actions, .hint')) part.remove()
+    if (viewed) for (const part of root.querySelectorAll('form, .editor, .ready-actions, .hint, button:not([data-day], [data-step])')) part.remove()
     badges()
   }
   function badges() {
@@ -101,14 +109,18 @@ export function workPage(render, request, show, signedOut, user, section) {
     set('tasks',admin ? count('tasks','reported') : count('tasks','new','returned'))
     if (admin) set('people',data.employees.filter(e => e.application).length)
     set('materials',admin ? count('materials','requested') : count('materials','approved'))
+    if (data.buying) set('buying',data.buying.materials.filter(m => m.status === 'requested').length)
     set('chat',messages.filter(unread).length)
   }
   // Puts the server's version of an entry into the list and draws the section again.
-  const keep = (list, text) => ({item}) => {
-    const at = data[list].findIndex(old => old.id === item.id)
-    if (item.status === 'deleted') data[list].splice(at,1)
-    else if (at < 0) data[list].push(item)
-    else data[list][at] = item
+  const keep = (list, text) => ({item, items = [item]}) => {
+    const rows = typeof list === 'string' ? data[list] : list
+    for (const item of items) {
+      const at = rows.findIndex(old => old.id === item.id)
+      if (item.status === 'deleted') rows.splice(at,1)
+      else if (at < 0) rows.push(item)
+      else rows[at] = item
+    }
     const open = new Set([...root.querySelectorAll('details[open][data-id]')].map(row => row.dataset.id))
     draw()
     for (const row of root.querySelectorAll('details[data-id]')) row.open = open.has(row.dataset.id)
@@ -191,7 +203,12 @@ export function workPage(render, request, show, signedOut, user, section) {
     const stageRow = (stage = {name:'',until:'',done:false}) => `<div class="stage"><input type="checkbox" ${stage.done ? 'checked' : ''} aria-label="${t('დასრულებულია','Done')}">
       <input value="${escape(stage.name)}" maxlength="120" aria-label="${t('ეტაპი','Stage')}" placeholder="${t('ეტაპის სახელი','Stage name')}">
       <input type="date" value="${stage.until}" aria-label="${t('ეტაპის ვადა','Stage deadline')}"></div>`
-    const form = (p = {name:'',text:'',address:'',start:'',end:'',status:'active',stages:[],members:[]}) => `<form class="work-form" data-project="${p.id || ''}" novalidate>
+    const planRow = (line = {id:crypto.randomUUID(),name:'',amount:'',unit:'',date:''}) => `<div class="plan-line" data-line="${line.id}">
+      <input value="${escape(line.name)}" maxlength="100" aria-label="${t('მასალა','Material')}" placeholder="${t('მასალა','Material')}">
+      <input value="${escape(line.amount)}" maxlength="11" inputmode="decimal" aria-label="${t('რაოდენობა','Quantity')}" placeholder="100">
+      <input value="${escape(line.unit)}" maxlength="20" aria-label="${t('ერთეული','Unit')}" placeholder="${t('მეტრი','metres')}">
+      <input type="date" value="${line.date}" aria-label="${t('მონტაჟის დღე','Installation day')}" title="${t('მონტაჟის დღე','Installation day')}"></div>`
+    const form = (p = {name:'',text:'',address:'',start:'',end:'',status:'active',stages:[],members:[],lead:'2',plan:[]}) => `<form class="work-form" data-project="${p.id || ''}" novalidate>
       ${field(t('პროექტის სახელი *','Project name *'),'name',{value:p.name})}
       ${field(t('აღწერილობა','Description'),'text',{value:p.text,max:3000,rows:4})}
       <div class="fields">${field(t('მისამართი','Address'),'address',{value:p.address,max:200})}
@@ -199,29 +216,46 @@ export function workPage(render, request, show, signedOut, user, section) {
       ${field(t('დაწყება','Start'),'start',{type:'date',value:p.start})}${field(t('დასრულების ვადა','Deadline'),'end',{type:'date',value:p.end})}</div>
       <fieldset><legend>${t('ეტაპები','Stages')}</legend><div class="stages">${[...p.stages,undefined].map(stage => stageRow(stage)).join('')}</div>
       ${button('+ '+t('კიდევ ერთი ეტაპი','Another stage'),'data-stage',true)}</fieldset>
+      <fieldset><legend>${t('დაგეგმილი მასალები: დასახელება, რაოდენობა, ერთეული, მონტაჟის დღე','Planned materials: name, quantity, unit, installation day')}</legend>
+      <div class="plan">${[...p.plan,undefined].map(line => planRow(line)).join('')}</div>${button('+ '+t('კიდევ ერთი მასალა','Another material'),'data-plan',true)}
+      ${field(t('მონტაჟამდე რამდენი დღით ადრე უნდა შეიკვეთოს მასალა','How many days before installation to order materials'),'lead',{value:p.lead,max:2})}</fieldset>
       <fieldset><legend>${t('გუნდი','Team')}</legend>${staffOptions().map(([id,name]) => `<label class="choice"><input type="checkbox" value="${id}" ${p.members.includes(id) ? 'checked' : ''}>${escape(name)}</label>`).join('')
         || `<p>${t('ჯერ დაამატეთ თანამშრომლები.','Add employees first.')}</p>`}</fieldset>
       ${actions(`<button class="btn">${t('შენახვა','Save')}</button>`)}</form>`
     const view = p => `${lines(p.text)}${facts([[t('მისამართი','Address'),p.address],[t('ვადები','Dates'),range(p.start,p.end)],[t('გუნდი','Team'),p.members.map(person).join(', ')]])}
       ${p.stages.length ? `<h3>${t('ეტაპები','Stages')}</h3><ul class="docs steps">${p.stages.map(s => `<li class="${s.done ? 'done' : ''}"><span class="doc-name">${s.done ? '✓ ' : ''}${escape(s.name)}</span>
-        <small class="${!s.done && s.until && s.until < today() ? 'late' : ''}">${date(s.until)}</small></li>`).join('')}</ul>` : ''}`
+        <small class="${!s.done && s.until && s.until < today() ? 'late' : ''}">${date(s.until)}</small></li>`).join('')}</ul>` : ''}
+      ${p.plan.length ? `<h3>${t('დაგეგმილი მასალები','Planned materials')}</h3><ul class="docs">${p.plan.map(line => `<li><span class="doc-name">${escape(line.name)}</span><small>${escape(line.amount)} ${escape(line.unit)}</small></li>`).join('')}</ul>` : ''}`
     const order = data.projects.slice().sort((a,b) => (a.status === 'done') - (b.status === 'done') || (a.end || '9').localeCompare(b.end || '9'))
     root.innerHTML = (admin ? editor(t('ახალი პროექტი','New project'),form()) : '') + (order.map(p => card(p,p.name,range(p.start,p.end),
       `<small>${p.status === 'done' ? t('დასრულებული','Finished') : p.stages.length ? t('ეტაპები','Stages')+' '+p.stages.filter(s => s.done).length+'/'+p.stages.length : t('მიმდინარე','In progress')}</small>`,
       admin ? form(p) : `<div class="work-view">${view(p)}</div>`)).join('')
       || nothing(admin ? t('პროექტები ჯერ არ არის.','There are no projects yet.') : t('თქვენთან დაკავშირებული პროექტი ჯერ არ არის.','You are not on any project yet.')))
     root.onclick = ({target}) => {
+      if ('plan' in target.dataset) target.previousElementSibling.insertAdjacentHTML('beforeend',planRow())
       if ('stage' in target.dataset) target.previousElementSibling.insertAdjacentHTML('beforeend',stageRow())
     }
     root.onsubmit = event => {
       event.preventDefault()
       const sent = event.target, item = data.projects.find(p => p.id === sent.dataset.project)
-      if (missing(sent,'name')) return
+      if (missing(sent,'name','lead')) return
       const stages = [...sent.querySelectorAll('.stage')].map(row => { const [done,name,until] = row.querySelectorAll('input'); return {name:name.value,until:until.value,done:done.checked} }).filter(s => s.name.trim())
+      const plan = []
+      for (const row of sent.querySelectorAll('.plan-line')) {
+        const [name,amount,unit,day] = row.querySelectorAll('input')
+        if (![name,amount,unit].some(input => input.value.trim())) continue
+        const wrong = [name,unit].find(input => !input.value.trim()) || (Number(amount.value.replace(',','.')) > 0 ? null : amount)
+        if (wrong) {
+          wrong.setAttribute('aria-invalid','true')
+          wrong.focus()
+          return message(t('მასალას მიუთითეთ სახელი, რაოდენობა და ერთეული.','Give the material a name, quantity and unit.'),true)
+        }
+        plan.push({id:row.dataset.line,name:name.value,amount:amount.value,unit:unit.value,date:day.value})
+      }
       // Members who left the company are not listed in the form but stay on the project.
       const listed = new Set(staffOptions().map(([id]) => id))
       const members = [...(item?.members || []).filter(id => !listed.has(id) && data.employees.some(e => e.id === id)),...[...sent.querySelectorAll('.choice input:checked')].map(box => box.value)]
-      ctx.change(event.submitter,{action:'staffProject',...update(item || {},{...values(sent),stages,members})},keep('projects',t('პროექტი შენახულია.','Project saved.')))
+      ctx.change(event.submitter,{action:'staffProject',...update(item || {},{...values(sent),stages,members,plan})},keep('projects',t('პროექტი შენახულია.','Project saved.')))
     }
   }
 
@@ -299,7 +333,9 @@ export function workPage(render, request, show, signedOut, user, section) {
       ...data.projects.flatMap(p => p.stages.filter(s => s.until).map(s => ({from:s.until,to:s.until,title:s.name,note:p.name,type:'stage'}))),
       ...data.projects.filter(p => p.end).map(p => ({from:p.end,to:p.end,title:t('პროექტის ვადა','Project deadline'),note:p.name,type:'stage'})),
       ...[...data.tasks.filter(task => !['declined','cancelled'].includes(task.status)),...data.team].map(task => ({from:task.start || task.due,to:task.due,title:task.title,
-        note:[project(task.project),!admin && own(task) ? '' : person(task.staff)].filter(Boolean).join(' · '),type:own(task) ? 'own' : 'team'}))
+        note:[project(task.project),!admin && own(task) ? '' : person(task.staff)].filter(Boolean).join(' · '),type:own(task) ? 'own' : 'team'})),
+      ...(admin ? [] : data.materials).filter(m => ['requested','ordered','approved'].includes(m.status)).map(m => ({from:m.until,to:m.until,title:t('მასალა მივა','Delivery')+': '+m.text,note:m.address,type:'own'})),
+      ...(admin ? data.materials : data.buying?.materials || []).filter(m => m.status === 'requested').map(m => ({from:m.order,to:m.order,title:t('შესაკვეთია','To order')+': '+m.text,note:m.address,type:'own'}))
     ].sort((a,b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to))
     const names = en ? ['January','February','March','April','May','June','July','August','September','October','November','December']
       : ['იანვარი','თებერვალი','მარტი','აპრილი','მაისი','ივნისი','ივლისი','აგვისტო','სექტემბერი','ოქტომბერი','ნოემბერი','დეკემბერი']
@@ -336,65 +372,167 @@ export function workPage(render, request, show, signedOut, user, section) {
     }
   }
 
+  // A quantity with what the project's plan says about it. total is what everybody has asked for.
+  const quantity = m => m.amount+' '+m.unit
+  const compare = (line, total) => {
+    if (!line) return {text:t('გეგმაში არ არის','Not in the plan'),short:t('გეგმაში არ არის','not in the plan'),late:true}
+    const over = round(total - Number(line.amount))
+    return {late:over > 0,short:`${t('გეგმაზე მეტია','over the plan by')} ${over}`,text:`${t('გეგმაში','Planned')} ${line.amount} ${line.unit}, ${t('სულ მოთხოვნილი','requested')} ${total}`+(over > 0 ? `, ${t('გეგმაზე მეტია','over the plan by')} ${over}` : '')}
+  }
+  const delivery = m => [[t('პროექტი','Project'),m.projectName],[t('შეკვეთის ბოლო დღე','Order by'),date(m.order)],[t('მონტაჟის დღე','Installation'),date(m.install)],
+    [t('როდის უნდა მივიდეს','Deliver on'),date(m.until)+(m.hour ? ', '+m.hour : '')],[t('სად უნდა მივიდეს','Deliver to'),m.address]]
+  const past = m => [[t('მოთხოვნის დღე','Requested on'),date(m.time.slice(0,10))],[t('მიღების დღე','Received on'),date(m.received.slice(0,10))],[t('კომენტარი','Comment'),m.comment]]
+
+  // The employee's own requests.
   function materials() {
-    const active = data.projects.filter(p => p.status === 'active').map(p => [p.id,p.name])
-    const rank = admin ? ['requested','approved','received','declined'] : ['approved','requested','received','declined']
-    const label = {approved:admin ? t('გაცემულია, დადასტურებას ელოდება','Issued, waiting for confirmation') : t('გაცემულია','Issued')}
-    const body = m => `<div class="work-view">${facts([[t('რაოდენობა','Quantity'),m.amount],[t('პროექტი','Project'),project(m.project)],[t('საჭიროა','Needed by'),date(m.until)],
-      [t('მოთხოვნის დღე','Requested on'),date(m.time.slice(0,10))],[t('მიღების დღე','Received on'),date(m.received.slice(0,10))],[t('კომენტარი','Comment'),m.comment]])}
-      ${admin && m.status === 'requested' ? `<form data-do="review" novalidate>${field(t('კომენტარი. უარისას აუცილებელია','Comment. Required when you decline'),'comment',{max:1000,rows:2})}
-        ${actions(`<button class="btn" value="approved">${t('გაცემის დადასტურება','Confirm issue')}</button><button class="text-button" value="declined">${t('უარი','Decline')}</button>`)}</form>` : ''}
-      ${!admin && m.status === 'approved' ? actions(button(t('მასალა მივიღე','I received it'),'data-got')) : ''}</div>`
-    root.innerHTML = (admin ? '' : active.length ? editor(t('მასალის მოთხოვნა','Request material'),`<form class="work-form" data-do="ask" novalidate>${field(t('რა მასალაა საჭირო *','What is needed *'),'text',{max:300})}
-      <div class="fields">${field(t('რაოდენობა *','Quantity *'),'amount',{max:60,hint:t('მაგალითად 100 მეტრი','for example 100 metres')})}${field(t('პროექტი *','Project *'),'project',{options:active})}
-      ${field(t('როდისთვის','Needed by'),'until',{type:'date'})}</div>${actions(`<button class="btn">${t('მოთხოვნის გაგზავნა','Send request')}</button>`)}</form>`)
+    const active = data.projects.filter(p => p.status === 'active')
+    const rank = ['approved','ordered','requested','received','declined']
+    root.innerHTML = (active.length ? editor(t('მასალის მოთხოვნა','Request material'),`<form class="work-form" novalidate>
+      <div class="fields">${field(t('პროექტი *','Project *'),'project',{options:active.map(p => [p.id,p.name])})}${field(t('მასალა *','Material *'),'plan',{options:[]})}
+      ${field(t('მასალის დასახელება *','Name of the material *'),'text',{max:100})}${field(t('ერთეული *','Unit *'),'unit',{max:20,hint:t('მეტრი','metres')})}
+      ${field(t('რაოდენობა *','Quantity *'),'amount',{max:11,hint:'100'})}${field(t('მონტაჟის დღე *','Installation day *'),'install',{type:'date'})}
+      ${field(t('როდის უნდა მივიდეს *','Deliver on *'),'until',{type:'date'})}${field(t('საათი','Time'),'hour',{type:'time'})}</div>
+      ${field(t('რომელ მისამართზე უნდა მივიდეს *','Delivery address *'),'address',{max:200})}<p class="hint" role="status"></p>
+      ${actions(`<button class="btn">${t('მოთხოვნის გაგზავნა','Send request')}</button>`)}</form>`)
       : nothing(t('მასალის მოთხოვნა შეგეძლებათ, როცა პროექტში ჩაგრთავენ.','You can request materials once you are on a project.')))
       + (data.materials.slice().sort((a,b) => rank.indexOf(a.status) - rank.indexOf(b.status) || b.time.localeCompare(a.time))
-        .map(m => card(m,m.text,[admin && escape(person(m.staff)),escape(project(m.project)),escape(m.amount)].filter(Boolean).join(' · '),state(m,label[m.status]),body(m))).join('')
-      || (admin || active.length ? nothing(t('მოთხოვნები ჯერ არ არის.','There are no requests yet.')) : ''))
-    const of = element => data.materials.find(m => m.id === element.closest('[data-id]')?.dataset.id)
+        .map(m => card(m,m.text,[escape(project(m.project)),escape(quantity(m))].filter(Boolean).join(' · '),state(m,m.status === 'approved' ? t('გაცემულია','Issued') : ''),
+          `<div class="work-view">${facts([...delivery({...m,projectName:project(m.project)}),...past(m)])}${m.status === 'approved' ? actions(button(t('მასალა მივიღე','I received it'),'data-got')) : ''}</div>`)).join('')
+      || (active.length ? nothing(t('მოთხოვნები ჯერ არ არის.','There are no requests yet.')) : ''))
     root.onclick = ({target}) => {
-      if ('got' in target.dataset) ctx.change(target,{action:'staffGot',...update(of(target),{})},keep('materials',t('მიღება დადასტურდა.','Receipt confirmed.')))
+      if (!('got' in target.dataset)) return
+      const m = data.materials.find(item => item.id === target.closest('[data-id]').dataset.id)
+      ctx.change(target,{action:'staffGot',...update(m,{})},keep('materials',t('მიღება დადასტურდა.','Receipt confirmed.')))
     }
+    const form = root.querySelector('form')
+    if (!form) return
+    const e = form.elements, chosen = () => active.find(p => p.id === e.project.value), line = () => chosen().plan.find(l => l.id === e.plan.value)
+    const fillProject = () => {
+      e.plan.innerHTML = chosen().plan.map(l => `<option value="${l.id}">${escape(l.name)}</option>`).join('')+`<option value="">${t('სხვა, გეგმაში არ არის','Other, not in the plan')}</option>`
+      e.address.value = chosen().address
+      fillLine()
+    }
+    const fillLine = () => {
+      for (const name of ['text','unit']) e[name].closest('label').hidden = !!line()
+      if (line()?.date) e.install.value = e.until.value = line().date
+      advise()
+    }
+    const advise = () => {
+      const order = daysBefore(e.install.value,chosen().lead), amount = Number(e.amount.value.replace(',','.')) || 0
+      const {text,late} = compare(line(),line() ? round(line().asked + amount) : 0)
+      const hint = form.querySelector('.hint')
+      hint.textContent = text+'.'+(order ? ` ${t('შეკვეთის ბოლო დღე','Order by')}: ${date(order)}.`+(order < today() ? ' '+t('ეს ვადა უკვე გასულია, მასალა შეიძლება მონტაჟამდე ვერ მივიდეს.','This day has passed, so the material may arrive late.') : '') : '')
+      hint.classList.toggle('late',late || (!!order && order < today()))
+    }
+    fillProject()
+    root.onchange = ({target}) => {
+      if (target === e.project) fillProject()
+      if (target === e.plan) fillLine()
+      if (target === e.install && !e.until.value) e.until.value = e.install.value
+      advise()
+    }
+    root.oninput = advise
     root.onsubmit = event => {
       event.preventDefault()
-      const sent = event.target, status = event.submitter.value
-      if (sent.dataset.do === 'ask') return missing(sent,'text','amount','project') || ctx.change(event.submitter,{action:'staffAsk',data:values(sent)},keep('materials',t('მოთხოვნა გაიგზავნა.','Request sent.')))
-      if (status === 'declined' && missing(sent,'comment')) return
-      ctx.change(event.submitter,{action:'staffMaterial',...update(of(sent),{status,comment:values(sent).comment})},keep('materials',status === 'approved' ? t('გაცემა დადასტურდა.','Issue confirmed.') : t('უარი გაიგზავნა.','Request declined.')))
+      if (missing(form,...line() ? [] : ['text','unit'],'amount','install','until','address')) return
+      if (!(Number(e.amount.value.replace(',','.')) > 0)) {
+        e.amount.setAttribute('aria-invalid','true')
+        return message(t('რაოდენობა ციფრით მიუთითეთ.','Enter the quantity as a number.'),true)
+      }
+      if (e.until.value > e.install.value) {
+        e.until.setAttribute('aria-invalid','true')
+        return message(t('მასალა მონტაჟის დღემდე უნდა მივიდეს.','The material has to arrive by the installation day.'),true)
+      }
+      const planned = line()
+      ctx.change(event.submitter,{action:'staffAsk',data:values(form)},result => {
+        if (planned) planned.asked = round(planned.asked + Number(result.item.amount))
+        keep('materials',t('მოთხოვნა მომმარაგებელთან გაიგზავნა.','The request was sent to the supplier.'))(result)
+      })
     }
   }
 
+  // What has to be bought: every request next to the plan. For the supplier and the administrators.
+  function buying() {
+    const {materials:list,projects:places} = admin ? data : data.buying || {materials:[],projects:[]}
+    const rank = ['requested','ordered','approved','received','declined']
+    const place = m => places.find(p => p.id === m.project)
+    const total = (line, ...wanted) => round(list.filter(m => m.plan === line.id && wanted.includes(m.status)).reduce((all,m) => all + Number(m.amount),0))
+    const check = m => {
+      const line = place(m)?.plan.find(l => l.id === m.plan)
+      return compare(line,line && m.status !== 'declined' ? total(line,'requested','ordered','approved','received') : 0)
+    }
+    const row = m => {
+      const plan = check(m), late = m.status === 'requested' && m.order < today()
+      return card(m,`${m.text}, ${quantity(m)}`,[escape(place(m)?.name || ''),`<span class="${late ? 'late' : ''}">${t('შესაკვეთია','order by')} ${date(m.order)}</span>`,plan.late ? `<span class="late">${plan.short}</span>` : ''].filter(Boolean).join(' · '),state(m,m.status === 'approved' ? t('გაცემულია','Issued') : ''),
+        `<div class="work-view"><p class="${plan.late ? 'late' : ''}">${escape(plan.text)}</p>${facts([...delivery({...m,projectName:place(m)?.name}),[t('ვინ მოითხოვა','Requested by'),person(m.staff)],...past(m)])}
+        ${['requested','ordered'].includes(m.status) ? `<form novalidate>${field(t('კომენტარი. უარისას აუცილებელია','Comment. Required when you decline'),'comment',{max:1000,rows:2,value:m.comment})}
+          ${actions(`${m.status === 'requested' ? `<button class="btn" value="ordered">${t('შევუკვეთე','Ordered')}</button>` : ''}<button class="btn ${m.status === 'requested' ? 'soft' : ''}" value="approved">${t('მიტანილია, გაცემულია','Delivered and issued')}</button><button class="text-button" value="declined">${t('უარი','Decline')}</button>`)}</form>` : ''}</div>`)
+    }
+    const plans = places.filter(p => p.status === 'active' && p.plan.length)
+    root.innerHTML = (list.slice().sort((a,b) => rank.indexOf(a.status) - rank.indexOf(b.status) || a.order.localeCompare(b.order)).map(row).join('') || nothing(t('მოთხოვნები ჯერ არ არის.','There are no requests yet.')))
+      + plans.map(p => `<div class="ready papers plan-table"><h3>${escape(p.name)}: ${t('გეგმა და შესყიდვა','plan and purchases')}</h3><p>${escape(p.address)}</p>
+        <div class="scroll"><table><thead><tr>${[t('მასალა','Material'),t('გეგმა','Planned'),t('მოთხოვნილი','Requested'),t('შეკვეთილი','Ordered'),t('დარჩენილი','Left'),t('შეკვეთის ბოლო დღე','Order by')].map(name => `<th>${name}</th>`).join('')}</tr></thead><tbody>
+        ${p.plan.map(line => {
+          const bought = total(line,'ordered','approved','received'), asked = total(line,'requested','ordered','approved','received'), left = round(Number(line.amount) - bought), order = daysBefore(line.date,p.lead)
+          return `<tr><td>${escape(line.name)}, ${escape(line.unit)}</td><td>${line.amount}</td><td class="${asked > Number(line.amount) ? 'late' : ''}">${asked}</td><td>${bought}</td><td>${Math.max(0,left)}</td><td class="${left > 0 && order && order < today() ? 'late' : ''}">${date(order)}</td></tr>`
+        }).join('')}</tbody></table></div></div>`).join('')
+    root.onsubmit = event => {
+      event.preventDefault()
+      const status = event.submitter.value, m = list.find(item => item.id === event.target.closest('[data-id]').dataset.id)
+      if (status === 'declined' && missing(event.target,'comment')) return
+      ctx.change(event.submitter,{action:'staffMaterial',...update(m,{status,comment:values(event.target).comment})},keep(list,
+        {ordered:t('შეკვეთა მოინიშნა.','Marked as ordered.'),approved:t('გაცემა დადასტურდა.','Issue confirmed.'),declined:t('უარი გაიგზავნა.','Request declined.')}[status]))
+    }
+  }
+
+  const totals = list => {
+    const year = today().slice(0,4)
+    return `<div class="sums"><div><small>${t('მოსალოდნელი','Expected')}</small><b>${lari(sum(list.filter(p => p.status === 'expected')))}</b></div>
+      <div><small>${t('აღებული','Received')}, ${year}</small><b>${lari(sum(list.filter(p => p.status === 'paid' && p.date.startsWith(year))))}</b></div></div>`
+  }
+  const payRows = (list, extra) => `<ul class="docs">${list.map(p => `<li data-pay="${p.id}"><span class="doc-name"><b>${payKinds[p.kind]}</b>${p.note ? `<span>${escape(p.note)}</span>` : ''}
+    <small>${date(p.date)}${extra ? ' · '+states[p.status] : ''}</small></span><strong class="${p.kind === 'fine' ? 'late' : ''}">${lari(worth(p))}</strong>${extra ? extra(p) : ''}</li>`).join('')}</ul>`
+  const newest = (a, b) => b.date.localeCompare(a.date)
+
+  // The employee's own money.
   function pay() {
-    const totals = list => {
-      const year = today().slice(0,4)
-      return `<div class="sums"><div><small>${t('მოსალოდნელი','Expected')}</small><b>${lari(sum(list.filter(p => p.status === 'expected')))}</b></div>
-        <div><small>${t('აღებული','Received')}, ${year}</small><b>${lari(sum(list.filter(p => p.status === 'paid' && p.date.startsWith(year))))}</b></div></div>`
-    }
-    const rows = (list, extra = () => '') => `<ul class="docs">${list.map(p => `<li data-pay="${p.id}"><span class="doc-name"><b>${payKinds[p.kind]}</b>${p.note ? `<span>${escape(p.note)}</span>` : ''}
-      <small>${date(p.date)}${admin ? ' · '+states[p.status] : ''}</small></span><strong>${lari(p.amount)}</strong>${extra(p)}</li>`).join('')}</ul>`
-    const newest = (a, b) => b.date.localeCompare(a.date)
-    if (!admin) {
-      const expected = data.pay.filter(p => p.status === 'expected').sort((a,b) => a.date.localeCompare(b.date)), paid = data.pay.filter(p => p.status === 'paid').sort(newest)
-      root.innerHTML = `<div class="ready">${totals(data.pay)}</div>
-        <div class="ready papers"><h3>${t('მოსალოდნელი ხელფასი და ბონუსები','Expected pay and bonuses')}</h3>${expected.length ? rows(expected) : `<p>${t('მოსალოდნელი თანხა ჯერ არ არის.','Nothing is expected yet.')}</p>`}</div>
-        <div class="ready papers"><h3>${t('აღებული ხელფასი და ბონუსები','Received pay and bonuses')}</h3>${paid.length ? rows(paid) : `<p>${t('აღებული თანხა ჯერ არ არის.','Nothing has been received yet.')}</p>`}</div>`
-      return
-    }
-    const staff = staffOptions(), ids = [...new Set([...staff.map(([id]) => id),...data.pay.map(p => p.staff)])]
-    root.innerHTML = (staff.length ? editor(t('თანხის დამატება','Add a payment'),`<form class="work-form" novalidate><div class="fields">
-      ${field(t('თანამშრომელი *','Employee *'),'staff',{options:staff})}${field(t('ტიპი','Type'),'kind',{options:Object.entries(payKinds).slice(0,2)})}
-      ${field(t('ხელზე ასაღები თანხა ლარში *','Net amount in lari *'),'amount',{max:10,hint:'1500'})}${field(t('თარიღი *','Date *'),'date',{type:'date',value:today()})}
-      ${field(t('სტატუსი','Status'),'status',{options:['expected','paid'].map(id => [id,states[id]])})}${field(t('შენიშვნა','Note'),'note',{max:200,hint:t('მაგალითად იანვრის ხელფასი','for example January salary')})}</div>
-      ${actions(`<button class="btn">${t('დამატება','Add')}</button>`)}</form>`) : nothing(t('ჯერ დაამატეთ თანამშრომელი.','Add an employee first.')))
+    const expected = data.pay.filter(p => p.status === 'expected').sort((a,b) => a.date.localeCompare(b.date)), paid = data.pay.filter(p => p.status === 'paid').sort(newest)
+    root.innerHTML = `<div class="ready">${totals(data.pay)}</div>
+      <div class="ready papers"><h3>${t('მოსალოდნელი ხელფასი, ბონუსები და სხვა','Expected pay, bonuses and other')}</h3>${expected.length ? payRows(expected) : `<p>${t('მოსალოდნელი თანხა ჯერ არ არის.','Nothing is expected yet.')}</p>`}</div>
+      <div class="ready papers"><h3>${t('აღებული ხელფასი, ბონუსები და სხვა','Received pay, bonuses and other')}</h3>${paid.length ? payRows(paid) : `<p>${t('აღებული თანხა ჯერ არ არის.','Nothing has been received yet.')}</p>`}</div>`
+  }
+
+  // Everybody's money. For the accountant and the administrators.
+  function payroll() {
+    const list = admin ? data.pay : data.payroll || []
+    const staff = staffOptions(), ids = [...new Set([...staff.map(([id]) => id),...list.map(p => p.staff)])]
+    const hints = {salary:t('მაგალითად იანვრის ხელფასი','for example January salary'),bonus:t('რისთვის','what for'),fine:t('მიზეზი','reason'),travel:t('სად და როდის','where and when'),other:t('დანიშნულება','purpose')}
+    root.innerHTML = (staff.length ? editor(t('თანხების შეყვანა','Enter amounts'),`<form class="work-form" novalidate><div class="fields">
+      ${field(t('თანამშრომელი *','Employee *'),'staff',{options:staff})}${field(t('თარიღი *','Date *'),'date',{type:'date',value:today()})}
+      ${field(t('სტატუსი','Status'),'status',{options:['expected','paid'].map(id => [id,states[id]])})}</div>
+      <fieldset><legend>${t('ხელზე ასაღები თანხა ლარში და დანიშნულება. შეავსეთ მხოლოდ საჭირო სტრიქონები.','Net amount in lari and its purpose. Fill in only the rows you need.')}</legend>
+      ${Object.keys(hints).map(id => `<div class="pay-line" data-kind="${id}"><b>${payKinds[id]}</b><input maxlength="10" inputmode="decimal" aria-label="${payKinds[id]}, ${t('თანხა','amount')}" placeholder="0">
+        <input maxlength="200" aria-label="${payKinds[id]}, ${t('დანიშნულება','purpose')}" placeholder="${hints[id]}"></div>`).join('')}</fieldset>
+      <p class="hint" role="status"></p>${actions(`<button class="btn">${t('შენახვა','Save')}</button>`)}</form>`) : nothing(t('ჯერ დაამატეთ თანამშრომელი.','Add an employee first.')))
       + ids.map(id => {
-        const list = data.pay.filter(p => p.staff === id).sort((a,b) => (a.status === 'paid') - (b.status === 'paid') || newest(a,b))
-        return card({id},person(id),'',`<small>${t('მოსალოდნელი','Expected')} ${lari(sum(list.filter(p => p.status === 'expected')))}</small>`,`<div class="work-view papers">${totals(list)}
-          ${rows(list,p => (p.status === 'expected' ? button(t('გაცემულად მონიშვნა','Mark as paid'),'data-paid',true) : '')+button(t('წაშლა','Delete'),'data-erase',true))}</div>`)
+        const own = list.filter(p => p.staff === id).sort((a,b) => (a.status === 'paid') - (b.status === 'paid') || newest(a,b))
+        return card({id},person(id),'',`<small>${t('მოსალოდნელი','Expected')} ${lari(sum(own.filter(p => p.status === 'expected')))}</small>`,`<div class="work-view papers">${totals(own)}
+          ${payRows(own,p => (p.status === 'expected' ? button(t('გაცემულად მონიშვნა','Mark as paid'),'data-paid',true) : '')+button(t('წაშლა','Delete'),'data-erase',true))}</div>`)
       }).join('')
+    const done = text => result => {
+      if (!admin) loaded = 0 // the accountant's own page may have changed too
+      keep(list,text)(result)
+    }
     const send = (target, change, text) => {
-      const p = data.pay.find(item => item.id === target.closest('[data-pay]').dataset.pay)
-      ctx.change(target,{action:'staffPay',...update(p,change(p))},keep('pay',text))
+      const p = list.find(item => item.id === target.closest('[data-pay]').dataset.pay)
+      ctx.change(target,{action:'staffPay',...update(p,change(p))},done(text))
+    }
+    const number = input => Number(input.value.replace(/\s/g,'').replace(',','.'))
+    const filled = () => [...root.querySelectorAll('.pay-line')].map(row => [row.dataset.kind,...row.querySelectorAll('input')]).filter(([,amount,note]) => amount.value.trim() || note.value.trim())
+    root.oninput = ({target}) => {
+      if (!target.closest('.pay-line')) return
+      const total = filled().reduce((all,[kind,amount]) => all + worth({kind,amount:number(amount) || 0}),0)
+      root.querySelector('.work-form .hint').textContent = t('სულ ხელზე','Total')+': '+lari(total)
     }
     root.onclick = ({target}) => {
       if ('paid' in target.dataset) send(target,({staff,kind,amount,note}) => ({staff,kind,amount,note,date:today(),status:'paid'}),t('თანხა გაცემულად მოინიშნა.','Marked as paid.'))
@@ -402,7 +540,16 @@ export function workPage(render, request, show, signedOut, user, section) {
     }
     root.onsubmit = event => {
       event.preventDefault()
-      if (!missing(event.target,'staff','amount','date')) ctx.change(event.submitter,{action:'staffPay',data:values(event.target)},keep('pay',t('თანხა დაემატა.','Payment added.')))
+      if (missing(event.target,'staff','date')) return
+      const lines = filled(), wrong = lines.find(([,amount]) => !(number(amount) > 0))
+      if (!lines.length || wrong) {
+        const input = wrong ? wrong[1] : root.querySelector('.pay-line input')
+        input.setAttribute('aria-invalid','true')
+        input.focus()
+        return message(t('თანხა ციფრით მიუთითეთ.','Enter the amount as a number.'),true)
+      }
+      const {staff:id,date:day,status} = values(event.target)
+      ctx.change(event.submitter,{action:'staffPay',data:{staff:id,date:day,status,rows:lines.map(([kind,amount,note]) => ({kind,amount:amount.value,note:note.value}))}},done(t('თანხები შენახულია.','Amounts saved.')))
     }
   }
 

@@ -358,3 +358,21 @@ body:has(.team-chat) #fab{display:none}
 @media(max-width:480px){.site-link{font-size:13px}.work-page .language{margin-left:10px}}
 .work-page h1{font-size:clamp(28px,2.8vw,40px)}
 #again{margin-top:22px}
+
+/* Roles: payroll and purchases */
+.work-form label[hidden]{display:none}
+.plan-line{display:grid;grid-template-columns:minmax(0,1fr) 90px 90px 160px;gap:8px;margin-bottom:8px}
+.work-form fieldset>label{margin-top:14px;max-width:360px}
+.pay-line{display:grid;grid-template-columns:120px 120px minmax(0,1fr);gap:10px;align-items:center;margin-bottom:8px;font-size:14px}
+.hint.late,.work-view p.late{color:#a12722}
+.project .state.ordered{background:#e8f1fc;color:#135cbb}
+.work-view .btn.soft{background:#e8f1fc}
+.work-view .note-actions{flex-wrap:wrap}
+.scroll{overflow-x:auto}
+.plan-table table{width:100%;margin-top:12px;border-collapse:collapse;font-size:14px}
+.plan-table :is(th,td){padding:9px 10px 9px 0;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.plan-table :is(th,td):first-child{text-align:left;white-space:normal;min-width:130px}
+.plan-table th{color:var(--muted);font-size:12px;font-weight:550}
+@container(max-width:640px){.plan-line{grid-template-columns:1fr 1fr;padding-bottom:10px;border-bottom:1px solid var(--line)}.plan-line input:is(:first-child,:last-child){grid-column:1/-1}}
+@container(max-width:480px){.pay-line{grid-template-columns:1fr 110px}.pay-line input:last-child{grid-column:1/-1}}
+#staff .project+.ready{margin-top:16px}

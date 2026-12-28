@@ -1,22 +1,22 @@
 // Projects, tasks, materials, pay and messages of the employees. Used by Staff.gs, in the same spreadsheet.
 const WORK_COLUMNS = {
-  Projects:['ID','Name','Description','Address','Start','End','Status','Stages (JSON)','Members (JSON)','Updated (UTC)'],
+  Projects:['ID','Name','Description','Address','Start','End','Status','Stages (JSON)','Members (JSON)','Updated (UTC)','Order days before installation','Planned materials (JSON)'],
   Tasks:['ID','Project','Employee','Title','Details','Start','Due','Pay','Status','Comment','Report','Hours','Reported (UTC)','Updated (UTC)'],
-  Materials:['ID','Employee','Project','Material','Amount','Needed by','Status','Comment','Requested (UTC)','Received (UTC)','Updated (UTC)'],
+  Materials:['ID','Employee','Project','Planned material','Material','Quantity','Unit','Installation','Deliver on','Deliver at','Address','Order by','Status','Comment','Requested (UTC)','Received (UTC)','Updated (UTC)'],
   Pay:['ID','Employee','Kind','Amount','Date','Status','Note','Task','Updated (UTC)'],
   Messages:['ID','Time (ms)','From','Name','To','Text']
 }
 const WORK_KEYS = {
-  Projects:['id','name','text','address','start','end','status','stages','members','updated'],
+  Projects:['id','name','text','address','start','end','status','stages','members','updated','lead','plan'],
   Tasks:['id','project','staff','title','text','start','due','pay','status','comment','report','hours','reported','updated'],
-  Materials:['id','staff','project','text','amount','until','status','comment','time','received','updated'],
+  Materials:['id','staff','project','plan','text','amount','unit','install','until','hour','address','order','status','comment','time','received','updated'],
   Pay:['id','staff','kind','amount','date','status','note','task','updated']
 }
 const WORK_LIMIT = 5000 // rows per tab
 const OFFICE = 'office' // all administrators share one address in the messages
 
 function workTable_(name, book) {
-  const keys = WORK_KEYS[name], json = ['stages','members']
+  const keys = WORK_KEYS[name], json = name === 'Projects' ? ['stages','members','plan'] : []
   const table = table_(name,WORK_COLUMNS[name],book)
   return {
     items:table.rows.map(({row,values}) => ({row,item:Object.fromEntries(keys.map((key,i) =>
@@ -29,14 +29,21 @@ function workTable_(name, book) {
   }
 }
 
-// What one employee may see, or everything when own is empty.
-function workLists_(book, own) {
+const lineTotal_ = (materials, line) => Math.round(materials.filter(m => m.plan === line && m.status !== 'declined').reduce((sum,m) => sum + Number(m.amount),0) * 1000) / 1000
+
+// What one employee may see, or everything when own is empty. The role adds the lists it works with.
+function workLists_(book, own, role) {
   const list = name => workTable_(name,book).items.map(({item}) => item).filter(item => item.status !== 'deleted')
   const mine = item => !own || item.staff === own
   const tasks = list('Tasks')
   const projects = list('Projects').filter(p => !own || p.members.includes(own) || tasks.some(task => task.project === p.id && task.staff === own))
   const seen = new Set(projects.map(p => p.id))
-  return {projects,tasks:tasks.filter(mine),materials:list('Materials').filter(mine),pay:list('Pay').filter(mine),
+  const materials = list('Materials'), pay = list('Pay')
+  // How much of the plan everybody has asked for. Employees do not see each other's requests.
+  if (own) for (const p of projects) p.plan = p.plan.map(line => ({...line,asked:lineTotal_(materials,line.id)}))
+  return {projects,tasks:tasks.filter(mine),materials:materials.filter(mine),pay:pay.filter(mine),
+    ...role === 'accountant' ? {payroll:pay} : {},
+    ...role === 'supplier' ? {buying:{materials,projects:list('Projects').map(({id,name,address,status,lead,plan}) => ({id,name,address,status,lead,plan}))}} : {},
     // Colleagues' work on the same projects, for the calendar: no pay, comments or reports.
     team:own ? tasks.filter(task => task.staff !== own && seen.has(task.project) && !['declined','cancelled'].includes(task.status))
       .map(({id,project,staff,title,start,due}) => ({id,project,staff,title,start,due})) : []}
@@ -53,7 +60,7 @@ function messages_(book, me, since) {
     .slice(-300).map(([id,time,from,name,to,text]) => ({id:String(id),time:Number(time),from:String(from),name:String(name),to:String(to),text:String(text)}))
 }
 
-function work_(q, now, {admin,own,name,stamp,book,people,note}) {
+function work_(q, now, {admin,own,role,name,stamp,book,people,note,suppliers}) {
   const me = admin ? OFFICE : own
   const active = id => people.find(p => p.id === id && p.status === 'active')
   if (q.action === 'staffSay') {
@@ -85,7 +92,17 @@ function work_(q, now, {admin,own,name,stamp,book,people,note}) {
   if (q.action === 'staffAsk') {
     if (admin || !own) return {error:'admin'}
     if (!workLists_(book,own).projects.some(p => p.id === data.project)) return {error:'invalid'}
-    return save({staff:own,...data,status:'requested',comment:'',time:stamp,received:''})
+    const {item:p} = project(data.project)
+    const line = data.plan && p.plan.find(l => l.id === data.plan)
+    if (data.plan && !line) return {error:'stale'}
+    // The last day to order: so many days before the installation.
+    const order = new Date(Date.parse(data.install) - Number(p.lead) * 86400000).toISOString().slice(0,10)
+    const result = save({staff:own,...data,...line ? {text:line.name,unit:line.unit} : {},order,status:'requested',comment:'',time:stamp,received:''})
+    for (const to of suppliers) {
+      staffMail_(to,'ახალი მასალის მოთხოვნა','გამარჯობა,\n\nთანამშრომელმა მასალა მოითხოვა. შეკვეთის ბოლო დღე: ' + order.split('-').reverse().join('.') +
+        '\n\nდეტალების სანახავად გახსენით:\n' + STAFF_SITE + '#work-buying')
+    }
+    return result
   }
   if (['staffTaskAnswer','staffTaskReport','staffGot'].includes(q.action)) {
     if (!old || old.item.staff !== own) return {error:'missing'}
@@ -96,7 +113,8 @@ function work_(q, now, {admin,own,name,stamp,book,people,note}) {
     return save({status:'received',received:stamp})
   }
 
-  if (!admin) return {error:'admin'}
+  const allowed = admin || (q.action === 'staffMaterial' && role === 'supplier') || (q.action === 'staffPay' && role === 'accountant')
+  if (!allowed) return {error:'admin'}
   if (q.action === 'staffProject') {
     if (data.members.some(id => !people.some(p => p.id === id))) return {error:'invalid'}
     return save(data)
@@ -128,14 +146,21 @@ function work_(q, now, {admin,own,name,stamp,book,people,note}) {
     return save({status:data.status,comment:data.comment})
   }
   if (q.action === 'staffMaterial') {
-    if (!old || old.item.status !== 'requested') return {error:'stale'}
+    const from = {ordered:['requested'],approved:['requested','ordered'],declined:['requested','ordered']}[data.status]
+    if (!old || !from.includes(old.item.status)) return {error:'stale'}
     return save({status:data.status,comment:data.comment})
   }
   if (q.action === 'staffPay') {
     if (data.status === 'deleted') return old ? save({status:'deleted'}) : {error:'invalid'}
-    if (!old && !active(data.staff)) return {error:'invalid'}
+    if (!old && (!data.rows || !active(data.staff))) return {error:'invalid'}
+    if (old && data.rows) return {error:'invalid'}
     if (old) return save({kind:old.item.kind === 'task' ? 'task' : data.kind,amount:data.amount,date:data.date,status:data.status,note:data.note})
-    return save({...data,task:''})
+    if (table.items.length + data.rows.length > WORK_LIMIT) return {error:'full'}
+    // Salary, bonus, fine and the rest are entered together, one row for each.
+    const items = data.rows.map((row,i) => table.write(table.next + i,
+      {id:Utilities.getUuid(),staff:data.staff,...row,date:data.date,status:data.status,task:'',updated:stamp}))
+    note(q.action,data.staff,data.rows.map(row => row.kind).join(', '))
+    return {ok:true,items}
   }
   return {error:'invalid'}
 }

@@ -251,7 +251,7 @@ export function handler(call, key, model = consult) {
       else res.setHeader('Set-Cookie', sessionCookie(token))
       return reply(200,{id, email, name:display, services:current(saved),
         phone:result.phone,phoneVerified:!!result.phoneVerified,
-        admin:result.admin === true,staff:result.staff === true,application:result.application || '',hasPassword:!!result.hasPassword,canCreatePassword:!!result.canCreatePassword})
+        admin:result.admin === true,staff:result.staff === true,application:result.application || '',role:result.role || '',hasPassword:!!result.hasPassword,canCreatePassword:!!result.canCreatePassword})
     } catch {
       return reply(503,{error:'unavailable'})
     }

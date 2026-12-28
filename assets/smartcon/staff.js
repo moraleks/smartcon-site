@@ -143,7 +143,7 @@ export function peoplePage(root, ctx) {
   count()
   document.getElementById('staff-add').onclick = () => {
     const unsaved = list.querySelector('[data-new]')
-    const row = unsaved || card({id:'',name:'',email:'',phone:'',position:'',started:'',status:'active',contract:'',home:'',documents:[]})
+    const row = unsaved || card({id:'',name:'',email:'',phone:'',position:'',started:'',status:'active',contract:'',home:'',role:'',documents:[]})
     if (!unsaved) list.prepend(row)
     row.open = true
     row.querySelector('input').focus()
@@ -178,6 +178,7 @@ export function peoplePage(root, ctx) {
           <label>${t('მუშაობის დაწყება','Start date')}<input name="started" type="date"></label>
           <label>${t('ხელშეკრულების ნომერი','Contract number')}<input name="contract" maxlength="40" autocomplete="off"></label>
           <label>${t('საცხოვრებელი მისამართი','Home address')}<input name="home" maxlength="200" autocomplete="off"></label>
+          <label>${t('ფუნქცია','Role')}<select name="role"><option value="">${t('თანამშრომელი','Employee')}</option><option value="accountant">${t('ბუღალტერი: ყველას ხელფასები','Accountant: everybody\'s pay')}</option><option value="supplier">${t('მომმარაგებელი: საყიდელი მასალები','Supplier: materials to buy')}</option></select></label>
           <label>${t('სტატუსი','Status')}<select name="status"><option value="active">${t('მუშაობს','Working')}</option><option value="ended">${t('აღარ მუშაობს','Employment ended')}</option></select></label></div>
           <div class="note-actions"><button class="btn">${t('ბარათის შენახვა','Save card')}</button>
           ${saved && !ended ? `<button type="button" class="text-button" data-view>${t('გვერდის დათვალიერება','Look at the pages')}</button>` : ''}
@@ -195,7 +196,7 @@ export function peoplePage(root, ctx) {
         })
       }
       const form = row.querySelector('.staff-form')
-      if (form) for (const name of ['name','email','phone','position','started','contract','home','status']) form.elements[name].value = employee[name]
+      if (form) for (const name of ['name','email','phone','position','started','contract','home','role','status']) form.elements[name].value = employee[name]
       if (form) form.oninput = event => event.target.removeAttribute('aria-invalid')
       if (form) form.onsubmit = event => {
         event.preventDefault()
@@ -206,7 +207,7 @@ export function peoplePage(root, ctx) {
           wrong[0].focus()
           return message(t('შეავსეთ სახელი და სწორი ელფოსტა.','Enter a name and a valid email.'),true)
         }
-        const sent = Object.fromEntries(['name','email','phone','position','started','contract','home','status'].map(name => [name,fields[name].value]))
+        const sent = Object.fromEntries(['name','email','phone','position','started','contract','home','role','status'].map(name => [name,fields[name].value]))
         change(event.submitter,{action:'staffSave',...employee.id ? {staff:employee.id,updated:employee.updated} : {},...sent}, result => {
           if (!employee.id) employees.push(employee)
           Object.assign(employee,result.employee)
@@ -215,7 +216,7 @@ export function peoplePage(root, ctx) {
           message(t('ბარათი შენახულია.','Card saved.'))
         })
       }
-      row.querySelector('[data-view]')?.addEventListener('click',() => ctx.view({id:employee.id,name:employee.name}))
+      row.querySelector('[data-view]')?.addEventListener('click',() => ctx.view({id:employee.id,name:employee.name,role:employee.role}))
       row.querySelector('[data-cancel]')?.addEventListener('click',() => row.remove())
       row.querySelector('[data-invite]')?.addEventListener('click',({target}) => change(target,{action:'staffInvite',staff:employee.id}, result => {
         employee.invited = result.invited
