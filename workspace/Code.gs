@@ -190,6 +190,7 @@ function process_(q, now) {
     if (chat) return conversations_(q, now, 'u:' + values[5], values[5])
     if (['estimate','prices','savePrices'].includes(q.action)) return prices_(q, now, values)
     if (q.action.startsWith('doc')) return documents_(q, now, values)
+    if (q.action.startsWith('knowledge')) return knowledge_(q, now, values)
     if (q.action === 'logout') {
       sheet.getRange(row, 7).setValue(JSON.stringify(sessions.filter(s => s.hash !== q.session)))
       return {ok:true}
@@ -256,7 +257,7 @@ function prices_(q, now, values) {
 
 // Both phases run under the same script-wide lock as account verification.
 // Reserve before contacting OpenAI. Unknown outcomes retain the full reservation.
-const RESERVE = 20000 // microdollars for <=12k prompt bytes and 800 output tokens
+const RESERVE = 20000 // microdollars for <=20k prompt bytes and 800 output tokens
 const MONTHLY = 4900000 // leave $0.10 headroom for setup
 function reserve_(q, now, owner, thread) {
   const store = PropertiesService.getScriptProperties()
@@ -329,7 +330,10 @@ function conversations_(q, now, owner, account) {
     const turns = groups.get(thread) || []
     if (turns.length >= 40) return {error:'full'}
     const result = reserve_(q,now,owner,thread || Utilities.getUuid())
-    if (result.ok) result.turns = turns.slice(-5)
+    if (result.ok) {
+      result.turns = turns.slice(-5)
+      result.notes = knowledgeNotes_(book)
+    }
     return result
   }
   if (q.action === 'finish') {

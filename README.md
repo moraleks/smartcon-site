@@ -55,8 +55,14 @@ The older tools/build.py generator and assets/site.* belong to the previous desi
 
 - `assets/smartcon/account.js` draws the left menu, the content and the chat after sign-in. To add a section, extend `sections` and the routes in `home()`. List only sections that work.
 - Account pages carry their own copy of the public header. When the main menu changes, update `account/index.html` and `en/account/index.html` too.
-- Routes are `#overview`, `#coldroom`, `#documents`, `#profile` and `#chat`, plus `#prices` and `#files` for administrators. A signed-in visitor without a phone number sees the phone form first.
+- Routes are `#overview`, `#coldroom`, `#documents`, `#profile` and `#chat`, plus `#prices`, `#knowledge` and `#files` for administrators. A signed-in visitor without a phone number sees the phone form first.
 - The consultant is called SmartAI in both languages. It is orange on every page. In the cabinet it stays beside the content from 1180px wide. On narrower screens it opens as a popup from the menu.
+
+## Knowledge base
+
+- Administrators write what SmartAI should know at `/account#knowledge` (`knowledge.js`). Each topic is one row in the `Knowledge` tab, created on the first save, and `workspace/Knowledge.gs` checks the role. Limits: 200 topics of 2000 characters. Rows can also be typed into the sheet.
+- For each question `lib/knowledge.mjs` picks at most six fitting topics, up to 7500 bytes, by comparing words. Georgian case endings and Georgian typed in Latin letters are handled. A question in English finds a Georgian topic only through words both contain, so add English words to topics that foreign visitors need.
+- The chosen topics go to OpenAI and may reach any visitor. Keep internal information out of the tab. Deploy the script before the site.
 
 ## Customer documents
 
@@ -66,7 +72,7 @@ The older tools/build.py generator and assets/site.* belong to the previous desi
 - Vercel accepts 4.5 MB per request, so files travel in 4 MB pieces through a Drive resumable upload. An interrupted upload continues from the last piece while the page stays open.
 - Limits: 50 MB per file, 500 MB, 200 files and 30 projects per account, 1000 MB of uploads per account in 24 hours, 500 GB in total. Accepted: PDF, DWG, DXF, JPG, PNG, WEBP, HEIC, DOC, DOCX, XLS, XLSX. The server compares the first bytes with the extension. Files are always sent as downloads.
 - Deleting a file or project moves it to the Drive trash, where it stays for 30 days.
-- The Apps Script project needs both script files and `workspace/appsscript.json`. That file lists every permission the script has, so add new ones there. `drive.file` covers only files the script created. Deploy the script before the site.
+- The Apps Script project needs every `.gs` file in `workspace/` and `workspace/appsscript.json`. That file lists every permission the script has, so add new ones there. `drive.file` covers only files the script created. Deploy the script before the site.
 
 ## AI consultations
 
