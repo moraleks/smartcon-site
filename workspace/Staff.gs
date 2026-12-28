@@ -14,6 +14,8 @@ const STAFF_SITE = 'https://staff.smartcon.ge/work'
 const PAPER_COUNT = 200 // documents per employee
 const PAPER_LIMIT = 1024 * MB // per employee
 const COMPANY = 'company' // documents for everyone
+const TASKS = 'tasks' // drawings and documents given with a task. They follow the task when it goes to another employee
+const BRIEF_COUNT = 30 // per task
 
 const staffRoot_ = () => keptFolder_('drive-staff-root','Smartcon - თანამშრომლები')
 const staffFolder_ = s => keptFolder_('drive-staff-' + s[0],s[2],staffRoot_())
@@ -132,6 +134,18 @@ function staff_(q, now, values, trusted, trust) {
 
   const listed = cards.rows.filter(({values:s}) => s[6] !== 'deleted')
   const people = listed.filter(({values:s}) => ['active','ended'].includes(s[6])).map(({values:s}) => ({id:s[0],email:s[1],name:s[2],position:s[4],status:s[6]}))
+  const briefs = tasks => {
+    const ids = new Set(tasks.map(task => task.id))
+    return ready.filter(({values:p}) => p[1] === TASKS && ids.has(p[10])).map(({values:p}) => paper(p))
+  }
+  // The task, when this account is the one who gives it: an administrator, or the manager who wrote it.
+  const gave = id => {
+    const found = id && workTable_('Tasks',book).items.find(({item}) => item.id === id)
+    if (!found || admin) return found && found.item
+    const boss = listed.find(({values:s}) => s[0] === own), under = boss && reports_(boss.values)
+    return found.item.by === own && under && under.includes(found.item.staff) ? found.item : null
+  }
+  const changing = task => !!task && ['new','accepted','declined','returned'].includes(task.status)
   const company = () => ready.filter(({values:p}) => p[1] === COMPANY).map(({values:p}) => paper(p))
   if (q.action === 'staffMe') {
     // An administrator may look at the pages of any employee. Messages between employees are not part of them.
@@ -143,14 +157,16 @@ function staff_(q, now, values, trusted, trust) {
     const lists = workLists_(book,found.values[0],found.values[15],reports_(found.values))
     // Files that were sent with the tasks this manager has given.
     if (lists.crew) lists.crew.files = ready.filter(({values:p}) => p[10] && lists.crew.tasks.some(task => task.id === p[10] && task.by === found.values[0])).map(({values:p}) => paper(p))
-    return {ok:true,account,employee:card(found.values),company:company(),...lists,
+    return {ok:true,account,employee:card(found.values),company:company(),...lists,attached:briefs([...lists.tasks,...lists.crew ? lists.crew.tasks : []]),
       noticed:store.getProperty(noticeKey_(found.values[0])) || '',days:days_(book,local_(now).slice(0,7),{own:found.values[0]},lists.projects),
       people:people.map(({id,name,position,status}) => ({id,name,position,status}))}
   }
   if (q.action === 'staffRead') {
     const given = p => {
-      const boss = p[10] && listed.find(({values:s}) => s[0] === own), under = boss && reports_(boss.values)
-      return !!under && under.includes(p[1]) && workTable_('Tasks',book).items.some(({item}) => item.id === p[10] && item.by === own)
+      const task = p[10] && workTable_('Tasks',book).items.map(({item}) => item).find(item => item.id === p[10])
+      if (!task) return false
+      const boss = listed.find(({values:s}) => s[0] === own), under = boss && reports_(boss.values) || []
+      return p[1] === TASKS ? task.staff === own || under.includes(task.staff) : under.includes(p[1]) && task.by === own
     }
     const found = ready.find(({values:p}) => p[0] === q.file && (admin || p[1] === own || p[1] === COMPANY || given(p)))
     if (!found) return {error:'missing'}
@@ -162,7 +178,8 @@ function staff_(q, now, values, trusted, trust) {
 
   if (q.action === 'staffAll') {
     if (!admin) return {error:'admin'}
-    return {ok:true,account,company:company(),...workLists_(book,''),people,
+    const lists = workLists_(book,'')
+    return {ok:true,account,company:company(),...lists,attached:briefs(lists.tasks),people,
       employees:listed.map(({values:s}) => full(s))}
   }
   // Everything below changes something, so the page must belong to the signed-in account.
@@ -249,10 +266,10 @@ function staff_(q, now, values, trusted, trust) {
     const found = papers.rows.find(({values:p}) => p[0] === q.file)
     if (!found) return {error:'missing'}
     const p = found.values
-    if (!admin && p[1] !== own) return {error:'missing'}
+    if (!admin && p[1] !== own && !(p[1] === TASKS && gave(p[10]))) return {error:'missing'}
     if (q.action === 'staffDrop') {
       if (p[8] === 'deleted') return {error:'missing'}
-      if (!admin && p[8] === 'ready' && !openTask(p[10])) return {error:'admin'}
+      if (!admin && p[8] === 'ready' && !(p[1] === TASKS ? changing(gave(p[10])) : openTask(p[10]))) return {error:'admin'}
       if (p[8] === 'ready') {
         trash_(p[9])
         note('delete document',p[1],p[4])
@@ -272,6 +289,11 @@ function staff_(q, now, values, trusted, trust) {
     p[8] = 'ready'
     papers.write(found.row,p)
     note('add document',p[1],p[4])
+    // A new task has its own letter. Files that come later need another one, once for files sent together.
+    const task = p[1] === TASKS && gave(p[10]), person = task && ['accepted','returned'].includes(task.status) && people.find(s => s.id === task.staff && s.status === 'active')
+    if (person && !ready.some(({values:r}) => r[10] === p[10] && r[1] === TASKS && r[0] !== p[0] && Date.parse(r[7]) > now - 10 * 60000)) {
+      staffMail_(person.email,'დავალებას ფაილი დაემატა','გამარჯობა, ' + person.name + ',\n\nთქვენს დავალებას ახალი ფაილი დაემატა. სანახავად გახსენით:\n' + STAFF_SITE + '#work-tasks')
+    }
     return {ok:true,file:paper(p)}
   }
 
@@ -281,8 +303,11 @@ function staff_(q, now, values, trusted, trust) {
     return work_(q,now,{admin,own,role:mine ? mine.values[15] : '',reports:mine && reports_(mine.values),name,stamp,book,people,note,
       suppliers:listed.filter(({values:s}) => s[15] === 'supplier' && s[6] === 'active' && s[14]).map(({values:s}) => s[1])})
   }
-  if (!admin && !(q.action === 'staffStart' && q.staff === own && q.kind === 'report' && openTask(q.task))) return {error:'admin'}
-  const chosen = q.staff === COMPANY && q.action === 'staffStart'
+  if (!admin && !(q.action === 'staffStart' && q.staff === own && q.kind === 'report' && openTask(q.task))
+    && !(q.action === 'staffStart' && q.staff === TASKS && changing(gave(q.task)))) return {error:'admin'}
+  if (q.staff === TASKS && !(q.action === 'staffStart' && changing(gave(q.task)))) return {error:'stale'}
+  const chosen = q.staff === TASKS ? {values:[TASKS,'','','','','','',keptFolder_('drive-staff-tasks','დავალებების ფაილები',staffRoot_())]}
+    : q.staff === COMPANY && q.action === 'staffStart'
     ? {values:[COMPANY,'','','','','','',keptFolder_('drive-staff-company','კომპანიის დოკუმენტები',staffRoot_())]}
     : listed.find(({values:s}) => s[0] === q.staff)
   if (!chosen) return {error:'missing'}
@@ -326,8 +351,8 @@ function staff_(q, now, values, trusted, trust) {
     p.values[8] = 'deleted'
     papers.write(p.row,p.values)
   })
-  const held = papers.rows.filter(({values:p}) => p[1] === s[0] && p[8] !== 'deleted')
-  if (held.length >= PAPER_COUNT || held.reduce((sum,{values:p}) => sum + Number(p[6]),0) + q.size > PAPER_LIMIT) return {error:'full'}
+  const held = papers.rows.filter(({values:p}) => p[1] === s[0] && p[8] !== 'deleted' && (p[1] !== TASKS || p[10] === q.task))
+  if (held.length >= (s[0] === TASKS ? BRIEF_COUNT : PAPER_COUNT) || held.reduce((sum,{values:p}) => sum + Number(p[6]),0) + q.size > PAPER_LIMIT) return {error:'full'}
   const drive = Drive.Files.generateIds({count:1,space:'drive',type:'files'}).ids[0]
   const id = Utilities.getUuid()
   papers.write(papers.next,[id,s[0],q.kind,q.until,q.name,q.type,q.size,stamp,'uploading',drive,q.task || ''])

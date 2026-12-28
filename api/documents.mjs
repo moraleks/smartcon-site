@@ -166,7 +166,7 @@ export function handler(call, key, send = fetch) {
         if (!name || (action === 'renameProject') !== !!project) return fail('invalid')
         return await run(project ? 'docRenameProject' : 'docAddProject',{name,project})
       }
-      if (staff !== undefined && !uuid.test(staff) && !(action === 'staffStart' && staff === 'company')) return fail('invalid')
+      if (staff !== undefined && !uuid.test(staff) && !(action === 'staffStart' && ['company','tasks'].includes(staff))) return fail('invalid')
       const answer = async (name, data) => {
         const result = await ask(name,{account,...data})
         if (result.error) return fail(result.error)
@@ -187,9 +187,9 @@ export function handler(call, key, send = fetch) {
         if (result.error) return fail(result.error)
         if (result.ok !== true) throw Error()
         let {item} = result
-        if (result.upload) {
+        if (result.upload || result.lost) {
           // The mark counts from the moment it is saved. A photo that gets lost on the way is only noted.
-          const sent = /^https:\/\/www\.googleapis\.com\/upload\/drive\/v3\/files\?/.test(result.upload) && await send(result.upload,{method:'PUT',redirect:'manual',signal:AbortSignal.timeout(20000),
+          const sent = !result.lost && /^https:\/\/www\.googleapis\.com\/upload\/drive\/v3\/files\?/.test(result.upload) && await send(result.upload,{method:'PUT',redirect:'manual',signal:AbortSignal.timeout(20000),
             headers:{'Content-Range':`bytes 0-${photo.length - 1}/${photo.length}`},body:photo}).catch(() => null)
           if (!sent || ![200,201].includes(sent.status)) item = (await ask('staffPhotoLost',{account,id,month:item.day.slice(0,7)})).item || item
         }
@@ -220,7 +220,7 @@ export function handler(call, key, send = fetch) {
       if (action === 'staffDrop' && uuid.test(file)) return await answer(action,{file})
       if (action === 'deleteProject' && project) return await run('docDeleteProject',{project})
       if (action === 'deleteFile' && uuid.test(file)) return await run('docDelete',{file})
-      if (action === 'staffStart' ? !staff || !kinds.includes(body.kind) || !date(body.until) || (body.task !== undefined && !uuid.test(body.task)) : action !== 'start' || !project) return fail('invalid')
+      if (action === 'staffStart' ? !staff || !kinds.includes(body.kind) || !date(body.until) || (body.task !== undefined && !uuid.test(body.task)) || (staff === 'tasks') !== (body.kind === 'brief') || (staff === 'tasks' && !body.task) : action !== 'start' || !project) return fail('invalid')
       const name = label(body.name,150), size = body.size
       if (!name || !Number.isSafeInteger(size) || size < 1) return fail('invalid')
       if (!kind(name)) return fail('type')

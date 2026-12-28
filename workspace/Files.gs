@@ -189,11 +189,17 @@ const PIECE = 4 * MB
 function transfer_({drive, ...result}) {
   const headers = {Authorization:'Bearer ' + ScriptApp.getOAuthToken()}
   if (drive.create) {
-    const response = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable',{
-      method:'post',contentType:'application/json; charset=UTF-8',payload:JSON.stringify(drive.create),
-      headers:{...headers,'X-Upload-Content-Type':drive.create.mimeType,'X-Upload-Content-Length':String(drive.size)}
-    })
-    const sent = response.getHeaders()
+    let sent
+    try {
+      sent = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable',{
+        method:'post',contentType:'application/json; charset=UTF-8',payload:JSON.stringify(drive.create),
+        headers:{...headers,'X-Upload-Content-Type':drive.create.mimeType,'X-Upload-Content-Length':String(drive.size)}
+      }).getHeaders()
+    } catch (error) {
+      // A mark of attendance is already saved and counts without its photo.
+      if (result.item) return {...result,lost:true}
+      throw error
+    }
     return {...result,upload:sent.Location || sent.location}
   }
   const response = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + drive.read + '?alt=media',{

@@ -6,7 +6,7 @@ export const kinds = {
   contract:t('ხელშეკრულება','Contract'), annex:t('ხელშეკრულების დანართი','Contract annex'), order:t('ბრძანება','Order'),
   identity:t('პირადობის დოკუმენტი','Identity document'), certificate:t('სერტიფიკატი','Certificate'),
   safety:t('უსაფრთხოების ინსტრუქტაჟი','Safety briefing'), leave:t('შვებულება','Leave'),
-  bulletin:t('ბიულეტენი','Bulletin'), report:t('ანგარიშის ფაილი','Report file'), other:t('სხვა','Other')
+  bulletin:t('ბიულეტენი','Bulletin'), report:t('ანგარიშის ფაილი','Report file'), brief:t('დავალების ფაილი','Task file'), other:t('სხვა','Other')
 }
 export const problems = {...texts,
   size:t('ფაილი 50 მბ-ზე დიდია.','The file is larger than 50 MB.'),
@@ -64,20 +64,24 @@ export function sure(button, question = t('ნამდვილად წაი
 }
 
 // Uploads one chosen file. The row with the progress bar is added to list and removed at the end.
-export async function sendPaper(input, list, {user, message, signedOut}, target) {
+export const wrongFile = file => !formats.includes(file.name.toLowerCase().split('.').pop()) ? problems.type : file.size > maxSize ? problems.size : !file.size ? problems.unavailable : ''
+export async function sendPaper(input, list, ctx, target) {
   const file = input.files[0]
   if (!file) return
-  const problem = !formats.includes(file.name.toLowerCase().split('.').pop()) ? problems.type : file.size > maxSize ? problems.size : !file.size ? problems.unavailable : ''
-  if (problem) {
-    input.value = ''
-    return message(problem,true)
-  }
+  input.disabled = true
+  const paper = await sendFile(file,list,ctx,target)
+  input.disabled = false
+  input.value = ''
+  return paper
+}
+export async function sendFile(file, list, {user, message, signedOut}, target) {
+  const problem = wrongFile(file)
+  if (problem) return void message(problem,true)
   const mine = generation
   const item = {file,share:0,key:'up-'+crypto.randomUUID()}
   const row = document.createElement('li')
   row.innerHTML = `<span class="doc-name">${escape(file.name)}<progress id="${item.key}" max="1" value="0" aria-label="${t('იტვირთება','Uploading')}"></progress></span>`
   list.prepend(row)
-  input.disabled = true
   sending++
   message()
   try {
@@ -92,16 +96,14 @@ export async function sendPaper(input, list, {user, message, signedOut}, target)
     message(problems[error.message] || problems.unavailable,true)
   } finally {
     if (mine === generation) sending--
-    input.disabled = false
-    input.value = ''
     row.remove()
   }
 }
-export const fileField = (label, note) => `<label class="drop"><input type="file" accept="${formats.map(f => '.'+f).join(',')}"><b>${label}</b><span>${note}</span></label>`
+export const fileField = (label, note, many) => `<label class="drop"><input type="file" ${many ? 'multiple' : ''} accept="${formats.map(f => '.'+f).join(',')}"><b>${label}</b><span>${note}</span></label>`
 
 // The administrator's list of documents with an upload form: for one employee, or for the whole company.
 export const paperForm = `<ul class="docs"></ul><form class="paper-form" novalidate><div class="fields">
-    <label>${t('დოკუმენტის ტიპი','Document type')}<select name="kind">${Object.entries(kinds).filter(([id]) => id !== 'report').map(([id,label]) => `<option value="${id}">${label}</option>`).join('')}</select></label>
+    <label>${t('დოკუმენტის ტიპი','Document type')}<select name="kind">${Object.entries(kinds).filter(([id]) => !['report','brief'].includes(id)).map(([id,label]) => `<option value="${id}">${label}</option>`).join('')}</select></label>
     <label>${t('მოქმედების ბოლო დღე, თუ აქვს','Last day of validity, if any')}<input name="until" type="date"></label></div>
     ${fileField(t('აირჩიეთ ფაილი','Choose a file'),t('ფაილი 50 მბ-მდე. არჩევისთანავე აიტვირთება.','Up to 50 MB. It is uploaded as soon as you choose it.'))}</form>`
 export function paperBox(root, ctx, documents, target) {
