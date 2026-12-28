@@ -19,6 +19,21 @@ const when = {all:t('ყველა საკანს','Every room'),above:t('
 const options = list => Object.entries(list).map(([id,label]) => `<option value="${id}">${label}</option>`).join('')
 const choice = (name, list) => `<div class="login-method" role="group" aria-label="${name}">${Object.entries(list).map(([id,label]) =>
   `<button type="button" value="${id}">${label}</button>`).join('')}</div>`
+// Solar station prices: id, label, measure. The server knows the same ids and the starting tariffs.
+const kwp = t('კვტპ','kWp'), tetri = t('თეთრი','tetri')
+const solarPrices = [
+  [t('სადგური','Station'),t('ფასს მომხმარებელი მაშინ მიიღებს, როცა ყველა საჭირო ველი შევსებულია.','Customers get a price once every field it needs is filled in.'),[
+    ['panel',t('პანელები','Panels'),'₾ / '+kwp],['inverter',t('ინვერტორი','Inverter'),'₾ / '+t('კვტ','kW')],
+    ['pitched',t('სამაგრი დახრილ სახურავზე','Frame, pitched roof'),'₾ / '+kwp],['flat',t('სამაგრი ბრტყელ სახურავზე','Frame, flat roof'),'₾ / '+kwp],
+    ['ground',t('სამაგრი მიწაზე','Frame, ground'),'₾ / '+kwp],['work',t('კაბელები, დაცვა და მონტაჟი','Cables, protection and installation'),'₾ / '+kwp],
+    ['project',t('პროექტი და ქსელში ჩართვა, ერთხელ','Design and grid connection, once'),'₾'],['battery',t('აკუმულატორი','Battery'),'₾ / '+t('კვტსთ','kWh')]]],
+  [t('ელექტროენერგიის ტარიფები','Electricity tariffs'),t('ჩაწერილია 2026 წლის მეორე ნახევრის ტარიფები. ახალი ტარიფის დამტკიცებისას განაახლეთ.','These are the tariffs for the second half of 2026. Update them when new ones are approved.'),
+    [['T',t('თბილისი','Tbilisi')],['R',t('რეგიონები','Regions')]].flatMap(([area,name]) => [
+      ['home'+area+1,name+t(', სახლი, 101 კვტსთ-მდე',', home, up to 101 kWh'),tetri],['home'+area+2,name+t(', სახლი, 101–301 კვტსთ',', home, 101–301 kWh'),tetri],
+      ['home'+area+3,name+t(', სახლი, 301 კვტსთ-ზე მეტი',', home, over 301 kWh'),tetri],['business'+area,name+t(', ბიზნესი',', business'),tetri],
+      ['surplus'+area,name+t(', ქსელში მიცემული ენერგია',', energy sent to the grid'),tetri]])],
+  [t('დაშვებები 25 წლისთვის','Assumptions for 25 years'),'',[['grow',t('ტარიფის ზრდა წელიწადში','Tariff growth per year'),'%'],['care',t('მოვლის ხარჯი წელიწადში, სადგურის ფასიდან','Upkeep per year, share of the station price'),'%']]]
+]
 // An empty field is null and anything that is not a number is NaN.
 function number(value) {
   const text = value.replace(/\s/g,'').replace(',','.')
@@ -40,10 +55,12 @@ export function pricesPage(render, request, message) {
     root.innerHTML = `<p>${t('ჩაწერეთ ფასები ლარში. დასაწყისისთვის საკმარისია კედლის სტანდარტული პანელი და მომდევნო ხუთი პუნქტი.','Enter prices in lari. Standard wall panels and the next five items are enough to start.')}</p>
       <form id="price-form" novalidate><div id="price-panels"></div><div id="price-rows"></div>
       <button type="button" class="text-button" id="price-add">+ ${t('პუნქტის დამატება','Add an item')}</button>
+      <div id="price-solar"></div>
       <button class="btn">${t('შენახვა','Save')}</button></form>`
     const rows = document.getElementById('price-rows')
     panels(document.getElementById('price-panels'))
-    draft.items.filter(item => item.rule !== 'panel').forEach(add)
+    draft.items.filter(item => !['panel','solar'].includes(item.rule)).forEach(add)
+    station(document.getElementById('price-solar'))
     document.getElementById('price-add').onclick = () => {
       const item = {name:'',en:'',rule:'once',when:'all',size:null,price:null}
       draft.items.push(item)
@@ -108,6 +125,21 @@ export function pricesPage(render, request, message) {
         if (valid && price !== null) draft.items.push({rule:'panel',type,grade,size,price})
       }
       fill()
+    }
+    function station(root) {
+      const find = id => draft.items.find(i => i.rule === 'solar' && i.id === id)
+      root.innerHTML = `<h3>${t('მზის სადგური','Solar station')}</h3>${solarPrices.map(([title,note,fields]) => `<h4>${title}</h4>${note && `<p>${note}</p>`}
+        <div class="fields">${fields.map(([id,label,unit]) => `<label>${label}, ${unit}<input data-solar="${id}" inputmode="decimal" maxlength="12" autocomplete="off"></label>`).join('')}</div>`).join('')}`
+      for (const field of root.querySelectorAll('input')) field.value = find(field.dataset.solar)?.price ?? draft.solar[field.dataset.solar] ?? ''
+      root.oninput = event => {
+        const id = event.target.dataset.solar, price = number(event.target.value), item = find(id)
+        const valid = price === null || price <= (['grow','care'].includes(id) ? 20 : 1e7)
+        event.target.setAttribute('aria-invalid',!valid)
+        if (valid) message()
+        draft.changed = true
+        if (item) draft.items.splice(draft.items.indexOf(item),1)
+        if (valid && price !== null) draft.items.push({rule:'solar',id,price})
+      }
     }
     function add(item) {
       const row = document.createElement('div')

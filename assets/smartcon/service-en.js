@@ -55,7 +55,7 @@ function calc(){
  }
  refresh()
 }
-if($('detail'))$('detail').onclick=()=>{try{sessionStorage.setItem('smartcon-coldroom',JSON.stringify({...Object.fromEntries(['L','W','H'].map((k,i)=>[k,Number(fields[i].value.trim().replace(',','.'))])),prod:choice.value}))}catch{}}
+if($('detail')&&choice)$('detail').onclick=()=>{try{sessionStorage.setItem('smartcon-coldroom',JSON.stringify({...Object.fromEntries(['L','W','H'].map((k,i)=>[k,Number(fields[i].value.trim().replace(',','.'))])),prod:choice.value}))}catch{}}
 $('reset').onclick=()=>{fields.forEach((e,i)=>e.value=item.fields[i][2]);if(choice)choice.selectedIndex=0;$('include').checked=false;calc()}
 $('calcFields').addEventListener('input',()=>{$('include').checked=true;calc()})
 $('include').onchange=refresh

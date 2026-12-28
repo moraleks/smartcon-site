@@ -4,6 +4,7 @@ import {knowledgePage, forgetKnowledge} from './knowledge.js'
 import {documentsPage, customerFilesPage, forgetDocuments} from './documents.js'
 import {forgetResults, takeReopened} from './results.js'
 import {coldroomHtml, startColdroom} from './coldroom-detail.js'
+import {solarHtml, startSolar} from './solar-detail.js'
 const en = document.documentElement.lang === 'en'
 const t = (ka, english) => en ? english : ka
 const services = [
@@ -91,6 +92,7 @@ const icons = {
   chat:'M10 2c1 6 2 7 8 8-6 1-7 2-8 8-1-6-2-7-8-8 6-1 7-2 8-8ZM19 14v7m-3.5-3.5h7M19 2v4m-2-2h4',
   overview:'M4 4h6v7H4zM14 4h6v4h-6zM14 12h6v8h-6zM4 15h6v5H4z',
   coldroom:'M5 3h14v18H5zM8 7h8M8 12h1m3 0h1m3 0h0M8 16h1m3 0h1m3 0h0',
+  solar:'M4 5h16l2 11H2ZM12 5v11M3 10.5h18M12 16v4M8 20h8',
   documents:'M3 6h7l2 3h9v11H3zM12 12v5m-2.5-2.5L12 12l2.5 2.5',
   files:'M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h7',
   profile:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1',
@@ -103,6 +105,7 @@ const icons = {
 const sections = [
   ['overview',t('მიმოხილვა','Overview')],
   ['coldroom',t('სამაცივრო საკნის კალკულატორი','Cold-room calculator')],
+  ['solar',t('მზის სადგურის კალკულატორი','Solar calculator')],
   ['documents',t('ჩემი დოკუმენტები','My documents')],
   ['profile',t('ჩემი პროფილი','My profile')]
 ]
@@ -155,6 +158,7 @@ function home(user) {
   if (!member) return phoneNumber(user)
   enterCabinet()
   if (location.hash === '#coldroom') coldroomPage()
+  else if (location.hash === '#solar') solarPage()
   else if (location.hash === '#profile') profile(user)
   else if (location.hash === '#prices' && user.admin) {
     pricesPage(render, request, message)
@@ -186,6 +190,7 @@ function overview(user) {
       <a class="btn soft" href="#coldroom">${t('კალკულატორის გახსნა','Open the calculator')}</a></div></div>
     <div class="tiles">
       ${card('#coldroom','coldroom',t('სამაცივრო საკნის კალკულატორი','Cold-room calculator'),t('სიმძლავრე, სითბოს წყაროები და საჭირო მასალების სია.','Capacity, heat sources and a list of what you need.'))}
+      ${card('#solar','solar',t('მზის სადგურის კალკულატორი','Solar calculator'),t('სიმძლავრე, გამომუშავება თვეების მიხედვით, დანაზოგი და უკუგება.','Size, monthly output, savings and payback.'))}
       ${card('#documents','documents',t('ჩემი დოკუმენტები','My documents'),t('ნახაზები, ფოტოები და დოკუმენტები თქვენი პროექტების მიხედვით.','Drawings, photos and documents, grouped by project.'))}
       ${card('#profile','profile',t('ჩემი პროფილი','My profile'),t('სახელი, ტელეფონი, პაროლი და თქვენთვის საინტერესო მომსახურებები.','Name, phone, password and the services you are interested in.'))}
     </div>
@@ -202,6 +207,11 @@ function coldroomPage() {
   render(coldroomHtml)
   current('coldroom')
   startColdroom(room, (entered, done) => request('estimate', {room:entered, account:member.id}, done), start, takeReopened('coldroom'))
+}
+function solarPage() {
+  render(solarHtml)
+  current('solar')
+  startSolar((entered, done) => request('estimate', {calculator:'solar', room:entered, account:member.id}, done), start, takeReopened('solar'))
 }
 function phoneNumber(user) {
   render(`<h2>${t('ტელეფონის ნომერი','Phone number')}</h2>
@@ -236,7 +246,7 @@ function login(email = '', register = false) {
       <button aria-pressed="${!register}" id="to-login">${t('შესვლა','Sign in')}</button>
       <button aria-pressed="${register}" id="to-register">${t('რეგისტრაცია','Register')}</button>
     </div>
-    ${location.hash === '#coldroom' ? `<p>${t('დეტალური კალკულატორი ხელმისაწვდომია რეგისტრაციის შემდეგ.','Register to use the detailed calculator.')}</p>` : ''}
+    ${['#coldroom','#solar'].includes(location.hash) ? `<p>${t('დეტალური კალკულატორი ხელმისაწვდომია რეგისტრაციის შემდეგ.','Register to use the detailed calculator.')}</p>` : ''}
     ${register ? `<p>${t('მიუთითეთ ელფოსტა და პაროლი. ანგარიში ელფოსტაზე მიღებული კოდით გააქტიურდება.', 'Enter your email and a password. A code sent to your email activates the account.')}</p>` : ''}
     <form>${emailField}${passwordField(register ? newPassword : t('პაროლი','Password'), register)}
     <button class="btn">${register ? t('რეგისტრაცია','Register') : t('შესვლა','Sign in')}</button></form>
@@ -354,7 +364,7 @@ function start() {
   document.querySelector('.language').hash = location.hash
   render('')
   request('current', {}, data => {
-    data.email ? home(data) : login('',['#coldroom','#register'].includes(location.hash))
+    data.email ? home(data) : login('',['#coldroom','#solar','#register'].includes(location.hash))
     if (chat && !data.email) openChat(panel.querySelector('.chat-entry[href="#chat"]') || panel)
   })
 }

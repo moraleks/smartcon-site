@@ -1,4 +1,5 @@
 import {test} from 'node:test'
+import {solarDefaults} from '../lib/solar-price.mjs'
 import assert from 'node:assert/strict'
 import vm from 'node:vm'
 import fs from 'node:fs'
@@ -434,7 +435,7 @@ test('only an administrator edits prices, and estimates need a phone number',asy
   const saved=await run(save,owner.cookie)
   assert.equal(saved.status,200)
   assert.equal((await run(save,owner.cookie)).value.error,'stale')
-  assert.deepEqual((await run({action:'prices'},owner.cookie)).value,{items,version:saved.value.version})
+  assert.deepEqual((await run({action:'prices'},owner.cookie)).value,{items,version:saved.value.version,solar:solarDefaults})
 
   const room={L:5,W:4,H:3,prod:'mix',ti:3,tp:10,stock:12000,day:1200,mm:80,run:16,to:32,sun:false,door:2,floor:true,hrs:24,man:2,lit:4,safe:10}
   const ask={action:'estimate',room,account:visitor.account}

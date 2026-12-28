@@ -48,6 +48,15 @@ The older tools/build.py generator and assets/site.* belong to the previous desi
 - Each save appends the whole list to the `Prices` tab, which is created on the first save. The last row is current. To go back, delete the rows after the wanted one. Until the first save, the empty starting list in `lib/estimate.mjs` is used.
 - Sources: air changes, 10% margin, 16/18 running hours, 13° ground and the sun allowance from Heatcraft's load tables; food properties from the NZIFST tables; respiration from Kader. Stock (200 kg/m³), daily intake (10%), door factors, the fan and defrost share, and working hours are assumptions to be confirmed by an engineer. Freezer results are 5–26% above Heatcraft's selection table; chilled rooms have not been compared.
 
+## Solar calculator
+
+- `/account#solar` (`solar-detail.js`) opens after sign-in, like the cold-room one. `assets/smartcon/solar.js` holds the calculation, `solar-report.js` the wording and the downloaded files. Customers enter only their needs. Prices and tariffs come from the administrator.
+- Output: PVGIS monthly output of 1 kWp for Tbilisi, Rustavi, Kutaisi and Batumi (south, 35°, 14% losses), read from gridpassport.com on 2026-12-28 because the PVGIS service was down. Other tilts and directions use Erbs, Collares-Pereira and Hay-Davies formulas fitted to those figures. The best tilt comes out at 34° for Tbilisi (PVGIS: 36°).
+- The energy balance runs hour by hour through a week of each month with a fixed mix of clear and cloudy days. The hourly use profiles, seasons, weather mix, shade losses, row spacing, 90% battery efficiency and 1.2 panel-to-inverter ratio are assumptions to be confirmed by an engineer.
+- Price and savings come from the server (`lib/solar-price.mjs`) with the same `estimate` action, daily limit and seal as the cold room. Administrators enter station prices, electricity tariffs and the 25-year assumptions in the solar part of `/account#prices`. They are saved in the same list as `{rule:'solar', id, price}`. While a needed station price is empty, the customer sees the savings and a note that an engineer will price the station.
+- Money follows net billing, which applies to stations connected from 1 January 2027. The starting tariffs are the GNERC prices for 1 July 2026 to 1 January 2027 (consumer prices with VAT, surplus prices without). An emptied field returns to its starting value. The price of the band reached is used for all energy saved.
+- Limit: 500 kWp, the largest micro power plant. Lifetime figures cover 25 years without discounting. The surplus price is kept constant.
+
 ## Analytics
 
 - `assets/smartcon/analytics.js` holds the Google Analytics measurement ID and is loaded by every public page. It runs only on smartcon.ge. Add its script tag to new pages.
@@ -57,7 +66,7 @@ The older tools/build.py generator and assets/site.* belong to the previous desi
 
 - `assets/smartcon/account.js` draws the left menu, the content and the chat after sign-in. To add a section, extend `sections` and the routes in `home()`. List only sections that work.
 - Account pages carry their own copy of the public header. When the main menu changes, update `account/index.html` and `en/account/index.html` too.
-- Routes are `#overview`, `#coldroom`, `#documents`, `#profile` and `#chat`, plus `#prices`, `#knowledge` and `#files` for administrators. A signed-in visitor without a phone number sees the phone form first.
+- Routes are `#overview`, `#coldroom`, `#solar`, `#documents`, `#profile` and `#chat`, plus `#prices`, `#knowledge` and `#files` for administrators. A signed-in visitor without a phone number sees the phone form first.
 - The consultant is called SmartAI in both languages. It is orange on every page. In the cabinet it stays beside the content from 1180px wide. On narrower screens it opens as a popup from the menu.
 
 ## Knowledge base
@@ -78,7 +87,7 @@ The older tools/build.py generator and assets/site.* belong to the previous desi
 
 ## Saved and downloaded calculator results
 
-- A customer can save a cold-room result to one of their projects and download any result as an Excel or Word file. Saved results appear in the project at `#documents`, and administrators see them at `#files`.
+- A customer can save a cold-room or solar result to one of their projects and download any result as an Excel or Word file. Saved results appear in the project at `#documents`, and administrators see them at `#files`.
 - `workspace/Results.gs` keeps them in the `Results` tab: inputs, figures and estimate as JSON. Deleting a result or its project erases that JSON. Limits: 100 results per account and 60 saves in 24 hours. It uses `projects_` and `table_` from `Files.gs`, needs no extra Google permission, and has to be deployed before the site.
 - `api/results.mjs` recalculates the figures from the inputs. An estimate is accepted only with the seal that the server added when it gave the price, so a page cannot save a price of its own.
 - `office.js` writes the files in the browser without libraries. The font is Sylfaen, because Windows has it and it holds Georgian letters. The files show quantities and one total, never unit prices or markup, and say that the figures are preliminary.

@@ -56,7 +56,7 @@ test('visitors see no prices or percentages',()=>{
 })
 test('invalid items and rooms are rejected',()=>{
   for(const bad of [{name:' '},{rule:'x'},{size:null},{price:-1},{price:'5'},{when:''},{en:null}]) assert.equal(clean([{...defaults[1],...bad}]),null,JSON.stringify(bad))
-  assert.equal(clean(Array(101).fill(defaults[0])),null)
+  assert.equal(clean(Array(141).fill(defaults[0])),null)
   const room=make({to:32})
   assert.ok(coldroom.valid(room))
   for(const bad of [{L:0},{L:'5'},{prod:'toString'},{to:90},{mm:81},{run:0},{sun:1},{ti:NaN}]) assert.ok(!coldroom.valid({...room,...bad}),JSON.stringify(bad))
