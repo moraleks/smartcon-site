@@ -1,20 +1,29 @@
 // Price list editor for the administrator. The server checks the role on every request.
 const en = document.documentElement.lang === 'en'
 const t = (ka, english) => en ? english : ka
-const sizes = {panel:t('სისქე, მმ','Thickness, mm'),unit:t('სიმძლავრე, კვტ','Capacity, kW'),cooler:t('სიმძლავრე, კვტ','Capacity, kW')}
+const sizes = {unit:t('სიმძლავრე, კვტ','Capacity, kW'),cooler:t('სიმძლავრე, კვტ','Capacity, kW')}
 const rules = {
   once:t('ერთხელ თითო საკანზე','Once per room'),
   surface:t('პანელის ყოველ კვადრატულ მეტრზე','Per m² of panel'),
   floor:t('იატაკის ყოველ კვადრატულ მეტრზე','Per m² of floor'),
   capacity:t('სიმძლავრის ყოველ კილოვატზე','Per kW of capacity'),
-  panel:t('პანელი, სისქის მიხედვით','Panel, chosen by thickness'),
   unit:t('დანადგარი, სიმძლავრის მიხედვით','Unit, chosen by capacity'),
   cooler:t('ჰაერგამაგრილებელი, სიმძლავრის მიხედვით','Air cooler, chosen by capacity'),
   percent:t('პროცენტი მთლიან თანხაზე','Percentage of the whole sum')
 }
-const measure = {panel:'₾ / '+t('მ','m')+'²',surface:'₾ / '+t('მ','m')+'²',floor:'₾ / '+t('მ','m')+'²',capacity:'₾ / '+t('კვტ','kW'),percent:'%'}
+const measure = {surface:'₾ / '+t('მ','m')+'²',floor:'₾ / '+t('მ','m')+'²',capacity:'₾ / '+t('კვტ','kW'),percent:'%'}
+const thicknesses = [40,50,80,100,120,150]
+const types = {wall:t('კედლის პანელი','Wall panel'),roof:t('სახურავის პანელი','Roof panel')}
+const grades = {economy:t('ეკონომ','Economy'),standard:t('სტანდარტული','Standard'),premium:t('პრემიუმ','Premium')}
 const when = {all:t('ყველა საკანს','Every room'),above:t('მხოლოდ ნულს ზემოთ','Only above zero'),below:t('მხოლოდ საყინულეს','Only freezers')}
 const options = list => Object.entries(list).map(([id,label]) => `<option value="${id}">${label}</option>`).join('')
+const choice = (name, list) => `<div class="login-method" role="group" aria-label="${name}">${Object.entries(list).map(([id,label]) =>
+  `<button type="button" value="${id}">${label}</button>`).join('')}</div>`
+// An empty field is null and anything that is not a number is NaN.
+function number(value) {
+  const text = value.replace(/\s/g,'').replace(',','.')
+  return /^\d+(\.\d+)?$/.test(text) ? Number(text) : text ? NaN : null
+}
 // Unsaved edits survive moving between cabinet sections.
 let draft = null
 export const forgetPrices = () => { draft = null }
@@ -28,12 +37,13 @@ export function pricesPage(render, request, message) {
   function show() {
     const root = document.getElementById('prices')
     if (!root) return
-    root.innerHTML = `<p>${t('ჩაწერეთ ფასები ლარში. დასაწყისისთვის პირველი ექვსიც საკმარისია.','Enter prices in lari. The first six are enough to start.')}</p>
-      <form id="price-form" novalidate><div id="price-rows"></div>
+    root.innerHTML = `<p>${t('ჩაწერეთ ფასები ლარში. დასაწყისისთვის საკმარისია კედლის სტანდარტული პანელი და მომდევნო ხუთი პუნქტი.','Enter prices in lari. Standard wall panels and the next five items are enough to start.')}</p>
+      <form id="price-form" novalidate><div id="price-panels"></div><div id="price-rows"></div>
       <button type="button" class="text-button" id="price-add">+ ${t('პუნქტის დამატება','Add an item')}</button>
       <button class="btn">${t('შენახვა','Save')}</button></form>`
     const rows = document.getElementById('price-rows')
-    draft.items.forEach(add)
+    panels(document.getElementById('price-panels'))
+    draft.items.filter(item => item.rule !== 'panel').forEach(add)
     document.getElementById('price-add').onclick = () => {
       const item = {name:'',en:'',rule:'once',when:'all',size:null,price:null}
       draft.items.push(item)
@@ -44,10 +54,10 @@ export function pricesPage(render, request, message) {
     }
     document.getElementById('price-form').onsubmit = event => {
       event.preventDefault()
-      const wrong = rows.querySelector('[aria-invalid=true]') ||
+      const wrong = event.target.querySelector('[aria-invalid=true]') ||
         [...rows.querySelectorAll('[name=name]')].find(field => !field.value.trim())
       if (wrong) {
-        wrong.closest('.price-row').querySelector('details').open ||= wrong.name === 'size'
+        if (wrong.name === 'size') wrong.closest('details').open = true
         wrong.focus()
         return message(t('შეასწორეთ მონიშნული ველი.','Correct the highlighted field.'),true)
       }
@@ -60,6 +70,45 @@ export function pricesPage(render, request, message) {
       }, () => { sent.changed = true })
     }
 
+    // One price for each type, grade and thickness. The list holds only the priced ones.
+    function panels(root) {
+      let type = 'wall', grade = 'standard'
+      root.innerHTML = `<h3>${t('სენდვიჩ-პანელი','Sandwich panel')}</h3>
+        ${choice(t('პანელის ადგილი','Where the panel goes'),types)}${choice(t('ხარისხი','Grade'),grades)}
+        <p>${t('ფასი სისქის მიხედვით, ₾ / მ². რასაც არ ყიდით, ცარიელი დატოვეთ.','Price by thickness, ₾ / m². Leave the ones you do not sell empty.')}</p>
+        <div class="panel-prices"></div>
+        <p>${t('კალკულატორი ჯერ სტანდარტული პანელის ფასს იყენებს.','For now the calculator uses the standard panel prices.')}</p>`
+      const find = size => draft.items.find(i => i.rule === 'panel' && i.type === type && i.grade === grade && i.size === size)
+      const all = [...new Set([...thicknesses,...draft.items.filter(i => i.rule === 'panel').map(i => i.size)])].sort((a,b) => a-b)
+      const fields = root.querySelector('.panel-prices')
+      function fill() {
+        for (const button of root.querySelectorAll('button')) button.setAttribute('aria-pressed',[type,grade].includes(button.value))
+        fields.innerHTML = all.map(size => `<label>${size} ${t('მმ','mm')}<input data-size="${size}" inputmode="decimal" maxlength="12" autocomplete="off"></label>`).join('')
+        for (const field of fields.querySelectorAll('input')) field.value = find(Number(field.dataset.size))?.price ?? ''
+      }
+      root.onclick = event => {
+        const picked = event.target.closest('button')?.value
+        if (!picked) return
+        const wrong = fields.querySelector('[aria-invalid=true]')
+        if (wrong) {
+          wrong.focus()
+          return message(t('შეასწორეთ მონიშნული ველი.','Correct the highlighted field.'),true)
+        }
+        if (picked in types) type = picked
+        else grade = picked
+        fill()
+      }
+      fields.oninput = event => {
+        const size = Number(event.target.dataset.size), price = number(event.target.value), item = find(size)
+        const valid = price === null || price <= 1e7
+        event.target.setAttribute('aria-invalid',!valid)
+        if (valid) message()
+        draft.changed = true
+        if (item) draft.items.splice(draft.items.indexOf(item),1)
+        if (valid && price !== null) draft.items.push({rule:'panel',type,grade,size,price})
+      }
+      fill()
+    }
     function add(item) {
       const row = document.createElement('div')
       row.className = 'price-row'
@@ -79,11 +128,7 @@ export function pricesPage(render, request, message) {
         row.querySelector('.size span').textContent = sizes[item.rule] || ''
       }
       const check = () => {
-        const read = name => {
-          const text = field(name).value.replace(/\s/g,'').replace(',','.')
-          return /^\d+(\.\d+)?$/.test(text) ? Number(text) : text ? NaN : null
-        }
-        const price = read('price'), size = sizes[item.rule] ? read('size') : null
+        const price = number(field('price').value), size = sizes[item.rule] ? number(field('size').value) : null
         item.price = price
         item.size = size
         field('price').setAttribute('aria-invalid',price !== null && !(price <= (item.rule === 'percent' ? 500 : 1e7)))

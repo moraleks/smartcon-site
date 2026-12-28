@@ -52,7 +52,7 @@ test('a result is recalculated on the server and stays with its owner',async()=>
 test('only a price given by the server for the same room can be saved',async()=>{
   const {join,post,project,sheets,call}=fixture()
   const a=join('a@example.com'),b=join('b@example.com'),home=await project(a,'სახლი'),other=await project(b,'სახლი')
-  sheets.Prices=[[1,a.account,JSON.stringify(defaults.map((item,i)=>({...item,price:[10,100,1000,5000,2,300,20,200,2000,6000,37][i]})))]]
+  sheets.Prices=[[1,a.account,JSON.stringify([{rule:'panel',type:'wall',grade:'standard',size:80,price:10},...defaults.map((item,i)=>({...item,price:[100,1000,5000,2,300,200,2000,6000,37][i]}))])]]
   const {estimate,seal}=(await post('account',a,{action:'estimate',room:input})).value
   const priced={...save,project:home,estimate,seal}
   const saved=(await post('results',a,priced)).value.result
