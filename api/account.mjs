@@ -10,7 +10,7 @@ async function verifier(password, salt = randomBytes(16).toString('hex')) {
 import { consult, prompt } from '../lib/consultant.mjs'
 import { note } from '../lib/knowledge.mjs'
 import { estimate, clean, defaults } from '../lib/estimate.mjs'
-import { solarEstimate, solarDefaults } from '../lib/solar-price.mjs'
+import { solarEstimate, solarDefaults, businessTariff } from '../lib/solar-price.mjs'
 import { calculators, seal } from '../lib/calculators.mjs'
 
 const services = new Set(['kondicireba','ventilacia','samacivro','eleqtroba','saxandzro-qselebi','videokamerebi','mzis-sadgurebi','chkviani-shenobebi'])
@@ -141,14 +141,16 @@ export function handler(call, key, model = consult) {
         if (result.ok !== true) throw Error()
         return reply(200,{})
       }
-      if (['estimate','prices','savePrices'].includes(action)) {
+      if (['estimate','tariff','prices','savePrices'].includes(action)) {
         if (!token) return reply(401,{error:'session'})
         const items = action === 'savePrices' ? clean(payload.items) : undefined
         const calculator = payload.calculator === 'solar' ? 'solar' : 'coldroom'
         if (action === 'estimate' && (!calculators[calculator].clean(payload.room) || typeof account !== 'string')) return invalid()
+        if (action === 'tariff' && typeof account !== 'string') return invalid()
         if (action === 'savePrices' && (!items || !Number.isSafeInteger(payload.version))) return invalid()
         // The Workspace script checks the administrator role stored with the account.
-        const result = await call({...data,session:digest('session:'+token),account,items,version:payload.version})
+        // For the script reading the tariff is an estimate: any customer may ask, and it counts towards the daily limit.
+        const result = await call({...data,action:action === 'tariff' ? 'estimate' : action,session:digest('session:'+token),account,items,version:payload.version})
         if (result.error) return reply(errors[result.error] || 503,{error:result.error})
         if (result.ok !== true || !Number.isSafeInteger(result.version)) throw Error()
         res.setHeader('Set-Cookie', sessionCookie(token))
@@ -156,6 +158,8 @@ export function handler(call, key, model = consult) {
         const list = result.items ? clean(result.items) : defaults
         if (!list) throw Error()
         if (action === 'prices') return reply(200,{items:list,version:result.version,solar:solarDefaults})
+        // Tetri per kWh. It is a public tariff, unlike the other prices.
+        if (action === 'tariff') return reply(200,{tariff:businessTariff(list)})
         // The price list stays here. The visitor gets item names, quantities and the total.
         const offer = (calculator === 'solar' ? solarEstimate : estimate)(payload.room,list)
         return reply(200,{estimate:offer,seal:seal({calculator,input:payload.room,estimate:offer,account},key)})

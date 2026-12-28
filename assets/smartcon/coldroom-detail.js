@@ -3,7 +3,7 @@ import {number} from './office.js'
 import {words, warnings, needs, energyUse} from './coldroom-report.js'
 import {downloadHtml, bindDownloads} from './download.js'
 import {saveHtml, bindSave} from './save-result.js'
-import {calculators} from './results.js'
+import {calculators, electricityTariff} from './results.js'
 const {products, limits, thicknesses, defaults, load, usage} = coldroom
 const en = document.documentElement.lang === 'en'
 const t = (ka, english) => en ? english : ka
@@ -35,7 +35,7 @@ export const coldroomHtml = `<h2>${t('სამაცივრო საკნ�
     <button type="button" class="text-button" id="c-reset">${t('საწყისი მონაცემები','Reset')}</button>
   </form>
   <div class="calc-result"><p>${w.capacity}</p>
-    <strong id="c-kw" role="status"></strong><p id="c-warn"></p><div id="c-out"></div>
+    <strong id="c-kw" role="status"></strong><p id="c-warn"></p><div id="c-energy"></div><div id="c-out"></div>
     <div id="c-price"><h3>${w.price}</h3><div id="c-sum" role="status"></div>
     <button type="button" class="btn" id="c-ask">${t('ფასის დათვლა','Calculate the price')}</button>
     <p id="c-hint">${t('დათვლილი ფასი შენახულ შედეგსა და ფაილშიც ჩაიწერება.','The calculated price is added to the saved result and the file.')}</p></div>
@@ -44,9 +44,9 @@ export const coldroomHtml = `<h2>${t('სამაცივრო საკნ�
 // estimate(room, done) asks the server for the price of the entered room. saved holds every input of a saved result.
 export function startColdroom(room = {}, estimate, signedOut, saved) {
   const $ = id => document.getElementById('c-'+id)
-  let own = {}, entered, price, seal
+  let own = {}, entered, price, seal, tariff
   const downloads = bindDownloads(document.querySelector('.calc-result'), () => [calculators.coldroom.file,
-    calculators.coldroom.report({input:entered,result:load(entered),estimate:price,date:Date.now()})])
+    calculators.coldroom.report({input:entered,result:load(entered),estimate:price,tariff,date:Date.now()})])
   const saving = bindSave(document.querySelector('.calc-result'), () => entered && {calculator:'coldroom',input:entered,estimate:price,seal}, signedOut)
   const read = id => {
     const text = $(id).value.trim().replace(',','.').replace('−','-')
@@ -58,6 +58,14 @@ export function startColdroom(room = {}, estimate, signedOut, saved) {
     const given = id => own[id] && !Number.isNaN(read(id)) ? read(id) : undefined
     const base = defaults({...size,prod:$('prod').value,ti:read('ti'),stock:given('stock')})
     for (const id of derived) if (!own[id] && !Number.isNaN(base[id])) $(id).value = base[id]
+  }
+  const rows = list => `<dl>${list.map(([label,value,unit]) => `<dt>${label}</dt><dd>${fmt(value)}${unit === '°' ? '' : ' '}${unit}</dd>`).join('')}</dl>`
+  function showEnergy() {
+    if (!entered) { $('energy').replaceChildren(); return }
+    const {chosen,compared,costs,notes} = energyUse(entered,usage(entered),en,tariff)
+    $('energy').innerHTML = `<h3>${w.energy}</h3>${rows(chosen)}<h3>${w.byThickness}</h3>
+      ${costs ? `<dl class="costs">${compared.map(([label,value,unit],i) => `<dt>${label}</dt><dd>${fmt(value)} ${unit}</dd><dd>${fmt(costs[i][1])} ${costs[i][2]}</dd>`).join('')}</dl>` : rows(compared)}
+      <p>${notes.join(' ')}</p>`
   }
   function update() {
     fill()
@@ -76,6 +84,7 @@ export function startColdroom(room = {}, estimate, signedOut, saved) {
     // A price belongs to one set of inputs, so any change clears it.
     entered = problem ? null : x
     price = seal = undefined
+    showEnergy()
     downloads.show(!problem)
     saving.show(!problem)
     $('hint').hidden = false
@@ -86,11 +95,7 @@ export function startColdroom(room = {}, estimate, signedOut, saved) {
     const r = load(x)
     $('warn').textContent = warnings(x,r,en).join(' ')
     $('kw').textContent = fmt(r.kw)+' '+kw
-    const rows = list => `<dl>${list.map(([label,value,unit]) => `<dt>${label}</dt><dd>${fmt(value)}${unit === '°' ? '' : ' '}${unit}</dd>`).join('')}</dl>`
-    const energy = energyUse(x,usage(x),en)
-    $('out').innerHTML = `<h3>${w.energy}</h3>${rows(energy.chosen)}
-      <h3>${w.byThickness}</h3>${rows(energy.compared)}<p>${w.energyNote}</p>
-      <h3>${w.sources}</h3>
+    $('out').innerHTML = `<h3>${w.sources}</h3>
       ${Object.entries(r.heat).sort((a,b) => b[1]-a[1]).map(([id,v]) => `<div class="heat"><span>${w.heat[id]}</span><b>${Math.round(v/r.total*100)}%</b><progress max="100" value="${v/r.total*100}" aria-hidden="true"></progress></div>`).join('')}
       <h3>${w.needs}</h3>
       ${rows(needs(x,r,en))}
@@ -138,6 +143,11 @@ export function startColdroom(room = {}, estimate, signedOut, saved) {
   }
   $('reset').onclick = () => reset()
   reset(room)
+  // The cost appears when the tariff arrives. The rest of the page does not wait for it.
+  electricityTariff().then(value => {
+    tariff = value
+    if ($('energy')) showEnergy()
+  })
   if (saved) {
     // Results saved before this list may have another temperature.
     if (!temperatures.includes(saved.ti)) $('ti').add(new Option(degrees(saved.ti),saved.ti))

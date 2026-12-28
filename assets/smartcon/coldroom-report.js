@@ -1,4 +1,5 @@
 // Cold-room wording shared by the calculator page and the downloaded files.
+import {number} from './office.js'
 export const words = en => {
   const t = (ka, english) => en ? english : ka
   const m = t('მ','m'), kg = t('კგ','kg'), hours = t('სთ','h')
@@ -29,6 +30,7 @@ export const words = en => {
     heat:{wall:t('კედლები, ჭერი, იატაკი','Walls, ceiling, floor'),air:t('კარიდან შემოსული ჰაერი','Air through the door'),
       prod:t('პროდუქტის გაგრილება','Cooling the product'),work:t('ადამიანები და განათება','People and lighting'),fan:t('ვენტილატორი და გალღობა','Fans and defrost')},
     energy:t('დახარჯული ელექტროენერგია','Electricity used'),
+    costByThickness:t('ხარჯი თვეში, პანელის სისქის მიხედვით','Cost per month, by panel thickness'),
     byThickness:t('თვეში, პანელის სისქის მიხედვით','Per month, by panel thickness'),
     energyNote:t('ელექტროენერგია დაახლოებით არის დათვლილი, საკნის გარშემო მითითებული ტემპერატურისთვის. გრილ თვეებში ხარჯი ნაკლებია.','Electricity is approximate, for the chosen temperature around the room. Cooler months use less.'),
     needs:t('რა დაგჭირდებათ','What you will need'),
@@ -54,17 +56,23 @@ export function needs(room, result, en) {
     [t('ჰაერგამაგრილებელი','Air cooler'),result.kw,w.kw],
     [t('დუღილის ტემპერატურა, დაახლოებით','Evaporating temperature, about'),room.ti-8,'°']]
 }
-// Electricity rows: label, value, unit. usage comes from coldroom.usage().
-export function energyUse(room, usage, en) {
+// Electricity rows: label, value, unit. usage comes from coldroom.usage(). tariff is in tetri per kWh;
+// without it the costs are left out.
+export function energyUse(room, usage, en, tariff, currency = '₾') {
   const w = words(en), t = (ka, english) => en ? english : ka
   const unit = t('კვტ·სთ','kWh'), day = usage.find(([mm]) => mm === room.mm)[1]
-  return {chosen:[[t('დღეში, დაახლოებით','Per day, about'),Math.round(day*10)/10,unit],[t('თვეში, დაახლოებით','Per month, about'),Math.round(day*30),unit]],
-    compared:usage.map(([mm,value]) => [`${mm} ${w.mm}${mm === room.mm ? t(' (არჩეული)',' (chosen)') : ''}`,Math.round(value*30),unit])}
+  const cost = value => Math.round(value*30*tariff/100)
+  const each = (count, measure) => usage.map(([mm,value]) => [`${mm} ${w.mm}${mm === room.mm ? t(' (არჩეული)',' (chosen)') : ''}`,count(value),measure])
+  return {chosen:[[t('დღეში, დაახლოებით','Per day, about'),Math.round(day*10)/10,unit],[t('თვეში, დაახლოებით','Per month, about'),Math.round(day*30),unit],
+      ...tariff ? [[t('ხარჯი თვეში, დაახლოებით','Cost per month, about'),cost(day),currency]] : []],
+    compared:each(value => Math.round(value*30),unit),
+    costs:tariff ? each(cost,currency) : null,
+    notes:[w.energyNote,...tariff ? [t(`ხარჯი ბიზნესის ტარიფით არის დათვლილი: ერთი კილოვატსაათი ${number(tariff,en,2)} თეთრი.`,`The cost uses the business tariff: ${number(tariff,en,2)} tetri per kWh.`)] : []]}
 }
 
 // Turns one calculation into a report for office.js.
 // estimate: undefined when no price was asked for, null when an engineer has to price the room.
-export function coldroomReport({room, result, usage, estimate, date, details = []}, products, en) {
+export function coldroomReport({room, result, usage, estimate, tariff, date, details = []}, products, en) {
   const w = words(en), t = (ka, english) => en ? english : ka
   const round = v => Math.round(v*10)/10
   const option = (list, id) => list.find(o => o[0] === id)[1]
@@ -73,9 +81,10 @@ export function coldroomReport({room, result, usage, estimate, date, details = [
   inputs.push([w.place,option(w.places,room.to+(room.sun ? 's' : '')),''],[w.door,option(w.doors,String(room.door)),''],
     [w.panel,room.mm,w.mm],...room.grade ? [[w.grade,option(w.grades,room.grade),'']] : [],[w.floor,option(w.floors,room.floor ? '1' : '0'),''])
   const units = {m2:w.m+'²',kw:w.kw,pc:w.pc}
-  const energy = energyUse(room,usage,en)
+  const energy = energyUse(room,usage,en,tariff,t('ლარი','GEL'))
   const sections = [
     {title:w.energy,rows:energy.chosen},{title:w.byThickness,rows:energy.compared},
+    ...energy.costs ? [{title:w.costByThickness,rows:energy.costs}] : [],
     {title:w.needs,rows:needs(room,result,en).map(([label,value,unit]) => [label,round(value),unit])}
   ]
   if (estimate) sections.push({title:w.price,rows:[...estimate.lines.map(line => [en && line.en || line.name,round(line.quantity),units[line.unit]]),
@@ -84,5 +93,5 @@ export function coldroomReport({room, result, usage, estimate, date, details = [
     {title:w.sources,rows:Object.entries(result.heat).sort((a,b) => b[1]-a[1]).map(([id,v]) => [w.heat[id],Math.round(v/result.total*100)/100,'','percent'])})
   return {en,date,details,title:t('სამაცივრო საკნის გაანგარიშება','Cold-room calculation'),
     headline:[w.capacity,round(result.kw),w.kw],warnings:warnings(room,result,en),sections,
-    notes:[w.preliminary,w.energyNote,...estimate ? [w.afterVisit] : estimate === null ? [w.byEngineer] : []]}
+    notes:[w.preliminary,...energy.notes,...estimate ? [w.afterVisit] : estimate === null ? [w.byEngineer] : []]}
 }
