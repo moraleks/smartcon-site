@@ -2,9 +2,9 @@
 import {customerResults, allResults, deleteResult, dropProject, resultRows, resultAction} from './results.js'
 const en = document.documentElement.lang === 'en'
 const t = (ka, english) => en ? english : ka
-const formats = ['pdf','dwg','dxf','jpg','jpeg','png','webp','heic','doc','docx','xls','xlsx']
+export const formats = ['pdf','dwg','dxf','jpg','jpeg','png','webp','heic','doc','docx','xls','xlsx']
 const MB = 1024*1024
-const maxSize = 50*MB
+export const maxSize = 50*MB
 export const texts = {
   type:t('ეს ფაილი არ მიიღება. ატვირთეთ ნახაზი, ფოტო ან დოკუმენტი.','This file is not accepted. Upload a drawing, photo or document.'),
   size:t('ფაილი 50 მბ-ზე დიდია.','The file is larger than 50 MB.'),
@@ -15,11 +15,11 @@ export const texts = {
   missing:t('ვერ მოიძებნა. განაახლეთ გვერდი.','Not found. Reload the page.'),
   unavailable:t('ვერ მოხერხდა. შეამოწმეთ ინტერნეტი და სცადეთ ხელახლა.','That did not work. Check your connection and try again.')
 }
-const escape = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
-const megabytes = size => size < 1024*1024/10
+export const escape = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
+export const megabytes = size => size < 1024*1024/10
   ? Math.ceil(size/1024)+' '+t('კბ','KB')
   : (size/MB).toFixed(size < 10*MB ? 1 : 0).replace('.',en ? '.' : ',')+' '+t('მბ','MB')
-const day = time => new Date(time).toLocaleDateString('en-GB').replaceAll('/','.')
+export const day = time => new Date(time).toLocaleDateString('en-GB').replaceAll('/','.')
 const fileRow = (file, extra = '') => `<li><span class="doc-name"><a href="/api/documents?id=${escape(file.id)}" download>${escape(file.name)}</a>
   <small>${megabytes(file.size)} · ${day(file.time)}</small></span>${extra}</li>`
 
@@ -36,7 +36,7 @@ export function forgetDocuments() {
 }
 addEventListener('beforeunload', event => { if (uploads.some(item => !item.error)) event.preventDefault() })
 
-async function api(body) {
+export async function api(body) {
   let result
   try {
     const response = await fetch('/api/documents', {method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
@@ -83,8 +83,9 @@ function progress(item, share) {
   const bar = document.getElementById(item.key)
   if (bar) bar.value = item.share
 }
-async function send(item, account) {
-  const started = await api({action:'start',account,project:item.project,name:item.file.name,size:item.file.size})
+// target says where the file belongs: a customer's project, or an employee and the kind of document.
+export async function send(item, account, target = {action:'start',project:item.project}) {
+  const started = await api({...target,account,name:item.file.name,size:item.file.size})
   item.id = started.file
   item.ticket = started.ticket
   let from = 0, failures = 0, check = false

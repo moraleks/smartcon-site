@@ -48,8 +48,10 @@ export function request(form) {
 export const cookie = '__Host-smartcon'
 const guestAnswers = 5 // answers before a visitor has to register
 const sessionAge = 400*86400 // the longest browsers allow; renewed on each authenticated request
-export const errors = { invalid:400, code:400, phone:400, credentials:401, reverify:403, session:401, limit:429, budget:429, admin:403, stale:409, missing:404, exists:409, size:413, type:415, full:409, busy:409, unavailable:503 }
-export const origins = ['https://smartcon.ge', 'https://www.smartcon.ge']
+export const errors = { invalid:400, code:400, phone:400, credentials:401, reverify:403, session:401, limit:429, budget:429, admin:403, confirm:403, stale:409, missing:404, exists:409, size:413, type:415, full:409, busy:409, unavailable:503 }
+export const origins = ['https://smartcon.ge', 'https://www.smartcon.ge', 'https://staff.smartcon.ge']
+// Employees have their own address. Its sessions are separate, because the cookies belong to one host.
+export const staffHost = host => host === 'staff.smartcon.ge' || (!!process.env.VERCEL_URL && host === process.env.VERCEL_URL)
 // Let a protected, staged production build test its own same-origin requests.
 if (process.env.VERCEL_URL && process.env.VERCEL_ENV === 'production') {
   origins.push('https://' + process.env.VERCEL_URL)
@@ -181,11 +183,16 @@ export function handler(call, key, model = consult) {
         if (typeof payload.password !== 'string' || !payload.password.trim() || payload.password.length > 256) return invalid()
         if (action !== 'passwordLogin' && [...payload.password.normalize('NFC')].length < 6) return invalid()
       }
-      if (['send','verify','sendRegister','register','sendReset','resetPassword','passwordLogin'].includes(action)) {
+      if (['send','verify','sendRegister','register','sendReset','resetPassword','passwordLogin','staffCode','staffVerify'].includes(action)) {
         if (typeof payload.email !== 'string') return invalid()
         const email = payload.email.trim().toLowerCase()
         if (email.length > 254 || !/^[a-z0-9_][a-z0-9._%+-]{0,63}@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(email) || email.includes('..')) return invalid()
         data.email = email
+        if (action.startsWith('staff')) {
+          if (!staffHost(req.headers.host)) return reply(403,{error:'invalid'})
+          if (!token) return reply(401,{error:'session'})
+          data.session = digest('session:'+token)
+        }
         const source = digest('ip:'+(req.headers['x-vercel-forwarded-for'] || req.socket.remoteAddress))
         if (action === 'passwordLogin') {
           const lookup = await call({action:'passwordLookup',email,key,source})
@@ -197,8 +204,8 @@ export function handler(call, key, model = consult) {
           if (!stored || !timingSafeEqual(Buffer.from(candidate),Buffer.from(stored[0]))) return reply(401,{error:'credentials'})
           data.verifier = candidate
         } else {
-          const sending = ['send','sendRegister','sendReset'].includes(action)
-          const purpose = /register$/i.test(action) ? 'register:' : /^(sendReset|resetPassword)$/.test(action) ? 'reset:' : 'code:'
+          const sending = ['send','sendRegister','sendReset','staffCode'].includes(action)
+          const purpose = /register$/i.test(action) ? 'register:' : /^(sendReset|resetPassword)$/.test(action) ? 'reset:' : action.startsWith('staff') ? 'staff:' : 'code:'
           const code = sending ? String(randomInt(1000000)).padStart(6,'0') : payload.code
           if (typeof code !== 'string' || !/^\d{6}$/.test(code)) return invalid()
           data.proof = digest(purpose+email+':'+code)
@@ -237,14 +244,14 @@ export function handler(call, key, model = consult) {
       if (result.ok !== true) throw Error('Unexpected response')
       if (action === 'logout') setSession('')
       if (action === 'resetPassword') res.setHeader('Set-Cookie',cookie+'=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax')
-      if (['logout','send','sendRegister','sendReset','resetPassword'].includes(action)) return reply(200,{})
+      if (['logout','send','sendRegister','sendReset','resetPassword','staffCode','staffVerify'].includes(action)) return reply(200,{})
       const {email, id, services:saved, name:display} = result
       if (!id || !email || !Array.isArray(saved) || (next && data.email !== email)) throw Error('Invalid profile')
       if (next) setSession(next)
       else res.setHeader('Set-Cookie', sessionCookie(token))
       return reply(200,{id, email, name:display, services:current(saved),
         phone:result.phone,phoneVerified:!!result.phoneVerified,
-        admin:result.admin === true,hasPassword:!!result.hasPassword,canCreatePassword:!!result.canCreatePassword})
+        admin:result.admin === true,staff:result.staff === true,application:result.application || '',role:result.role || '',hasPassword:!!result.hasPassword,canCreatePassword:!!result.canCreatePassword})
     } catch {
       return reply(503,{error:'unavailable'})
     }

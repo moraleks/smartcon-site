@@ -242,3 +242,173 @@ section:has(#notes) #status:not(:empty){position:sticky;bottom:76px;padding:12px
 .chat-open #fab{display:none}
 @media(max-width:760px){#fab{bottom:calc(16px + env(safe-area-inset-bottom))}}
 @media(max-width:359px){#menu{grid-template-columns:minmax(0,1fr)}}
+
+/* Employees */
+#staff .ready+.ready{margin-top:18px}
+#staff .ready .btn{width:auto;margin-top:16px}
+#staff .ready form .btn{justify-self:start;margin-top:0}
+.staff-form,.paper-form,.work-form{margin:0 0 20px;gap:0}
+:is(.staff-form,.paper-form,.work-form) .fields{margin:0 0 16px}
+:is(.staff-form,.paper-form,.work-form) .fields label{align-content:end}
+#staff [aria-invalid=true]{border-color:#c83528}
+:is(.employee,.papers) .doc-name b{display:block;font-size:13px}
+.doc-name .soon{color:#8a5200}
+.doc-name .late{color:#a12722}
+.staff-facts{display:grid;grid-template-columns:fit-content(45%) minmax(0,1fr);gap:8px 22px;margin:14px 0 0;font-size:14px}
+.staff-facts dt{color:var(--muted)}
+.staff-facts dd{margin:0;font-weight:550;overflow-wrap:anywhere}
+section:has(#staff) #status:not(:empty){position:sticky;bottom:76px;padding:12px 16px;border-radius:10px;background:white;box-shadow:0 6px 24px #0a294426}
+
+/* Work: projects, tasks, calendar, materials, pay, team chat */
+#menu a span{flex:1;min-width:0}
+.badge{flex:none;min-width:22px;padding:2px 7px;border-radius:11px;background:#c24e00;color:white;font-size:12px;line-height:18px;font-weight:700;text-align:center}
+.badge[hidden]{display:none}
+#staff>:first-child{margin-top:0}
+#staff textarea{resize:vertical}
+#staff .drop{margin-bottom:16px}
+.editor summary{color:var(--blue);font-weight:650}
+.work-form>label{margin-bottom:16px}
+.work-form fieldset{margin-bottom:18px}
+.work-form .drop+.note-actions,.work-view form .note-actions{margin-top:4px}
+.work-view>.note-actions{margin-top:18px}
+.work-view .doc-name b{display:block;font-size:13px}
+.stage{display:grid;grid-template-columns:20px minmax(0,1fr) 170px;gap:10px;align-items:center;margin-bottom:8px}
+.stage [type=checkbox]{width:18px;height:18px;margin:0;accent-color:var(--blue)}
+.work-view{padding-bottom:20px}
+.work-view form{margin-top:18px;gap:14px}
+.work-view .fields{margin:0}
+.work-view h3{margin:18px 0 6px}
+.lines{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+.hint{margin-top:12px;font-size:13px}
+.steps .done{color:var(--muted)}
+#staff .late{color:#a12722}
+.project .state{padding:4px 11px;border-radius:12px;background:#e8f1fc;color:#135cbb;font-weight:600;font-size:12px}
+.project .state:is(.reported,.returned,.new,.requested){background:#fff0e0;color:#8a4300}
+.project .state:is(.approved,.received){background:#e0f4ec;color:#08624c}
+.project .state:is(.declined,.cancelled){background:#eef0f3;color:#55626f}
+.sums{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.sums small{display:block;color:var(--muted);font-size:13px}
+.sums b{font-size:clamp(20px,5cqw,30px);line-height:1.4}
+.papers strong{font-size:15px;white-space:nowrap}
+.papers .doc-name>span{display:block}
+.month{display:flex;align-items:center;justify-content:space-between}
+#staff .month h3{margin:0}
+.month .text-button{min-width:44px;font-size:20px}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:12px}
+.days>small{color:var(--muted);font-size:12px;text-align:center}
+.days button{display:flex;flex-direction:column;gap:3px;min-height:92px;padding:6px;border:1px solid var(--line);border-radius:9px;text-align:left;font-size:12px}
+.days button:hover{background:var(--pale)}
+.days button[aria-pressed]{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}
+.days .today b{color:white;background:var(--blue);border-radius:6px;padding:0 6px;align-self:flex-start}
+.days i{display:block;width:100%;padding:1px 5px;border-radius:5px;font-style:normal;font-size:11px;line-height:1.5;white-space:nowrap;overflow:hidden}
+.own{--mark:#135cbb;--soft:#dfebfb}
+.team{--mark:#66788a;--soft:#e9edf1}
+i.stage,.doc-name.stage{--mark:#c24e00;--soft:#ffe9d6}
+.days i{background:var(--soft);color:var(--mark)}
+i.stage{grid-template-columns:none;margin:0}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px;font-size:13px}
+.key i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:7px;background:var(--mark)}
+.agenda .doc-name{display:block;margin:0;padding-left:12px;border-left:3px solid var(--mark)}
+.team-chat{display:grid;grid-template-columns:200px minmax(0,1fr);padding:0;overflow:hidden}
+.team-chat nav{display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:12px;border-right:1px solid var(--line);overflow:auto;max-height:640px;height:auto}
+.team-chat nav button{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:8px 12px;border-radius:9px;font-size:14px;font-weight:550;text-align:left;overflow-wrap:anywhere}
+.team-chat nav button:hover{background:var(--pale)}
+.team-chat nav [aria-current]{background:#e8f1fc;color:#135cbb}
+/* The floating button would cover the send button. SmartAI is still in the menu. */
+body:has(.team-chat) #fab{display:none}
+.talk{display:flex;flex-direction:column;height:clamp(420px,100vh - 330px,640px)}
+.talk ol{flex:1;display:flex;flex-direction:column;gap:12px;margin:0;padding:18px;list-style:none;overflow:auto}
+.talk li{max-width:82%;align-self:flex-start}
+.talk li p{padding:9px 13px;border-radius:4px 14px 14px;background:var(--pale);font-size:14px}
+.talk li small{color:var(--muted);font-size:12px}
+.talk .mine{align-self:flex-end}
+.talk .mine small{display:block;text-align:right}
+.talk .mine p{border-radius:14px 4px 14px 14px;background:#135cbb;color:white}
+.talk .none{color:var(--muted);font-size:14px}
+#staff .talk form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin:0;padding:12px;border-top:1px solid var(--line)}
+.talk textarea{min-height:48px;height:48px}
+#staff .talk .btn{min-height:48px}
+@container(max-width:640px){
+ .days button{min-height:50px;padding:4px;align-items:center}
+ .days i{width:6px;height:6px;padding:0;border-radius:3px;background:var(--mark)}
+ .days i span,.days button>small{display:none}
+ .days .today b{align-self:center}
+ .team-chat{grid-template-columns:minmax(0,1fr)}
+ .team-chat nav{flex-direction:row;border-right:0;border-bottom:1px solid var(--line)}
+ .team-chat nav button{flex:none;max-width:200px}
+}
+@container(max-width:480px){
+ :is(.staff-form,.paper-form,.work-form,.work-view) .fields{grid-template-columns:minmax(0,1fr)}
+ .stage{grid-template-columns:20px minmax(0,1fr)}
+ .stage [type=date]{grid-column:2}
+ .papers [data-pay]{flex-wrap:wrap}
+}
+
+/* The employees' own address */
+.site-link{margin-left:auto;color:var(--blue);font-size:14px;font-weight:600}
+.work-page .language{margin-left:18px}
+.work-page main section form{gap:14px}
+.viewing{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 18px;margin-bottom:18px;padding:14px 18px;border-radius:14px;background:#fff0e0}
+.viewing p{color:#6b3500}
+.viewing small{display:block;font-size:13px}
+.viewing .btn{width:auto;min-height:44px}
+.application{margin-bottom:20px;padding:4px 18px 18px;border-radius:14px;background:var(--pale)}
+.application .note-actions{margin-top:18px}
+.application dd small{display:block}
+@media(max-width:480px){.site-link{font-size:13px}.work-page .language{margin-left:10px}}
+.work-page h1{font-size:clamp(28px,2.8vw,40px)}
+#again{margin-top:22px}
+
+/* Roles: payroll and purchases */
+.work-form label[hidden]{display:none}
+.plan-line{display:grid;grid-template-columns:minmax(0,1fr) 90px 90px 160px;gap:8px;margin-bottom:8px}
+.work-form fieldset>label{margin-top:14px;max-width:360px}
+.pay-line{display:grid;grid-template-columns:120px 120px minmax(0,1fr);gap:10px;align-items:center;margin-bottom:8px;font-size:14px}
+.hint.late,.work-view p.late{color:#a12722}
+.project .state.ordered{background:#e8f1fc;color:#135cbb}
+.work-view .btn.soft{background:#e8f1fc}
+.work-view .note-actions{flex-wrap:wrap}
+.scroll{overflow-x:auto}
+.plan-table table{width:100%;margin-top:12px;border-collapse:collapse;font-size:14px}
+.plan-table :is(th,td){padding:9px 10px 9px 0;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.plan-table :is(th,td):first-child{text-align:left;white-space:normal;min-width:130px}
+.plan-table th{color:var(--muted);font-size:12px;font-weight:550}
+@container(max-width:640px){.plan-line{grid-template-columns:1fr 1fr;padding-bottom:10px;border-bottom:1px solid var(--line)}.plan-line input:is(:first-child,:last-child){grid-column:1/-1}}
+@container(max-width:480px){.pay-line{grid-template-columns:1fr 110px}.pay-line input:last-child{grid-column:1/-1}}
+#staff .project+.ready{margin-top:16px}
+
+/* The employees' pages on phones */
+#menu-toggle{display:none}
+@media(max-width:800px){
+ .work-page main.wrap{width:92%;margin-top:14px;gap:12px}
+ .cabinet.work-page .site-link{display:none}
+ .work-page #account{margin-left:auto}
+ .work-page #menu-toggle{display:flex;align-items:center;gap:12px;position:sticky;top:74px;z-index:5;width:100%;min-height:52px;padding:10px 16px;border-radius:12px;background:#135cbb;color:white;font-size:16px;font-weight:600;text-align:left;box-shadow:0 6px 18px #0a294426}
+ #menu-toggle span{flex:1;min-width:0}
+ .work-page:not(.menu-open) #menu{display:none}
+ .work-page #menu{gap:8px}
+ .work-page #panel>h2{display:none}
+ .work-page #fab{width:56px;height:56px;min-height:0;padding:0;justify-content:center;font-size:0;gap:0;border-radius:50%}
+ .work-page :is(.ready,.project){border-radius:16px}
+ .cabinet.work-page main.wrap{margin-bottom:100px}
+ .cabinet.work-page .ready:not(.team-chat){padding:18px}
+ .work-page .ready-actions .btn{padding-block:10px;line-height:1.4}
+ .cabinet.work-page .project{padding:0 16px;margin-top:12px}
+ .work-page #staff .ready+.ready{margin-top:12px}
+ #staff :is(input,select,textarea){min-width:0;max-width:100%;font-size:16px}
+ #staff .text-button{min-height:44px}
+ .talk{height:clamp(340px,100dvh - 330px,640px)}
+ .team-chat nav{scrollbar-width:none}
+}
+@media(max-width:480px){
+ .work-page .project summary{flex-wrap:wrap;gap:8px}
+ .work-page .project summary>span{flex:1 0 calc(100% - 40px)}
+ .work-page .note-actions{flex-wrap:wrap;gap:8px 18px}
+ .work-page .note-actions .btn{flex:1 0 100%}
+ .plan-table thead{display:none}
+ .plan-table :is(table,tbody){display:block}
+ .plan-table tr{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;padding:12px 0;border-bottom:1px solid var(--line)}
+ .plan-table td{padding:0;border:0;text-align:left;white-space:normal}
+ .plan-table td:first-child{grid-column:1/-1;font-weight:600}
+ .plan-table td[data-label]::before{content:attr(data-label);display:block;color:var(--muted);font-size:12px}
+}

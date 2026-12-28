@@ -67,7 +67,7 @@ The older tools/build.py generator and assets/site.* belong to the previous desi
 
 - `assets/smartcon/account.js` draws the left menu, the content and the chat after sign-in. To add a section, extend `sections` and the routes in `home()`. List only sections that work.
 - Account pages carry their own copy of the public header. When the main menu changes, update `account/index.html` and `en/account/index.html` too.
-- Routes are `#overview`, `#coldroom`, `#solar`, `#documents`, `#profile` and `#chat`, plus `#prices`, `#knowledge` and `#files` for administrators. A signed-in visitor without a phone number sees the phone form first.
+- Routes are `#overview`, `#coldroom`, `#solar`, `#documents`, `#profile` and `#chat`, plus `#staff`, `#prices`, `#knowledge` and `#files` for administrators and `#work` for employees. A signed-in visitor without a phone number sees the phone form first.
 - The consultant is called SmartAI in both languages. It is orange on every page. In the cabinet it stays beside the content from 1180px wide. On narrower screens it opens as a popup from the menu.
 
 ## Knowledge base
@@ -85,6 +85,26 @@ The older tools/build.py generator and assets/site.* belong to the previous desi
 - Limits: 50 MB per file, 500 MB, 200 files and 30 projects per account, 1000 MB of uploads per account in 24 hours, 500 GB in total. Accepted: PDF, DWG, DXF, JPG, PNG, WEBP, HEIC, DOC, DOCX, XLS, XLSX. The server compares the first bytes with the extension. Files are always sent as downloads.
 - Deleting a file or project moves it to the Drive trash, where it stays for 30 days.
 - The Apps Script project needs every `.gs` file in `workspace/` and `workspace/appsscript.json`. That file lists every permission the script has, so add new ones there. `drive.file` covers only files the script created. Deploy the script before the site.
+
+## Employees
+
+- Employees have their own address, `staff.smartcon.ge`. It is the same Vercel project: `vercel.json` sends that host to `/work` and everything else on it to smartcon.ge, and the staff actions answer only on that host (`staffHost` in `api/account.mjs`). Sessions there are separate from the customer cabinet; the accounts are the same.
+- An employee registers there with an email, password, name, phone, contract number and home address, all required, and confirms the email with a code. The registration then waits at `#work-people` for an administrator, who approves or declines it. Until then the account sees nothing. A card added in advance also gives no access before that approval.
+- Administrators can open the pages of any employee from the card. That view is read-only, leaves out the chat and is logged in `History`.
+- The menu: company documents, projects, tasks, calendar, materials, finances, profile and team chat. Administrators get the same sections for the whole company, and `#work-people` for registrations, cards, documents and emailed invitations.
+- The sections are in `work.js`, shared parts and the employee cards in `staff.js`, the input checks in `lib/staff.mjs`, the rules in `workspace/Staff.gs` (cards, documents) and `workspace/Work.gs` (the rest). Files travel through `api/documents.mjs` like customer documents.
+- Everything is in one folder of the info@smartcon.ge Drive, `Smartcon - თანამშრომლები`: a folder per employee and the spreadsheet `თანამშრომლების ბაზა` with the tabs `Employees`, `Documents`, `History`, `Projects`, `Tasks`, `Materials`, `Pay` and `Messages`. Documents for everyone are in the folder `კომპანიის დოკუმენტები`. The script creates them on first use and remembers their IDs in script properties, so they can be moved or renamed. Do not share the folder, and do not add employee data to the customer spreadsheet.
+- An account belongs to an employee when its email, confirmed by a code at registration, is on an approved card with the status `active`. Setting the status to ended removes the access at once. A changed email has to be registered and approved again.
+- Each device needs an emailed code once before these pages open, for administrators too. Registering on a device counts as that code. It lasts as long as the session.
+- A task goes `new` → `accepted` or `declined` → `reported` → `approved` or `returned`. Changing its terms makes it `new` again. Approving a task with pay adds an expected payment. Colleagues on the same project see a task in the calendar without its pay or report.
+- The card gives an employee a role. An `accountant` enters and changes everybody's pay at `#work-payroll`: salary, bonus, fine, travel and other, each with its purpose. A fine is taken off the totals. A `supplier` gets every material request at `#work-buying`, next to the plan of the project. A role adds only those rights; `work_` in `Work.gs` checks them. To add a role: the list in `lib/staff.mjs`, the select in `staff.js`, `workSections` in `work.js` and the checks in `Work.gs`.
+- A project holds its planned materials and how many days before the installation they have to be ordered, two by default. A request names the material, quantity, installation day, delivery day, time and address. It goes `requested` → `ordered` → `approved` (issued) → `received`, or `declined`. Requests over or outside the plan are marked but not blocked.
+- Finances are entered as net amounts. The page only keeps a record: it pays nothing and calculates no tax.
+- Chat messages go to everyone, to one colleague or to the administrators, who share one inbox. The page asks for new ones every 20 seconds while the chat is open. `staffChat` runs without the script lock, so it must stay read-only. Direct messages are hidden from others on the site, but the owner of the spreadsheet can read them.
+- `History` records who added, changed, invited, uploaded, downloaded or deleted. It holds no old values.
+- A card can be deleted only after its status is ended or the registration was declined. That empties its row and moves the folder to the Drive trash for 30 days. File names stay in `History`.
+- Limits: 50 MB per file, 200 documents and 1 GB per employee, 300 employees.
+- Deploy `workspace/Code.gs`, `Files.gs`, `Staff.gs` and `Work.gs` before the site, then add the domain `staff.smartcon.ge` to the Vercel project. No new Google permission is needed.
 
 ## Saved and downloaded calculator results
 

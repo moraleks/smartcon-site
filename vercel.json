@@ -4,6 +4,11 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "redirects": [
+    {"source": "/", "has": [{"type": "host", "value": "staff.smartcon.ge"}], "destination": "/work", "permanent": false},
+    {"source": "/en", "has": [{"type": "host", "value": "staff.smartcon.ge"}], "destination": "/en/work", "permanent": false},
+    {"source": "/:path((?!work$|en/work$|api/|assets/|favicon\\.svg$|robots\\.txt$).+)", "has": [{"type": "host", "value": "staff.smartcon.ge"}], "destination": "https://smartcon.ge/:path*", "permanent": false},
+    {"source": "/work", "has": [{"type": "host", "value": "(?:www\\.)?smartcon\\.ge"}], "destination": "https://staff.smartcon.ge/work", "permanent": false},
+    {"source": "/en/work", "has": [{"type": "host", "value": "(?:www\\.)?smartcon\\.ge"}], "destination": "https://staff.smartcon.ge/en/work", "permanent": false},
     {"source": "/services/saxandzro", "destination": "/services/saxandzro-qselebi", "permanent": true},
     {"source": "/services/qselebi", "destination": "/services/saxandzro-qselebi#networks", "permanent": true},
     {"source": "/en/services/fire-alarms", "destination": "/en/services/fire-alarms-networks", "permanent": true},
@@ -15,6 +20,14 @@
       {"key":"Referrer-Policy","value":"strict-origin-when-cross-origin"}
     ]},
     {"source": "/account", "headers": [
+      {"key":"Content-Security-Policy","value":"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'"},
+      {"key":"Cache-Control","value":"private, no-store"}
+    ]},
+    {"source": "/work", "headers": [
+      {"key":"Content-Security-Policy","value":"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'"},
+      {"key":"Cache-Control","value":"private, no-store"}
+    ]},
+    {"source": "/en/work", "headers": [
       {"key":"Content-Security-Policy","value":"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'"},
       {"key":"Cache-Control","value":"private, no-store"}
     ]},

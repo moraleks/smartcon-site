@@ -1,5 +1,6 @@
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'node:crypto'
-import { workspace, errors, origins, cookie } from './account.mjs'
+import { workspace, errors, origins, cookie, staffHost } from './account.mjs'
+import { employee, application, kinds, date, changes } from '../lib/staff.mjs'
 
 // Vercel accepts request bodies up to 4.5 MB, and Drive wants pieces in multiples of 256 KB.
 export const CHUNK = 4 * 1024 * 1024
@@ -59,11 +60,13 @@ export function handler(call, key, send = fetch) {
       const ask = (action, data) => call({action,key,session,...data})
 
       if (req.method === 'GET') {
-        const file = new URL(req.url,'https://smartcon.ge').searchParams.get('id')
-        if (!uuid.test(file)) return fail('invalid')
+        const query = new URL(req.url,'https://smartcon.ge').searchParams
+        // An employee's document has its own storage and permissions.
+        const staff = query.get('staff'), file = staff || query.get('id')
+        if (!uuid.test(file) || (staff && !staffHost(req.headers.host))) return fail('invalid')
         let from = 0, size
         do {
-          const part = await ask('docRead',{file,from})
+          const part = await ask(staff ? 'staffRead' : 'docRead',{file,from})
           if (part.error && !from) return fail(part.error)
           const bytes = Buffer.from(part.data || '','base64')
           if (part.ok !== true || !bytes.length || from + bytes.length > part.size) throw Error()
@@ -89,7 +92,7 @@ export function handler(call, key, send = fetch) {
         if (type !== 'application/octet-stream') return fail('invalid')
         const ticket = unseal(req.headers['x-upload'] || '',key)
         if (!ticket || ticket.session !== session || !(ticket.expires > Date.now())) return fail('missing')
-        const {size,upload,name,file,account} = ticket
+        const {size,upload,name,file,account,staff} = ticket
         const from = Number(req.headers['x-from'])
         // An empty request asks how much has arrived.
         const bytes = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0)
@@ -102,21 +105,30 @@ export function handler(call, key, send = fetch) {
         if (response.status === 308) return reply(200,{next:Number(response.headers.get('range')?.match(/-(\d+)$/)?.[1] ?? -1)+1})
         if ([404,410].includes(response.status)) return fail('missing')
         if (![200,201].includes(response.status)) throw Error()
-        const result = await ask('docFinish',{file,account})
+        const result = await ask(staff ? 'staffFinish' : 'docFinish',{file,account})
         if (result.error) return fail(result.error)
         if (result.ok !== true) throw Error()
         return reply(200,{file:result.file})
       }
 
       const body = req.body
-      if (!/^application\/json(?:;|$)/i.test(type) || !body || typeof body !== 'object' || JSON.stringify(body).length > 4096) return fail('invalid')
-      const {action,account,project,file} = body
-      if (action === 'list' || action === 'all') {
-        const result = await ask(action === 'all' ? 'docAll' : 'docList')
+      if (!/^application\/json(?:;|$)/i.test(type) || !body || typeof body !== 'object' || JSON.stringify(body).length > (String(body.action).startsWith('staff') ? 24000 : 4096)) return fail('invalid')
+      const {action,account,project,file,staff} = body
+      if (String(action).startsWith('staff') && !staffHost(req.headers.host)) return reply(403,{error:'invalid'})
+      const lists = {list:'docList',all:'docAll',staffMe:'staffMe',staffAll:'staffAll'}
+      if (Object.hasOwn(lists,action)) {
+        const result = await ask(lists[action],action === 'staffMe' && uuid.test(staff) ? {staff} : {})
         if (result.error) return fail(result.error)
         if (result.ok !== true) throw Error()
         const {ok,...data} = result
         return reply(200,data)
+      }
+      if (action === 'staffChat') {
+        if (!Number.isSafeInteger(body.since) || body.since < 0) return fail('invalid')
+        const result = await ask(action,{since:body.since})
+        if (result.error) return fail(result.error)
+        if (result.ok !== true) throw Error()
+        return reply(200,{messages:result.messages})
       }
       if (typeof account !== 'string') return fail('invalid')
       if (project !== undefined && !uuid.test(project)) return fail('invalid')
@@ -131,17 +143,49 @@ export function handler(call, key, send = fetch) {
         if (!name || (action === 'renameProject') !== !!project) return fail('invalid')
         return await run(project ? 'docRenameProject' : 'docAddProject',{name,project})
       }
+      if (staff !== undefined && !uuid.test(staff) && !(action === 'staffStart' && staff === 'company')) return fail('invalid')
+      const answer = async (name, data) => {
+        const result = await ask(name,{account,...data})
+        if (result.error) return fail(result.error)
+        if (result.ok !== true) throw Error()
+        const {ok,...rest} = result
+        return reply(200,rest)
+      }
+      if (action === 'staffSay') {
+        const text = typeof body.text === 'string' && body.text.length <= 2000 ? body.text.trim() : ''
+        if (!text || !(['all','office'].includes(body.to) || uuid.test(body.to))) return fail('invalid')
+        return await answer(action,{to:body.to,text})
+      }
+      if (Object.hasOwn(changes,action)) {
+        const {id,updated} = body, data = changes[action](body.data)
+        if (!data || (id !== undefined && (!uuid.test(id) || typeof updated !== 'string'))) return fail('invalid')
+        return await answer(action,{id,updated,data})
+      }
+      if (action === 'staffSave') {
+        const card = employee(body,label)
+        if (typeof card === 'string') return fail(card)
+        if (staff && typeof body.updated !== 'string') return fail('invalid')
+        return await answer('staffSave',{...card,staff,updated:body.updated})
+      }
+      if (action === 'staffApply') {
+        const data = application(body.data,label)
+        return typeof data === 'string' ? fail(data) : await answer(action,{data})
+      }
+      if (['staffApprove','staffDecline'].includes(action) && staff && typeof body.updated === 'string') return await answer(action,{staff,updated:body.updated})
+      if (['staffInvite','staffDelete'].includes(action) && staff) return await answer(action,{staff})
+      if (action === 'staffDrop' && uuid.test(file)) return await answer(action,{file})
       if (action === 'deleteProject' && project) return await run('docDeleteProject',{project})
       if (action === 'deleteFile' && uuid.test(file)) return await run('docDelete',{file})
-      if (action !== 'start' || !project) return fail('invalid')
+      if (action === 'staffStart' ? !staff || !kinds.includes(body.kind) || !date(body.until) || (body.task !== undefined && !uuid.test(body.task)) : action !== 'start' || !project) return fail('invalid')
       const name = label(body.name,150), size = body.size
       if (!name || !Number.isSafeInteger(size) || size < 1) return fail('invalid')
       if (!kind(name)) return fail('type')
-      const result = await ask('docStart',{account,project,name,size,type:kind(name)[0]})
+      const result = await ask(action === 'staffStart' ? action : 'docStart',
+        {account,...action === 'staffStart' ? {staff,kind:body.kind,until:body.until,task:body.task} : {project},name,size,type:kind(name)[0]})
       if (result.error) return fail(result.error)
       if (result.ok !== true || !/^https:\/\/www\.googleapis\.com\/upload\/drive\/v3\/files\?/.test(result.upload)) throw Error()
       return reply(200,{file:result.file,chunk:CHUNK,
-        ticket:seal({upload:result.upload,file:result.file,name,size,account,session,expires:Date.now()+23*3600000},key)})
+        ticket:seal({upload:result.upload,file:result.file,name,size,account,session,staff:action === 'staffStart',expires:Date.now()+23*3600000},key)})
     } catch {
       if (res.headersSent) return res.destroy()
       return fail('unavailable')

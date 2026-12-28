@@ -13,8 +13,8 @@ const UPLOAD_TIME = 24 * HOUR
 const PROJECT_COLUMNS = ['ID','Account','Name','Created (UTC)','Drive folder','Status']
 const FILE_COLUMNS = ['ID','Account','Project','Name','Type','Size','Uploaded (UTC)','Status','Drive file']
 
-function table_(name, columns) {
-  const book = SpreadsheetApp.openById(BOOK)
+function table_(name, columns, id = BOOK) {
+  const book = SpreadsheetApp.openById(id)
   const sheet = book.getSheetByName(name) || book.insertSheet(name)
   if (!sheet.getLastRow()) sheet.appendRow(columns)
   const count = sheet.getLastRow() - 1
