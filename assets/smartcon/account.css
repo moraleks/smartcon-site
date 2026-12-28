@@ -81,6 +81,19 @@ legend{padding:0;font-size:14px;font-weight:600;margin-bottom:8px}
 #price-form .btn{position:sticky;bottom:12px;margin-top:12px}
 section:has(#price-form) #status:not(:empty){position:sticky;bottom:76px;padding:12px 16px;border-radius:10px;background:white;box-shadow:0 6px 24px #0a294426}
 
+#knowledge .caution{margin:8px 0 18px}
+#knowledge>.btn{width:auto}
+section:has(#notes) #status:not(:empty){position:sticky;bottom:76px;padding:12px 16px;border-radius:10px;background:white;box-shadow:0 6px 24px #0a294426}
+#notes{display:grid;gap:12px;margin-top:18px}
+.note{background:white;border:1px solid var(--line);border-radius:14px;padding:0 18px}
+.note summary{padding:16px 0;font-size:15px;font-weight:600;cursor:pointer;overflow-wrap:anywhere}
+.note form{margin:0 0 18px;gap:14px}
+.note textarea{resize:vertical;min-height:150px}
+.note [aria-invalid=true]{border-color:#c83528}
+.note-actions{display:flex;align-items:center;gap:20px}
+.note-actions .btn{width:auto}
+.note .remove{color:#a12722}
+
 /* Signed-in cabinet: menu, content, chat */
 .cabinet{--orange:#ff7a1a}
 .cabinet main.wrap{width:94%;max-width:1680px}

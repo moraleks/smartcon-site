@@ -1,5 +1,6 @@
 import {openChat, closeChat, dockChat} from './chat.js'
 import {pricesPage, forgetPrices} from './prices.js'
+import {knowledgePage, forgetKnowledge} from './knowledge.js'
 import {documentsPage, customerFilesPage, forgetDocuments} from './documents.js'
 import {forgetResults, takeReopened} from './results.js'
 import {coldroomHtml, startColdroom} from './coldroom-detail.js'
@@ -26,7 +27,8 @@ const errors = {
   code: t('კოდი არასწორია ან ვადა გაუვიდა.', 'The code is incorrect or has expired.'),
   limit: t('გთხოვთ, ცოტა ხანში სცადოთ ხელახლა.', 'Please wait before trying again.'),
   session: t('სესია დასრულდა. შედით ხელახლა.', 'Your session has ended. Sign in again.'),
-  stale: t('ფასები სხვა ფანჯარაში შეიცვალა. განაახლეთ გვერდი და სცადეთ ხელახლა.', 'The prices were changed in another window. Reload the page and try again.'),
+  stale: t('მონაცემები სხვა ფანჯარაში შეიცვალა. განაახლეთ გვერდი და სცადეთ ხელახლა.', 'This was changed in another window. Reload the page and try again.'),
+  full: t('ადგილი აღარ არის. წაშალეთ ძველი ჩანაწერები.', 'There is no space left. Delete old entries.'),
   unavailable: t('სერვისი დროებით მიუწვდომელია. სცადეთ მოგვიანებით.', 'Service temporarily unavailable. Try again later.')
 }
 let timer, busy = false, member = null
@@ -94,6 +96,7 @@ const icons = {
   profile:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1',
   services:'M4 7h16v13H4zM9 7V4h6v3M4 12h16',
   prices:'M4 4h9l7 7-9 9-7-7ZM8 8h0',
+  knowledge:'M12 6c-2-2-5-2-9-2v14c4 0 7 0 9 2 2-2 5-2 9-2V4c-4 0-7 0-9 2ZM12 6v14',
   logout:'M10 4H4v16h6M9 12h12m-4-4 4 4-4 4'
 }
 // Add a section here and in home() when it is ready. The menu lists only what works.
@@ -103,7 +106,7 @@ const sections = [
   ['documents',t('ჩემი დოკუმენტები','My documents')],
   ['profile',t('ჩემი პროფილი','My profile')]
 ]
-const adminSections = [['prices',t('ფასები','Prices')],['files',t('კლიენტების დოკუმენტები','Customer documents')]]
+const adminSections = [['prices',t('ფასები','Prices')],['knowledge',t('ცოდნის ბაზა','Knowledge base')],['files',t('კლიენტების დოკუმენტები','Customer documents')]]
 function enterCabinet() {
   if (!$('menu')) {
     document.body.classList.add('cabinet')
@@ -123,6 +126,7 @@ function enterCabinet() {
 }
 function leaveCabinet() {
   forgetPrices()
+  forgetKnowledge()
   forgetDocuments()
   forgetResults()
   closeChat()
@@ -145,6 +149,10 @@ function home(user) {
   else if (location.hash === '#prices' && user.admin) {
     pricesPage(render, request, message)
     current('prices')
+  }
+  else if (location.hash === '#knowledge' && user.admin) {
+    knowledgePage(render, request, message)
+    current('knowledge')
   }
   else if (location.hash === '#documents') {
     documentsPage(render, message, start)

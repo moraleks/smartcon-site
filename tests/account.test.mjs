@@ -44,7 +44,7 @@ function fixture(model) {
   const chats=[]
   const sheets = {Accounts:makeSheet(rows)}
   const key = 'a'.repeat(64)
-  const source=fs.readFileSync('workspace/Code.gs','utf8').replace('REPLACE_WITH_SHA256_OF_SERVER_KEY',createHash('sha256').update(key).digest('hex'))
+  const source=['Code','Knowledge'].map(name=>fs.readFileSync(`workspace/${name}.gs`,'utf8')).join('\n').replace('REPLACE_WITH_SHA256_OF_SERVER_KEY',createHash('sha256').update(key).digest('hex'))
   const ctx=vm.createContext({
     Date:class extends Date {static now(){return now}},
     ContentService:{createTextOutput:value=>({setMimeType:()=>JSON.parse(value)}),MimeType:{}},
@@ -531,4 +531,57 @@ test('malformed, oversized and automated requests are refused',async()=>{
   const clean=request({...lead,city:'თბილისი\nBcc: x',notes:'ერთი\r\nორი\u000bსამი'})
   assert.equal(clean.city,'თბილისი Bcc: x')
   assert.equal(clean.notes,'ერთი\nორი სამი')
+})
+
+test('only an administrator edits the knowledge base, and the chat gets only fitting topics',async()=>{
+  const prompts=[]
+  const {run,send,rows,sheets,formulas,advance}=fixture(async body=>{prompts.push(body);return {answer:'ok',cost:900}})
+  const join=async email=>{
+    const signed=await run({action:'verify',email,code:await send(email)})
+    return signed['Set-Cookie'].split(';')[0]
+  }
+  const owner=await join('owner@example.org'), visitor=await join('visitor@example.org')
+  rows[1][10]='admin'
+  const save={action:'knowledgeSave',title:'გარანტია კონდიციონერზე',text:'=მონტაჟზე გარანტია ორი წელია.'}
+  assert.equal((await run({action:'knowledge'})).status,401)
+  assert.equal((await run({action:'knowledge'},visitor)).status,403)
+  assert.equal((await run(save,visitor)).status,403)
+  assert.equal(sheets.Knowledge,undefined)
+  assert.deepEqual((await run({action:'knowledge'},owner)).value.items,[])
+  assert.equal((await run({...save,text:' '},owner)).status,400)
+  assert.equal((await run({...save,text:'ა'.repeat(2001)},owner)).status,400)
+  const first=(await run(save,owner)).value.item
+  assert.equal(first.text,save.text)
+  const phone=(await run({action:'knowledgeSave',title:'სამუშაო საათები',text:'+995 555 000 000, ორშაბათიდან პარასკევამდე 10:00-18:00.'},owner)).value.item
+  assert.deepEqual((await run({action:'knowledge'},owner)).value.items,[first,phone].map(({id,title,text,updated})=>({id,title,text,updated})))
+  assert.deepEqual(formulas,[])
+
+  const ask=async question=>{advance(1000);assert.equal((await run({action:'ask',question,account:rows[2][5]},visitor)).status,200);return prompts.at(-1).instructions}
+  const warranty=await ask('რამდენი წლის გარანტიას იძლევით?')
+  assert.ok(warranty.includes('ორი წელია') && !warranty.includes('10:00'))
+  assert.ok((await ask('ra garantia aqvs?')).includes('ორი წელია'))
+  assert.ok((await ask('რომელ საათებში მუშაობთ?')).includes('10:00'))
+  assert.ok(!(await run({action:'chat'},visitor)).value.notes)
+
+  advance(1000)
+  const edited=(await run({...save,...first,text:'გარანტია სამი წელია.',action:'knowledgeSave'},owner)).value.item
+  assert.equal(edited.id,first.id)
+  assert.equal(sheets.Knowledge.getLastRow(),3)
+  assert.equal((await run({...first,action:'knowledgeSave'},owner)).value.error,'stale')
+  assert.equal((await run({action:'knowledgeDelete',id:first.id,updated:first.updated},owner)).value.error,'stale')
+  assert.equal((await run({action:'knowledgeDelete',id:edited.id,updated:edited.updated},visitor)).status,403)
+  assert.equal((await run({action:'knowledgeDelete',id:edited.id,updated:edited.updated},owner)).status,200)
+  assert.deepEqual((await run({action:'knowledge'},owner)).value.items.map(item=>item.id),[phone.id])
+})
+
+test('company notes stay inside the reserved request size and out of unrelated questions',()=>{
+  const notes=Array.from({length:200},(_,i)=>({title:'ვენტილაცია '+i,text:'ვენტილაციის აღწერა '+'დ'.repeat(700)}))
+  const turns=Array.from({length:5},()=>({question:'q',answer:'დ'.repeat(1600)}))
+  const full=prompt('ვენტილაცია '+'ა'.repeat(1180),turns,'ka',notes)
+  assert.ok(full.instructions.includes('ვენტილაცია'))
+  assert.ok(Buffer.byteLength(full.instructions+JSON.stringify(full.input))<=20000)
+  const none=prompt('გამარჯობა',[],'ka',notes)
+  assert.equal(none.instructions,prompt('გამარჯობა',[],'ka').instructions)
+  const follow=prompt('რა ღირს?',[{question:'სამაცივრე საკანი მინდა',answer:'კარგი'}],'ka',[...notes,{title:'სამაცივრე საკნები',text:'პატარა საკანი 5000 ლარიდან.'}])
+  assert.ok(follow.instructions.includes('5000'))
 })
