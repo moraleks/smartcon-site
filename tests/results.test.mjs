@@ -5,6 +5,7 @@ import {handler} from '../api/results.mjs'
 import {handler as documents} from '../api/documents.mjs'
 import {handler as accounts} from '../api/account.mjs'
 import coldroom from '../assets/smartcon/coldroom.js'
+import solar from '../assets/smartcon/solar.js'
 import {defaults} from '../lib/estimate.mjs'
 import {workspace,key} from './workspace.mjs'
 
@@ -91,4 +92,15 @@ test('bad requests, missing phone numbers and too many saves are refused',async(
   advance(25*3600000)
   for(let i=0;i<40;i++) await post('results',a,{...save,project:home})
   assert.equal((await post('results',a,{...save,project:home})).value.error,'full')
+})
+test('a solar station is priced from the same list and saved with its seal',async()=>{
+  const {join,post,project,sheets}=fixture(),a=join('a@example.com'),home=await project(a,'სახლი'),station=solar.defaults({})
+  sheets.Prices=[[1,a.account,JSON.stringify(['panel','inverter','pitched','work','project'].map(id=>({rule:'solar',id,price:777})))]]
+  const {estimate,seal}=(await post('account',a,{action:'estimate',calculator:'solar',room:station})).value
+  assert.ok(estimate.total>0 && !JSON.stringify(estimate).includes('777'))
+  const entry={action:'save',calculator:'solar',project:home,input:station,estimate,seal}
+  const saved=(await post('results',a,entry)).value.result
+  assert.deepEqual([saved.estimate,saved.result.kwp],[estimate,solar.load(station).kwp])
+  assert.equal((await post('results',a,{...entry,estimate:{...estimate,total:1}})).status,409)
+  assert.equal((await post('account',a,{action:'estimate',calculator:'solar',room:input})).status,400)
 })

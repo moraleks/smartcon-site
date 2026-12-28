@@ -10,6 +10,7 @@ async function verifier(password, salt = randomBytes(16).toString('hex')) {
 import { consult, prompt } from '../lib/consultant.mjs'
 import { note } from '../lib/knowledge.mjs'
 import { estimate, clean, defaults } from '../lib/estimate.mjs'
+import { solarEstimate, solarDefaults } from '../lib/solar-price.mjs'
 import { calculators, seal } from '../lib/calculators.mjs'
 
 const services = new Set(['kondicireba','ventilacia','samacivro','eleqtroba','saxandzro-qselebi','videokamerebi','mzis-sadgurebi','chkviani-shenobebi'])
@@ -143,7 +144,8 @@ export function handler(call, key, model = consult) {
       if (['estimate','prices','savePrices'].includes(action)) {
         if (!token) return reply(401,{error:'session'})
         const items = action === 'savePrices' ? clean(payload.items) : undefined
-        if (action === 'estimate' && (!calculators.coldroom.clean(payload.room) || typeof account !== 'string')) return invalid()
+        const calculator = payload.calculator === 'solar' ? 'solar' : 'coldroom'
+        if (action === 'estimate' && (!calculators[calculator].clean(payload.room) || typeof account !== 'string')) return invalid()
         if (action === 'savePrices' && (!items || !Number.isSafeInteger(payload.version))) return invalid()
         // The Workspace script checks the administrator role stored with the account.
         const result = await call({...data,session:digest('session:'+token),account,items,version:payload.version})
@@ -153,10 +155,10 @@ export function handler(call, key, model = consult) {
         if (action === 'savePrices') return reply(200,{version:result.version})
         const list = result.items ? clean(result.items) : defaults
         if (!list) throw Error()
-        if (action === 'prices') return reply(200,{items:list,version:result.version})
+        if (action === 'prices') return reply(200,{items:list,version:result.version,solar:solarDefaults})
         // The price list stays here. The visitor gets item names, quantities and the total.
-        const offer = estimate(payload.room,list)
-        return reply(200,{estimate:offer,seal:seal({calculator:'coldroom',input:payload.room,estimate:offer,account},key)})
+        const offer = (calculator === 'solar' ? solarEstimate : estimate)(payload.room,list)
+        return reply(200,{estimate:offer,seal:seal({calculator,input:payload.room,estimate:offer,account},key)})
       }
       if (['knowledge','knowledgeSave','knowledgeDelete'].includes(action)) {
         if (!token) return reply(401,{error:'session'})

@@ -2,6 +2,7 @@
 import {downloadReport} from './download.js'
 import {number} from './office.js'
 import {words, coldroomReport} from './coldroom-report.js'
+import {solarWords, solarReport} from './solar-report.js'
 const en = document.documentElement.lang === 'en'
 const t = (ka, english) => en ? english : ka
 
@@ -14,6 +15,13 @@ export const calculators = {
     title:({input}) => `${t('სამაცივრო საკანი','Cold room')}, ${[input.L,input.W,input.H].map(v => number(v,en)).join(' × ')} ${words(en).m}`,
     figure:({result}) => number(result.kw,en)+' '+words(en).kw,
     report:({input,...rest}, details) => coldroomReport({room:input,...rest,details},coldroom.products,en)
+  },
+  solar:{
+    page:'solar',
+    file:t('მზის სადგური','solar station'),
+    title:({input}) => `${t('მზის სადგური','Solar station')}, ${solar.cities[input.city][en ? 1 : 0]}`,
+    figure:({result}) => `${number(result.kwp,en,2)} ${solarWords(en).kwp}`,
+    report:(entry, details) => solarReport({...entry,details},en)
   }
 }
 const day = time => new Date(time).toLocaleDateString('en-GB').replaceAll('/','.')
@@ -67,7 +75,7 @@ export function resultRows(entries, own = true) {
   return `<h3>${t('კალკულატორის შედეგები','Calculator results')}</h3><ul class="docs results">${known(entries).map(entry => {
     const {title,figure} = calculators[entry.calculator]
     return `<li data-result="${entry.id}"><span class="doc-name">${title(entry)}
-      <small>${[figure(entry),entry.estimate && number(entry.estimate.total,en)+' ₾',day(entry.time)].filter(Boolean).join(' · ')}</small></span>
+      <small>${[figure(entry),entry.estimate?.total && number(entry.estimate.total,en)+' ₾',day(entry.time)].filter(Boolean).join(' · ')}</small></span>
       <span class="result-actions"><button class="text-button" data-format="xlsx">${t('ექსელი','Excel')}</button>
       <button class="text-button" data-format="docx">${t('ვორდი','Word')}</button>
       ${own ? `<button class="text-button" data-reopen>${t('გახსნა','Open')}</button>
