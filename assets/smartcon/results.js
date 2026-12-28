@@ -26,11 +26,22 @@ export const calculators = {
 }
 const day = time => new Date(time).toLocaleDateString('en-GB').replaceAll('/','.')
 
-let list = null, generation = 0, reopened = null
+let list = null, generation = 0, reopened = null, member = null, tariff = null
 export function forgetResults() {
   generation++
   list = null
   reopened = null
+  member = null
+  tariff = null
+}
+// The electricity tariff for the cold-room cost, in tetri per kWh. It is asked for once after sign-in and again
+// after new prices are saved. Without it the calculator shows only the energy.
+export const forgetTariff = () => { tariff = null }
+export const setMember = account => { member = account }
+export function electricityTariff() {
+  return tariff ||= fetch('/api/account', {method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'tariff',account:member})})
+    .then(async response => response.ok ? (await response.json()).tariff : Promise.reject())
+    .catch(() => { tariff = null })
 }
 async function api(body) {
   const mine = generation
@@ -93,8 +104,9 @@ export function resultAction(button, entries, projects, failed) {
     return true
   }
   const project = projects.find(p => p.id === entry.project)
-  downloadReport(button.dataset.format,project?.name || calculator.file,
-    calculator.report({...entry,date:Date.parse(entry.time)},project ? [[t('პროექტი','Project'),project.name]] : []))
+  Promise.resolve(entry.calculator === 'coldroom' ? electricityTariff() : undefined).then(price =>
+    downloadReport(button.dataset.format,project?.name || calculator.file,
+      calculator.report({...entry,tariff:price,date:Date.parse(entry.time)},project ? [[t('პროექტი','Project'),project.name]] : [])))
     .catch(failed)
   return true
 }

@@ -1,4 +1,5 @@
 // Price list editor for the administrator. The server checks the role on every request.
+import {forgetTariff} from './results.js'
 const en = document.documentElement.lang === 'en'
 const t = (ka, english) => en ? english : ka
 const sizes = {unit:t('სიმძლავრე, კვტ','Capacity, kW'),cooler:t('სიმძლავრე, კვტ','Capacity, kW')}
@@ -81,6 +82,7 @@ export function pricesPage(render, request, message) {
       const sent = draft
       sent.changed = false
       request('savePrices', {items:sent.items,version:sent.version}, saved => {
+        forgetTariff()
         // Keep anything typed while the list was being saved.
         sent.version = saved.version
         message(t('ფასები შენახულია.','Prices saved.'))

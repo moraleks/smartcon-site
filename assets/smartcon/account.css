@@ -64,6 +64,7 @@ legend{padding:0;font-size:14px;font-weight:600;margin-bottom:8px}
 .heat progress::-webkit-progress-value{background:var(--sky)}
 .heat progress::-moz-progress-bar{background:var(--sky)}
 .calc-result dl{display:grid;grid-template-columns:1fr auto;gap:8px 14px;margin:0 0 18px;font-size:14px}
+.calc-result .costs{grid-template-columns:1fr auto auto}
 .calc-result dd{margin:0;font-weight:650;text-align:right}
 .calc-result .sum{border-top:1px solid #ffffff33;padding-top:10px;font-size:18px;font-weight:700}
 :is(#c-price,#c-ask,#s-price,#s-ask)[hidden]{display:none}

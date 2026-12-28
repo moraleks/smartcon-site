@@ -2,7 +2,7 @@ import {openChat, closeChat, dockChat} from './chat.js'
 import {pricesPage, forgetPrices} from './prices.js'
 import {knowledgePage, forgetKnowledge} from './knowledge.js'
 import {documentsPage, customerFilesPage, forgetDocuments} from './documents.js'
-import {forgetResults, takeReopened} from './results.js'
+import {forgetResults, setMember, takeReopened} from './results.js'
 import {coldroomHtml, startColdroom} from './coldroom-detail.js'
 import {solarHtml, startSolar} from './solar-detail.js'
 const en = document.documentElement.lang === 'en'
@@ -156,6 +156,7 @@ function current(id) {
 function home(user) {
   member = user.phone === '' ? null : user
   if (!member) return phoneNumber(user)
+  setMember(member.id)
   enterCabinet()
   if (location.hash === '#coldroom') coldroomPage()
   else if (location.hash === '#solar') solarPage()

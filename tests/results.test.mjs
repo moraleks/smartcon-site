@@ -67,6 +67,15 @@ test('only a price given by the server for the same room can be saved',async()=>
   assert.equal((await post('results',a,{...priced,estimate:null})).status,409)
   assert.ok(!('estimate' in (await post('results',a,{...save,project:home})).value.result))
 })
+test('a customer gets the electricity tariff from the price list and nothing else',async()=>{
+  const {join,post,sheets}=fixture()
+  const a=join('a@example.com')
+  assert.deepEqual((await post('account',a,{action:'tariff'})).value,{tariff:35.26})
+  sheets.Prices=[[1,a.account,JSON.stringify([{rule:'solar',id:'businessT',price:40.5},{rule:'solar',id:'panel',price:900}])]]
+  assert.deepEqual((await post('account',a,{action:'tariff'})).value,{tariff:40.5})
+  assert.equal((await post('account',null,{action:'tariff'})).status,401)
+  assert.equal((await post('account',{...a,account:'x'},{action:'tariff'})).status,401)
+})
 test('deleting a result or its project removes the figures from the sheet',async()=>{
   const {join,post,project,sheets}=fixture()
   const a=join('a@example.com'),one=await project(a,'ერთი'),two=await project(a,'ორი')

@@ -31,8 +31,15 @@ test('the report covers every option and leaves out a price nobody asked for',()
     for(const {rows} of report.sections) for(const [label,value] of rows) assert.ok(label && (typeof value==='string' ? value : Number.isFinite(value)))
   }
 })
+test('the electricity cost follows the tariff',()=>{
+  const report=make({tariff:35.26}), rows=title=>report.sections.find(s=>s.title===title).rows
+  assert.equal(report.sections.length,6)
+  const energy=rows('თვეში, პანელის სისქის მიხედვით'), cost=rows('ხარჯი თვეში, პანელის სისქის მიხედვით')
+  cost.forEach(([,value],i)=>assert.ok(Math.abs(value-energy[i][1]*.3526)<1))
+  assert.ok(report.notes.some(note=>note.includes('35,26')))
+})
 test('Georgian files keep Latin letters out of their sentences',()=>{
-  const report=make({estimate})
+  const report=make({estimate,tariff:35.26})
   assert.doesNotMatch(JSON.stringify([report.title,report.headline,report.sections,report.notes]).replace(/"(percent|total|title|rows)"/g,''),/[a-z]/i)
 })
 test('the archive has a valid checksum and size for each part',()=>{
