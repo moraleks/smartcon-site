@@ -115,7 +115,8 @@ export function handler(call, key, send = fetch) {
       if (!/^application\/json(?:;|$)/i.test(type) || !body || typeof body !== 'object' || JSON.stringify(body).length > (String(body.action).startsWith('staff') ? 24000 : 4096)) return fail('invalid')
       const {action,account,project,file,staff} = body
       if (String(action).startsWith('staff') && !staffHost(req.headers.host)) return reply(403,{error:'invalid'})
-      const lists = {list:'docList',all:'docAll',staffMe:'staffMe',staffAll:'staffAll'}
+      const lists = {list:'docList',all:'docAll',staffMe:'staffMe',staffAll:'staffAll',team:'staffNames'}
+      // team is the short list in the administrator's cabinet on the main address: names and positions only.
       if (Object.hasOwn(lists,action)) {
         const result = await ask(lists[action],action === 'staffMe' && uuid.test(staff) ? {staff} : {})
         if (result.error) return fail(result.error)

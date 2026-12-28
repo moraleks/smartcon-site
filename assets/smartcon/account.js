@@ -3,6 +3,7 @@ import {pricesPage, forgetPrices} from './prices.js'
 import {knowledgePage, forgetKnowledge} from './knowledge.js'
 import {api as staffApi, documentsPage, customerFilesPage, forgetDocuments} from './documents.js'
 import {forgetResults, setMember, takeReopened} from './results.js'
+import {teamPage} from './team.js'
 import {workPage, workSections, forgetWork} from './work.js'
 import {coldroomHtml, startColdroom} from './coldroom-detail.js'
 import {solarHtml, startSolar} from './solar-detail.js'
@@ -124,7 +125,7 @@ const sections = [
   ['documents',t('ჩემი დოკუმენტები','My documents')],
   ['profile',t('ჩემი პროფილი','My profile')]
 ]
-const adminSections = [['prices',t('ფასები','Prices')],['knowledge',t('ცოდნის ბაზა','Knowledge base')],['files',t('კლიენტების დოკუმენტები','Customer documents')]]
+const adminSections = [['people',t('თანამშრომლები','Employees')],['prices',t('ფასები','Prices')],['knowledge',t('ცოდნის ბაზა','Knowledge base')],['files',t('კლიენტების დოკუმენტები','Customer documents')]]
 // The open work section. The profile page with the password is there too.
 function workHash() {
   const all = workSections(member).map(([id]) => id), id = location.hash.slice(6)
@@ -233,6 +234,10 @@ function home(user) {
   else if (location.hash === '#files' && user.admin) {
     customerFilesPage(render, message, start)
     current('files')
+  }
+  else if (location.hash === '#people' && user.admin) {
+    teamPage(render, message, start)
+    current('people')
   }
   else overview(user)
   if (location.hash === '#chat') openChat($('ask'))

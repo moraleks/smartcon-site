@@ -412,3 +412,24 @@ body:has(.team-chat) #fab{display:none}
  .plan-table td:first-child{grid-column:1/-1;font-weight:600}
  .plan-table td[data-label]::before{content:attr(data-label);display:block;color:var(--muted);font-size:12px}
 }
+
+/* The short list of employees in the administrator's own cabinet */
+#team table{width:100%;border-collapse:collapse;font-size:15px}
+#team :is(th,td){padding:12px 12px 12px 0;text-align:left;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#team th{color:var(--muted);font-size:13px;font-weight:500}
+#team tr:last-child td{border-bottom:0}
+#team td:first-child{font-weight:600}
+#team td.pending{color:#8a4300}
+#team td.ended{color:var(--muted)}
+#team .btn{display:inline-flex;width:auto;margin-top:16px}
+@media(min-width:360px) and (max-width:389px){#menu a{padding-inline:8px;gap:7px;font-size:12.5px}#menu a svg{width:19px}}
+@media(max-width:480px){
+ #menu a{overflow-wrap:anywhere}
+ #team thead{display:none}
+ #team tr{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
+ #team tr:last-child{border-bottom:0}
+ #team td{padding:0;border:0}
+ #team td:first-child{grid-column:1/-1}
+ #team td:last-child{color:var(--muted);font-size:13px}
+ #team td.pending{color:#8a4300}
+}

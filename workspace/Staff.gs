@@ -94,6 +94,13 @@ function staff_(q, now, values, trusted, trust) {
     trust()
     return {ok:true}
   }
+  // The short list for the administrator's own cabinet. It holds no contact details, so it needs no emailed code.
+  if (q.action === 'staffNames') {
+    if (!admin) return {error:'admin'}
+    const book = store.getProperty('staff-book')
+    return {ok:true,people:!book ? [] : table_('Employees',STAFF_COLUMNS,book).rows.map(({values:s}) => s)
+      .filter(s => ['pending','active','ended'].includes(s[6])).map(s => ({name:s[2],position:s[4],status:s[6],role:s[15]}))}
+  }
   if (!trusted) return {error:'confirm'}
   if (q.action === 'staffChat') {
     const book = store.getProperty('staff-book')
