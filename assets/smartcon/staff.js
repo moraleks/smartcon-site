@@ -130,7 +130,7 @@ export function paperBox(root, ctx, documents, target) {
 // ctx: data, user, message, signedOut
 export function peoplePage(root, ctx) {
   const {employees} = ctx.data, {message, change} = ctx
-  root.innerHTML = `<div class="ready"><p>${t('დაამატეთ თანამშრომელი, ატვირთეთ მისი დოკუმენტები და გაუგზავნეთ მოწვევა. თითოეული მხოლოდ საკუთარ ბარათსა და დოკუმენტებს ხედავს.','Add an employee, upload their documents and send an invitation. Each employee sees only their own card and documents.')}</p>
+  root.innerHTML = `<div class="ready"><p>${t('თანამშრომელი თვითონ რეგისტრირდება ამ ქვედომენზე, თქვენ კი მოთხოვნას აქ ადასტურებთ. ბარათის წინასწარ დამატებაც შეგიძლიათ.','Employees register themselves at this address and you approve them here. You can also add a card in advance.')}</p>
     <button class="btn" id="staff-add">+ ${t('ახალი თანამშრომელი','New employee')}</button></div><div id="staff-list"></div>`
   const list = document.getElementById('staff-list')
   const empty = document.createElement('p')
@@ -138,43 +138,66 @@ export function peoplePage(root, ctx) {
   empty.textContent = t('თანამშრომლები ჯერ არ არის დამატებული.','No employees have been added yet.')
   list.append(empty)
   const count = () => { empty.hidden = employees.length > 0 }
-  const order = employees.slice().sort((a,b) => (a.status === 'ended') - (b.status === 'ended') || a.name.localeCompare(b.name,'ka'))
+  const order = employees.slice().sort((a,b) => !!b.application - !!a.application || (a.status === 'declined') - (b.status === 'declined') || (a.status === 'ended') - (b.status === 'ended') || a.name.localeCompare(b.name,'ka'))
   for (const employee of order) list.append(card(employee))
   count()
   document.getElementById('staff-add').onclick = () => {
     const unsaved = list.querySelector('[data-new]')
-    const row = unsaved || card({id:'',name:'',email:'',phone:'',position:'',started:'',status:'active',documents:[]})
+    const row = unsaved || card({id:'',name:'',email:'',phone:'',position:'',started:'',status:'active',contract:'',home:'',documents:[]})
     if (!unsaved) list.prepend(row)
     row.open = true
     row.querySelector('input').focus()
+  }
+
+  // What the employee entered at registration, next to what the card already says.
+  function application({application:sent,name,phone,contract,home,email,status}) {
+    const row = (label, value, known) => `<dt>${label}</dt><dd>${escape(value)}${status !== 'pending' && known && known !== value ? `<small class="late">${t('ბარათში წერია','The card says')}: ${escape(known)}</small>` : ''}</dd>`
+    return `<div class="application"><h3>${t('რეგისტრაციის მოთხოვნა','Registration request')}</h3><dl class="staff-facts">
+      ${row(t('სახელი და გვარი','Full name'),sent.name,name)}${row(t('ელფოსტა','Email'),email)}${row(t('მობილური','Mobile'),sent.phone,phone)}
+      ${row(t('ხელშეკრულების ნომერი','Contract number'),sent.contract,contract)}${row(t('საცხოვრებელი მისამართი','Home address'),sent.home,home)}</dl>
+      <div class="note-actions"><button class="btn" data-decide="staffApprove">${t('რეგისტრაციის დადასტურება','Approve')}</button>
+      <button class="text-button remove" data-decide="staffDecline">${t('უარყოფა','Decline')}</button></div></div>`
   }
 
   function card(employee) {
     const row = document.createElement('details')
     row.className = 'project employee'
     const fill = () => {
-      const saved = !!employee.id, ended = employee.status === 'ended'
+      const saved = !!employee.id, outside = ['pending','declined'].includes(employee.status), ended = employee.status === 'ended'
       row.toggleAttribute('data-new',!saved)
-      const state = !saved ? '' : ended ? t('აღარ მუშაობს','Employment ended') : employee.registered ? t('დარეგისტრირებულია','Registered')
+      const state = !saved ? '' : employee.application ? t('ელოდება დადასტურებას','Waiting for approval') : employee.status === 'declined' ? t('უარყოფილია','Declined') : ended ? t('აღარ მუშაობს','Employment ended') : employee.registered ? t('დარეგისტრირებულია','Registered')
         : employee.invited ? t('მოწვეულია','Invited')+' '+day(employee.invited) : t('არ არის მოწვეული','Not invited yet')
       row.innerHTML = `<summary><span>${escape(employee.name) || t('ახალი თანამშრომელი','New employee')}
-          <small class="contact">${escape(employee.position)}</small></span><small>${state}</small></summary>
-        <form class="staff-form" novalidate><div class="fields">
+          <small class="contact">${escape(employee.position)}</small></span><small class="${employee.application ? 'state new' : ''}">${state}</small></summary>
+        ${employee.application ? application(employee) : ''}
+        ${outside ? '' : `<form class="staff-form" novalidate><div class="fields">
           <label>${t('სახელი და გვარი *','Full name *')}<input name="name" maxlength="80" autocomplete="off"></label>
           <label>${t('ელფოსტა *','Email *')}<input name="email" type="email" maxlength="254" autocomplete="off"></label>
           <label>${t('მობილური','Mobile')}<input name="phone" type="tel" maxlength="24" placeholder="5XX XX XX XX" autocomplete="off"></label>
           <label>${t('პოზიცია','Position')}<input name="position" maxlength="80" autocomplete="off"></label>
           <label>${t('მუშაობის დაწყება','Start date')}<input name="started" type="date"></label>
+          <label>${t('ხელშეკრულების ნომერი','Contract number')}<input name="contract" maxlength="40" autocomplete="off"></label>
+          <label>${t('საცხოვრებელი მისამართი','Home address')}<input name="home" maxlength="200" autocomplete="off"></label>
           <label>${t('სტატუსი','Status')}<select name="status"><option value="active">${t('მუშაობს','Working')}</option><option value="ended">${t('აღარ მუშაობს','Employment ended')}</option></select></label></div>
           <div class="note-actions"><button class="btn">${t('ბარათის შენახვა','Save card')}</button>
-          ${saved && !ended && !employee.registered ? `<button type="button" class="text-button" data-invite>${employee.invited ? t('მოწვევის ხელახლა გაგზავნა','Send the invitation again') : t('მოწვევის გაგზავნა','Send invitation')}</button>` : ''}
-          ${saved ? '' : `<button type="button" class="text-button" data-cancel>${t('გაუქმება','Cancel')}</button>`}</div></form>
-        ${saved ? `<h3>${t('დოკუმენტები','Documents')}</h3>${paperForm}
-        ${ended ? `<div class="project-actions"><button class="text-button remove" data-delete>${t('ბარათისა და დოკუმენტების წაშლა','Delete card and documents')}</button></div>` : ''}` : ''}`
-      const form = row.querySelector('form')
-      for (const name of ['name','email','phone','position','started','status']) form.elements[name].value = employee[name]
-      form.oninput = event => event.target.removeAttribute('aria-invalid')
-      form.onsubmit = event => {
+          ${saved && !ended ? `<button type="button" class="text-button" data-view>${t('გვერდის დათვალიერება','Look at the pages')}</button>` : ''}
+          ${saved && !ended && !employee.registered && !employee.application ? `<button type="button" class="text-button" data-invite>${employee.invited ? t('მოწვევის ხელახლა გაგზავნა','Send the invitation again') : t('მოწვევის გაგზავნა','Send invitation')}</button>` : ''}
+          ${saved ? '' : `<button type="button" class="text-button" data-cancel>${t('გაუქმება','Cancel')}</button>`}</div></form>`}
+        ${saved && !outside ? `<h3>${t('დოკუმენტები','Documents')}</h3>${paperForm}` : ''}
+        ${ended || (outside && !employee.application) ? `<div class="project-actions"><button class="text-button remove" data-delete>${outside ? t('ჩანაწერის წაშლა','Delete entry') : t('ბარათისა და დოკუმენტების წაშლა','Delete card and documents')}</button></div>` : ''}`
+      for (const button of row.querySelectorAll('[data-decide]')) button.onclick = () => {
+        const approve = button.dataset.decide === 'staffApprove'
+        if (!approve && !sure(button,t('ნამდვილად უარყოთ?','Really decline?'))) return
+        change(button,{action:button.dataset.decide,staff:employee.id,updated:employee.updated}, result => {
+          Object.assign(employee,result.employee)
+          fill()
+          message(approve ? t('რეგისტრაცია დადასტურდა. ბარათში შეავსეთ პოზიცია და მუშაობის დაწყების დღე.','Registration approved. Fill in the position and start date on the card.') : t('რეგისტრაცია უარყოფილია.','Registration declined.'))
+        })
+      }
+      const form = row.querySelector('.staff-form')
+      if (form) for (const name of ['name','email','phone','position','started','contract','home','status']) form.elements[name].value = employee[name]
+      if (form) form.oninput = event => event.target.removeAttribute('aria-invalid')
+      if (form) form.onsubmit = event => {
         event.preventDefault()
         const fields = form.elements
         const wrong = [fields.name,fields.email].filter(field => !field.value.trim() || !field.checkValidity())
@@ -183,10 +206,8 @@ export function peoplePage(root, ctx) {
           wrong[0].focus()
           return message(t('შეავსეთ სახელი და სწორი ელფოსტა.','Enter a name and a valid email.'),true)
         }
-        const sent = Object.fromEntries(['name','email','phone','position','started','status'].map(name => [name,fields[name].value]))
+        const sent = Object.fromEntries(['name','email','phone','position','started','contract','home','status'].map(name => [name,fields[name].value]))
         change(event.submitter,{action:'staffSave',...employee.id ? {staff:employee.id,updated:employee.updated} : {},...sent}, result => {
-          // A new address may belong to a registered account, which only a fresh list can tell.
-          if (result.employee.email !== employee.email) employee.registered = false
           if (!employee.id) employees.push(employee)
           Object.assign(employee,result.employee)
           fill()
@@ -194,6 +215,7 @@ export function peoplePage(root, ctx) {
           message(t('ბარათი შენახულია.','Card saved.'))
         })
       }
+      row.querySelector('[data-view]')?.addEventListener('click',() => ctx.view({id:employee.id,name:employee.name}))
       row.querySelector('[data-cancel]')?.addEventListener('click',() => row.remove())
       row.querySelector('[data-invite]')?.addEventListener('click',({target}) => change(target,{action:'staffInvite',staff:employee.id}, result => {
         employee.invited = result.invited
@@ -208,7 +230,7 @@ export function peoplePage(root, ctx) {
           message(t('ბარათი წაიშალა.','Card deleted.'))
         })
       })
-      if (saved) paperBox(row,ctx,employee.documents,{staff:employee.id})
+      if (saved && !outside) paperBox(row,ctx,employee.documents,{staff:employee.id})
     }
 
     fill()

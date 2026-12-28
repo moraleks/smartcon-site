@@ -14,33 +14,49 @@ function fixture() {
     space.sheets.Accounts.push([email,'','','','',id,JSON.stringify([{hash:session,expires:Date.UTC(2028,1,1),...trusted ? {trusted:1} : {}}]),'','+995555123456','',role])
     return {email,account:id,cookie:'__Host-smartcon='+token}
   }
-  async function run(api, method, who, {body,url = '/api/documents',headers = {}} = {}) {
+  async function run(api, method, who, {body,url = '/api/documents',headers = {},host = 'staff.smartcon.ge'} = {}) {
     const out = {headers:{},bytes:[]}
-    await api({method,url,body,headers:{origin:method === 'GET' ? undefined : 'https://smartcon.ge',host:'smartcon.ge',cookie:who?.cookie,'content-type':'application/json','x-vercel-forwarded-for':'127.0.0.1',...headers}},
+    await api({method,url,body,headers:{origin:method === 'GET' ? undefined : 'https://'+host,host,cookie:who?.cookie,'content-type':'application/json','x-vercel-forwarded-for':'127.0.0.1',...headers}},
       {setHeader:(k,v) => out.headers[k]=v,status:status => ({json:value => Object.assign(out,{status,value})}),
         write:b => out.bytes.push(b),end(){out.status=200},destroy(){out.status='cut'}})
     out.bytes = Buffer.concat(out.bytes)
     return out
   }
-  const post = (who, body) => run(files,'POST',who,{body:{account:who?.account,...body}})
-  const account = (who, body) => run(accounts,'POST',who,{body})
+  const post = (who, body, host) => run(files,'POST',who,{body:{account:who?.account,...body},host})
+  const account = (who, body, host) => run(accounts,'POST',who,{body,host})
   const get = (who, id, name = 'staff') => run(files,'GET',who,{url:`/api/documents?${name}=${id}`})
-  const card = {action:'staffSave',name:'ნინო მაისურაძე',email:'nino@example.com',phone:'555 11 22 33',position:'ელექტრიკოსი',started:'2026-11-02',status:'active'}
+  const card = {action:'staffSave',name:'ნინო მაისურაძე',email:'nino@example.com',phone:'555 11 22 33',position:'ელექტრიკოსი',started:'2026-11-02',status:'active',contract:'',home:''}
+  const form = {name:'ნინო მაისურაძე',phone:'555 11 22 33',contract:'12/2026',home:'თბილისი, საცდელი ქუჩა 1'}
+  const apply = (who, more = {}) => post(who,{action:'staffApply',data:{...form,...more}})
+  // The employee registers and the administrator approves.
+  async function hire(admin, who, more) {
+    assert.equal((await apply(who,more)).status,200)
+    const {employees} = (await post(admin,{action:'staffAll'})).value
+    const one = employees.find(e => e.email === who.email)
+    const result = await post(admin,{action:'staffApprove',staff:one.id,updated:one.updated})
+    assert.equal(result.status,200,JSON.stringify(result.value))
+    space.mail.length = 0
+    return result.value.employee
+  }
   async function upload(who, staff, bytes, more = {}) {
     const started = await post(who,{action:'staffStart',staff,kind:'contract',until:'',name:'contract.pdf',size:bytes.length,...more})
     if (started.status !== 200) return started
     return run(files,'PUT',who,{body:bytes,headers:{'content-type':'application/octet-stream','x-upload':started.value.ticket,'x-from':'0'}})
   }
-  return {...space,join,post,account,get,card,upload}
+  return {...space,join,post,account,get,card,upload,form,apply,hire}
 }
 const pdf = Buffer.concat([Buffer.from('%PDF-1.7\n'),randomBytes(400)])
 
 test('an employee sees only their own card and documents, kept in their own Drive folder',async() => {
-  const {join,post,get,card,upload,account,drive,sheets,staff} = fixture()
+  const {join,post,get,card,upload,account,drive,sheets,staff,hire} = fixture()
   const admin = join('owner@example.com',{role:'admin'}), nino = join('nino@example.com'), gio = join('gio@example.com'), guest = join('customer@example.com')
   const one = (await post(admin,card)).value.employee
   const two = (await post(admin,{...card,name:'გიო',email:'GIO@example.com',phone:''})).value.employee
   assert.equal(one.phone,'+995555112233')
+  // A card alone gives no access.
+  assert.equal((await post(nino,{action:'staffMe'})).status,403)
+  await hire(admin,nino)
+  await hire(admin,gio)
   const id = (await upload(admin,one.id,pdf,{until:'2027-11-02'})).value.file.id
 
   const stored = [...drive.values()].find(f => f.bytes)
@@ -68,7 +84,7 @@ test('an employee sees only their own card and documents, kept in their own Driv
   assert.equal((await account(nino,{action:'current'})).value.staff,true)
   assert.equal((await account(guest,{action:'current'})).value.staff,false)
   assert.deepEqual((await post(admin,{action:'staffAll'})).value.employees.map(e => [e.id,e.registered]),[[one.id,true],[two.id,true]])
-  assert.deepEqual(staff.History.slice(1).map(h => h[2]),['add','add','add document','download','download'])
+  assert.deepEqual(staff.History.slice(1).map(h => h[2]),['add','add','register','approve','register','approve','add document','download','download'])
 })
 
 test('a new device needs an emailed code, also for the administrator',async() => {
@@ -93,7 +109,7 @@ test('a new device needs an emailed code, also for the administrator',async() =>
 })
 
 test('invitations, changed addresses, ended employment and deletion',async() => {
-  const {join,post,get,card,upload,mail,advance,drive,staff} = fixture()
+  const {hire,join,post,get,card,upload,mail,advance,drive,staff} = fixture()
   const admin = join('owner@example.com',{role:'admin'}), nino = join('nino@example.com')
   let one = (await post(admin,card)).value.employee
   const save = async more => {
@@ -110,12 +126,19 @@ test('invitations, changed addresses, ended employment and deletion',async() => 
   assert.equal((await post(admin,{action:'staffDelete',staff:one.id})).status,400)
 
   advance(1000)
+  one = await hire(admin,nino)
+  assert.equal((await post(nino,{action:'staffMe'})).status,200)
+  assert.equal((await post(admin,{action:'staffInvite',staff:one.id})).status,400)
+  advance(1000)
   await save({email:'new@example.com',name:'ნინო ახალი'})
   assert.ok([...drive.values()].some(f => f.name === 'ნინო ახალი'))
   assert.equal(one.invited,'')
   assert.equal((await post(nino,{action:'staffMe'})).status,403)
   advance(1000)
   await save({})
+  // The address was changed, so its owner has to register again.
+  assert.equal((await post(nino,{action:'staffMe'})).status,403)
+  one = await hire(admin,nino)
   assert.equal((await post(nino,{action:'staffMe'})).status,200)
   advance(1000)
   await save({status:'ended'})
@@ -124,7 +147,7 @@ test('invitations, changed addresses, ended employment and deletion',async() => 
   assert.equal((await post(admin,{action:'staffDelete',staff:one.id})).status,200)
   assert.deepEqual((await post(admin,{action:'staffAll'})).value.employees,[])
   assert.equal((await get(admin,id)).status,404)
-  assert.ok(!JSON.stringify([staff.Employees,staff.Documents]).match(/ნინო|nino|contract\.pdf/))
+  assert.ok(!JSON.stringify([staff.Employees,staff.Documents]).match(/ნინო|nino|contract\.pdf|საცდელი/))
   assert.equal((await post(admin,card)).status,200)
 })
 
@@ -146,12 +169,12 @@ test('wrong cards and documents are refused',async() => {
 })
 
 async function team() {
-  const space = fixture(), {join,post,card} = space
+  const space = fixture(), {join,hire} = space
   const admin = join('owner@example.com',{role:'admin'}), nino = join('nino@example.com'), gio = join('gio@example.com')
-  nino.id = (await post(admin,card)).value.employee.id
-  gio.id = (await post(admin,{...card,name:'გიორგი ბერიძე',email:'gio@example.com'})).value.employee.id
+  nino.id = (await hire(admin,nino)).id
+  gio.id = (await hire(admin,gio,{name:'გიორგი ბერიძე'})).id
   const project = {name:'ოფისი',text:'აღწერა',address:'თბილისი',start:'2026-12-01',end:'2027-02-01',status:'active',stages:[{name:'მონტაჟი',until:'2027-01-10',done:false}],members:[nino.id,gio.id]}
-  const act = async (who, action, item, data) => post(who,{action,...item ? {id:item.id,updated:item.updated} : {},data})
+  const act = async (who, action, item, data) => space.post(who,{action,...item ? {id:item.id,updated:item.updated} : {},data})
   const made = async (...args) => {
     const result = await act(...args)
     assert.equal(result.status,200,JSON.stringify(result.value))
@@ -160,7 +183,7 @@ async function team() {
   }
   return {...space,admin,nino,gio,act,made,project,office:await made(admin,'staffProject',null,project),
     task:{staff:nino.id,title:'კაბელის გაყვანა',text:'მეორე სართული',start:'2026-12-29',due:'2027-01-05',pay:'150'},
-    see:async who => (await post(who,{action:who === admin ? 'staffAll' : 'staffMe'})).value}
+    see:async who => (await space.post(who,{action:who === admin ? 'staffAll' : 'staffMe'})).value}
 }
 
 test('a task goes from offer to approved pay, and only its own employee can answer',async() => {
@@ -268,4 +291,64 @@ test('chat messages reach only the people they were sent to',async() => {
   const own = (await see(admin)).employees.find(e => e.id === gio.id)
   await post(admin,{...card,name:own.name,email:own.email,staff:own.id,updated:own.updated,status:'ended'})
   assert.equal((await post(gio,{action:'staffChat',since:0})).status,403)
+})
+
+test('an employee registers with all details and waits for an administrator',async() => {
+  const {join,post,account,apply,form,mail,staff,advance,drive} = fixture()
+  const admin = join('owner@example.com',{role:'admin'}), nino = join('nino@example.com')
+  for (const name of Object.keys(form)) assert.equal((await apply(nino,{[name]:' '})).status,400,name)
+  assert.equal((await post(null,{action:'staffApply',data:form})).status,401)
+  assert.equal((await apply(admin)).value.error,'exists')
+  assert.equal((await apply(nino)).status,200)
+  assert.equal((await apply(nino,{name:'სხვა'})).status,200)
+  assert.equal(mail.filter(m => m.to === 'info@smartcon.ge').length,1)
+  assert.ok(!mail[0].body.match(/ნინო|საცდელი/))
+  let me = (await account(nino,{action:'current'})).value
+  assert.deepEqual([me.staff,me.application],[false,'pending'])
+  assert.equal((await post(nino,{action:'staffMe'})).status,403)
+  assert.equal(drive.size ? [...drive.values()].some(f => f.name === form.name) : false,false)
+  const waiting = async () => (await post(admin,{action:'staffAll'})).value.employees[0]
+  let one = await waiting()
+  assert.deepEqual([one.status,one.application],['pending',{...form,phone:'+995555112233'}])
+  // Nobody can be given work before the approval.
+  assert.deepEqual((await post(admin,{action:'staffAll'})).value.people,[])
+  for (const action of ['staffApprove','staffDecline']) {
+    assert.equal((await post(nino,{action,staff:one.id,updated:one.updated})).status,403)
+    assert.equal((await post(admin,{action,staff:one.id,updated:'old'})).value.error,'stale')
+  }
+  advance(1000)
+  assert.equal((await post(admin,{action:'staffDecline',staff:one.id,updated:one.updated})).value.employee.status,'declined')
+  assert.equal((await account(nino,{action:'current'})).value.application,'declined')
+  assert.ok(!JSON.stringify(staff.Employees).includes('საცდელი'))
+  advance(1000)
+  assert.equal((await apply(nino)).status,200)
+  one = await waiting()
+  const done = (await post(admin,{action:'staffApprove',staff:one.id,updated:one.updated})).value.employee
+  assert.deepEqual([done.status,done.contract,done.home,done.registered,done.application],['active','12/2026',form.home,true,null])
+  assert.equal(mail.at(-1).to,'nino@example.com')
+  me = (await account(nino,{action:'current'})).value
+  assert.deepEqual([me.staff,me.application],[true,''])
+  assert.equal((await post(nino,{action:'staffMe'})).value.employee.contract,'12/2026')
+  assert.equal((await apply(nino)).value.error,'exists')
+})
+
+test('employee pages answer only on their own address',async() => {
+  const {join,post,account} = fixture()
+  const admin = join('owner@example.com',{role:'admin'})
+  assert.equal((await post(admin,{action:'staffAll'},'smartcon.ge')).status,403)
+  assert.equal((await account(admin,{action:'staffCode',email:admin.email},'smartcon.ge')).status,403)
+  assert.equal((await account(admin,{action:'current'},'smartcon.ge')).status,200)
+  assert.equal((await post(admin,{action:'staffAll'})).status,200)
+})
+
+test('an administrator can look at an employee\'s pages, without the messages',async() => {
+  const {admin,nino,gio,post,made,office,task,staff} = await team()
+  await made(admin,'staffTask',null,{...task,project:office.id})
+  await post(nino,{action:'staffSay',to:gio.id,text:'პირადი'})
+  const own = (await post(nino,{action:'staffMe'})).value, view = (await post(admin,{action:'staffMe',staff:nino.id})).value
+  assert.deepEqual({...view,account:''},{...own,account:''})
+  assert.ok(!JSON.stringify(view).includes('პირადი'))
+  assert.equal(staff.History.at(-1)[2],'view')
+  // Nobody else can ask for another employee.
+  assert.equal((await post(gio,{action:'staffMe',staff:nino.id})).value.employee.id,gio.id)
 })

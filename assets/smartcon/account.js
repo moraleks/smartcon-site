@@ -1,7 +1,7 @@
 import {openChat, closeChat, dockChat} from './chat.js'
 import {pricesPage, forgetPrices} from './prices.js'
 import {knowledgePage, forgetKnowledge} from './knowledge.js'
-import {documentsPage, customerFilesPage, forgetDocuments} from './documents.js'
+import {api as staffApi, documentsPage, customerFilesPage, forgetDocuments} from './documents.js'
 import {forgetResults, setMember, takeReopened} from './results.js'
 import {workPage, workSections, forgetWork} from './work.js'
 import {coldroomHtml, startColdroom} from './coldroom-detail.js'
@@ -18,6 +18,8 @@ const services = [
   ['mzis-sadgurebi','solar-power','მზის ელექტროსადგურები','Solar power systems'],
   ['chkviani-shenobebi','smart-buildings','ჭკვიანი შენობები','Smart buildings']
 ]
+// The employees' address staff.smartcon.ge shows /work, every other address /account.
+const workSite = document.body.classList.contains('work-page')
 const $ = id => document.getElementById(id)
 const panel = $('panel')
 const accountEvents = typeof BroadcastChannel === 'function' ? new BroadcastChannel('smartcon-account') : null
@@ -86,7 +88,7 @@ async function request(action, payload, done, failed) {
   done(data)
 }
 function signedIn(user) {
-  if (['#signin','#register'].includes(location.hash)) history.replaceState(null,'',user.staff ? '#work' : '#chat')
+  if (['#signin','#register'].includes(location.hash)) history.replaceState(null,'',workSite ? '#work' : '#chat')
   home(user)
 }
 const icon = path => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`
@@ -121,24 +123,20 @@ const sections = [
   ['profile',t('ჩემი პროფილი','My profile')]
 ]
 const adminSections = [['prices',t('ფასები','Prices')],['knowledge',t('ცოდნის ბაზა','Knowledge base')],['files',t('კლიენტების დოკუმენტები','Customer documents')]]
-const workName = () => member.admin ? t('კომპანიის მართვა','Company') : t('ჩემი სამუშაო','My work')
-// The open work section, or nothing on the customer's pages. An employee starts at work.
+// The open work section. The profile page with the password is there too.
 function workHash() {
-  if (!(member.staff || member.admin)) return
-  if (member.admin && location.hash === '#staff') return 'people'
-  if (!/^#work(-|$)/.test(location.hash) && (member.admin || !['','#chat'].includes(location.hash))) return
   const all = workSections(member.admin).map(([id]) => id), id = location.hash.slice(6)
   return all.includes(id) ? id : all[0]
 }
-// Work and the customer's cabinet have different menus. The chat button is the same in both.
-function fillMenu(work) {
-  if ($('menu').dataset.work === String(work)) return
-  $('menu').dataset.work = work
-  $('menu').querySelectorAll('a').forEach(link => link.remove())
+function fillMenu() {
   const link = (id, label, name = id) => `<a href="#${id}">${icon(icons[name])}<span>${label}</span><b class="badge" hidden></b></a>`
-  if (work) $('ask').insertAdjacentHTML('beforebegin',workSections(member.admin).map(([id,label]) => link('work-'+id,label,id === 'chat' ? 'team' : id)).join(''))
-  else $('ask').insertAdjacentHTML('afterend',(member.staff || member.admin ? link('work',workName()) : '')
-    +[...sections,...member.admin ? adminSections : []].map(([id,label]) => link(id,label)).join(''))
+  const links = workSite ? workSections(member.admin).map(([id,label]) => link('work-'+id,label,id === 'chat' ? 'team' : id)).join('')
+    : [...sections,...member.admin ? adminSections : []].map(([id,label]) => link(id,label)).join('')
+  // The badges stay while the menu is the same.
+  if ($('menu').dataset.links === links) return
+  $('menu').dataset.links = links
+  $('menu').querySelectorAll('a').forEach(old => old.remove())
+  $('ask').insertAdjacentHTML(workSite ? 'beforebegin' : 'afterend',links)
 }
 function enterCabinet() {
   if (!$('menu')) {
@@ -146,10 +144,10 @@ function enterCabinet() {
     document.querySelector('main > section').insertAdjacentHTML('beforebegin',`<h1 id="greeting"></h1>
       <nav id="menu" aria-label="${t('კაბინეტის მენიუ','Account menu')}">
       <button id="ask" aria-expanded="false">${icon(icons.chat)}SmartAI</button></nav>`)
-    document.querySelector('header .account-link').insertAdjacentHTML('afterend',`<div id="account">
+    document.querySelector('header :is(.account-link,.site-link)').insertAdjacentHTML('afterend',`<div id="account">
       <button class="account-link" id="account-toggle" aria-controls="account-menu" aria-expanded="false" aria-label="${t('ჩემი ანგარიში','My account')}">${icon(icons.profile)}</button>
-      <div id="account-menu" hidden>${member.staff || member.admin ? `<a href="#work">${icon(icons.work)}${workName()}</a>
-      <a href="#overview">${icon(icons.overview)}${t('მომხმარებლის კაბინეტი','Customer account')}</a>` : ''}<a href="#profile">${icon(icons.profile)}${t('ჩემი პროფილი','My profile')}</a>
+      <div id="account-menu" hidden>${member.staff || member.admin ? workSite ? `<a href="https://smartcon.ge${en ? '/en' : ''}/account">${icon(icons.overview)}${t('მომხმარებლის კაბინეტი','Customer account')}</a>`
+      : `<a href="https://staff.smartcon.ge${en ? '/en' : ''}/work">${icon(icons.work)}${t('თანამშრომლის კაბინეტი','Employee account')}</a>` : ''}<a href="#profile">${icon(icons.profile)}${t('ჩემი პროფილი','My profile')}</a>
       <button id="logout">${icon(icons.logout)}${t('გასვლა','Sign out')}</button></div></div>`)
     $('account-toggle').onclick = () => accountMenu($('account-menu').hidden)
     $('account-menu').onclick = () => accountMenu(false)
@@ -185,17 +183,23 @@ function current(id) {
 }
 // A phone number is required after registration. An older backend returns no phone field.
 function home(user) {
+  if (workSite && !user.staff && !user.admin) return applicant(user)
+  if (workSite) {
+    member = user
+    if (['#signin','#register'].includes(location.hash)) history.replaceState(null,'','#work')
+    enterCabinet()
+    fillMenu()
+    if (location.hash === '#profile') return accountSettings(user)
+    const work = workHash()
+    workPage(render, request, message, start, user, work)
+    return current('work-'+work)
+  }
   member = user.phone === '' ? null : user
   if (!member) return phoneNumber(user)
   setMember(member.id)
   enterCabinet()
-  const work = workHash()
-  fillMenu(!!work)
-  if (work) {
-    workPage(render, request, message, start, user, work)
-    current('work-'+work)
-  }
-  else if (location.hash === '#coldroom') coldroomPage()
+  fillMenu()
+  if (location.hash === '#coldroom') coldroomPage()
   else if (location.hash === '#solar') solarPage()
   else if (location.hash === '#profile') profile(user)
   else if (location.hash === '#prices' && user.admin) {
@@ -216,6 +220,50 @@ function home(user) {
   }
   else overview(user)
   if (location.hash === '#chat') openChat($('ask'))
+}
+// Signed in on the employees' address without access: the registration form, or the answer to it.
+function applicant(user) {
+  member = null
+  const waiting = user.application === 'pending'
+  render(`<h2>${waiting ? t('რეგისტრაცია ელოდება დადასტურებას','Waiting for approval') : t('თანამშრომლის რეგისტრაცია','Employee registration')}</h2>
+    <p>${waiting ? t('თქვენი მონაცემები ადმინისტრატორს გადაეცა. დადასტურების შემდეგ კაბინეტი გაიხსნება და წერილს ელფოსტაზე მიიღებთ.','Your details were sent to an administrator. When they approve, your account opens and you get an email.')
+      : user.application === 'declined' ? t('ადმინისტრატორმა რეგისტრაცია არ დაადასტურა. შეამოწმეთ მონაცემები და გაგზავნეთ თავიდან.','An administrator did not approve the registration. Check your details and send them again.')
+      : t('ანგარიში უკვე გაქვთ. შეავსეთ მონაცემები და გაუგზავნეთ ადმინისტრატორს დასადასტურებლად.','You already have an account. Fill in your details and send them to an administrator for approval.')}</p>
+    ${waiting ? `<button class="btn" id="again">${t('სტატუსის შემოწმება','Check again')}</button>` : `<form>${staffFields}<button class="btn">${t('გაგზავნა დასადასტურებლად','Send for approval')}</button></form>`}
+    <p class="chat-note">${t('შესული ხართ მისამართით','Signed in as')} <b id="address"></b></p>
+    <button class="text-button" id="leave">${t('ანგარიშიდან გასვლა','Sign out')}</button>`)
+  $('address').textContent = user.email
+  $('leave').onclick = () => request('logout', {}, () => login())
+  if (waiting) $('again').onclick = start
+  else panel.querySelector('form').onsubmit = event => {
+    event.preventDefault()
+    apply(user,staffData())
+  }
+}
+const staffFields = `<label>${t('სახელი და გვარი *','Full name *')}<input id="staff-name" maxlength="80" autocomplete="name" required></label>
+  <label>${t('მობილური *','Mobile *')}<input id="staff-phone" type="tel" maxlength="24" placeholder="5XX XX XX XX" autocomplete="tel" required></label>
+  <label>${t('ხელშეკრულების ნომერი *','Contract number *')}<input id="staff-contract" maxlength="40" autocomplete="off" required></label>
+  <label>${t('საცხოვრებელი მისამართი *','Home address *')}<input id="staff-home" maxlength="200" autocomplete="street-address" required></label>
+  <p class="chat-note">${t('ამ მონაცემებს მხოლოდ კომპანიის ადმინისტრატორი ნახავს. ისინი საჭიროა იმის დასადასტურებლად, რომ კომპანიაში მუშაობთ.','Only the company\'s administrators see these details. They are needed to confirm that you work here.')}</p>`
+const staffData = () => Object.fromEntries(['name','phone','contract','home'].map(id => [id,$('staff-'+id).value]))
+async function apply(user, data) {
+  message(t('დაელოდეთ…', 'Please wait…'))
+  let error
+  try {
+    await staffApi({action:'staffApply',account:user.id,data})
+  } catch (failure) { error = failure.message }
+  if (!error) return applicant({...user,application:'pending'})
+  if (error === 'exists' || error === 'session') return start() // approved or signed out meanwhile
+  applicant(user)
+  for (const id in data) if ($('staff-'+id)) $('staff-'+id).value = data[id]
+  message(errors[error] || errors.unavailable,true)
+}
+function accountSettings(user) {
+  render(`<h2>${t('ანგარიშის პარამეტრები','Account settings')}</h2><div class="ready"><p id="address"></p>
+    <span class="verified">✓ ${t('ელფოსტა დადასტურებულია','Email verified')}</span>
+    <div class="ready-actions"><button class="btn soft" id="edit-password">${t('პაროლის შეცვლა','Change password')}</button></div></div>`)
+  $('address').textContent = user.email
+  $('edit-password').onclick = () => recovery(user.email,user)
 }
 function overview(user) {
   const chosen = services.filter(([id]) => user.services.includes(id))
@@ -277,6 +325,7 @@ function weak(password) {
   message(t('გამოიყენეთ მინიმუმ 6 სიმბოლო.','Use at least 6 characters.'),true)
   return true
 }
+let entered = null // the employee's details, sent when the emailed code is confirmed
 function login(email = '', register = false) {
   member = null
   render(`<h2>${register ? t('რეგისტრაცია','Create account') : t('შესვლა','Sign in')}</h2>
@@ -285,13 +334,14 @@ function login(email = '', register = false) {
       <button aria-pressed="${register}" id="to-register">${t('რეგისტრაცია','Register')}</button>
     </div>
     ${['#coldroom','#solar'].includes(location.hash) ? `<p>${t('დეტალური კალკულატორი ხელმისაწვდომია რეგისტრაციის შემდეგ.','Register to use the detailed calculator.')}</p>` : ''}
-    ${register ? `<p>${t('მიუთითეთ ელფოსტა და პაროლი. ანგარიში ელფოსტაზე მიღებული კოდით გააქტიურდება.', 'Enter your email and a password. A code sent to your email activates the account.')}</p>` : ''}
-    <form>${emailField}${passwordField(register ? newPassword : t('პაროლი','Password'), register)}
+    ${register ? workSite ? `<p>${t('შეავსეთ ყველა ველი. ელფოსტას კოდით დაადასტურებთ, შემდეგ კი რეგისტრაციას ადმინისტრატორი დაადასტურებს.','Fill in every field. You confirm your email with a code, then an administrator approves the registration.')}</p>` : `<p>${t('მიუთითეთ ელფოსტა და პაროლი. ანგარიში ელფოსტაზე მიღებული კოდით გააქტიურდება.', 'Enter your email and a password. A code sent to your email activates the account.')}</p>` : ''}
+    <form>${emailField}${register && workSite ? staffFields : ''}${passwordField(register ? newPassword : t('პაროლი','Password'), register)}
     <button class="btn">${register ? t('რეგისტრაცია','Register') : t('შესვლა','Sign in')}</button></form>
     ${register ? '' : `<button class="text-button" id="forgot">${t('დაგავიწყდათ პაროლი?','Forgot password?')}</button>`}
-    <a class="chat-entry" href="#chat">${t('ჰკითხეთ SmartAI-ს სტუმრად','Ask SmartAI as a guest')} →</a>
-    <p class="chat-note">${t('შესვლისას ამ ბრაუზერში ბოლო 24 საათის სტუმრის მიმოწერა თქვენს კაბინეტში შეინახება.', 'Signing in saves guest chats from the last 24 hours in this browser to your account.')}</p>`)
+    ${workSite ? '' : `<a class="chat-entry" href="#chat">${t('ჰკითხეთ SmartAI-ს სტუმრად','Ask SmartAI as a guest')} →</a>
+    <p class="chat-note">${t('შესვლისას ამ ბრაუზერში ბოლო 24 საათის სტუმრის მიმოწერა თქვენს კაბინეტში შეინახება.', 'Signing in saves guest chats from the last 24 hours in this browser to your account.')}</p>`}`)
   $('email').value = email
+  if (register && entered) for (const id in entered) $('staff-'+id).value = entered[id]
   $('to-login').onclick = () => login($('email').value)
   $('to-register').onclick = () => login($('email').value,true)
   if (!register) $('forgot').onclick = () => recovery($('email').value)
@@ -299,7 +349,11 @@ function login(email = '', register = false) {
     event.preventDefault()
     const address = $('email').value.trim(), password = $('password').value
     if (!register) request('passwordLogin',{email:address,password},signedIn)
-    else if (!weak(password)) send(address,{password})
+    else {
+      if (weak(password)) return
+      entered = workSite ? staffData() : null
+      send(address,{password})
+    }
   }
 }
 function recovery(email,user) {
@@ -309,7 +363,7 @@ function recovery(email,user) {
     <button id="back" class="text-button">← ${t('უკან','Back')}</button>`)
   $('email').value = email
   $('email').readOnly = !!user
-  $('back').onclick = () => user ? profile(user) : login($('email').value)
+  $('back').onclick = () => user ? home(user) : login($('email').value)
   panel.querySelector('form').onsubmit = event => {
     event.preventDefault()
     send($('email').value.trim(),{user})
@@ -334,7 +388,7 @@ function send(email,{password,user} = {}) {
     }
     countdown()
     timer = setInterval(countdown, 1000)
-    $('change').onclick = () => user ? profile(user) : password ? login(email,true) : recovery(email)
+    $('change').onclick = () => user ? home(user) : password ? login(email,true) : recovery(email)
     $('resend').onclick = () => send(email,{password,user})
   })
 }
@@ -346,7 +400,11 @@ function activate(email,password) {
   $('address').textContent = email
   panel.querySelector('form').onsubmit = event => {
     event.preventDefault()
-    request('register',{email,password,code:$('otp').value},signedIn)
+    request('register',{email,password,code:$('otp').value}, user => {
+      if (!workSite || user.staff || user.admin || user.application) return signedIn(user)
+      member = null
+      apply(user,entered)
+    })
   }
 }
 function resetPassword(email) {

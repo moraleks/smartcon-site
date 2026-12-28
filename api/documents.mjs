@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'node:crypto'
-import { workspace, errors, origins, cookie } from './account.mjs'
-import { employee, kinds, date, changes } from '../lib/staff.mjs'
+import { workspace, errors, origins, cookie, staffHost } from './account.mjs'
+import { employee, application, kinds, date, changes } from '../lib/staff.mjs'
 
 // Vercel accepts request bodies up to 4.5 MB, and Drive wants pieces in multiples of 256 KB.
 export const CHUNK = 4 * 1024 * 1024
@@ -63,7 +63,7 @@ export function handler(call, key, send = fetch) {
         const query = new URL(req.url,'https://smartcon.ge').searchParams
         // An employee's document has its own storage and permissions.
         const staff = query.get('staff'), file = staff || query.get('id')
-        if (!uuid.test(file)) return fail('invalid')
+        if (!uuid.test(file) || (staff && !staffHost(req.headers.host))) return fail('invalid')
         let from = 0, size
         do {
           const part = await ask(staff ? 'staffRead' : 'docRead',{file,from})
@@ -114,9 +114,10 @@ export function handler(call, key, send = fetch) {
       const body = req.body
       if (!/^application\/json(?:;|$)/i.test(type) || !body || typeof body !== 'object' || JSON.stringify(body).length > (String(body.action).startsWith('staff') ? 16000 : 4096)) return fail('invalid')
       const {action,account,project,file,staff} = body
+      if (String(action).startsWith('staff') && !staffHost(req.headers.host)) return reply(403,{error:'invalid'})
       const lists = {list:'docList',all:'docAll',staffMe:'staffMe',staffAll:'staffAll'}
       if (Object.hasOwn(lists,action)) {
-        const result = await ask(lists[action])
+        const result = await ask(lists[action],action === 'staffMe' && uuid.test(staff) ? {staff} : {})
         if (result.error) return fail(result.error)
         if (result.ok !== true) throw Error()
         const {ok,...data} = result
@@ -166,6 +167,11 @@ export function handler(call, key, send = fetch) {
         if (staff && typeof body.updated !== 'string') return fail('invalid')
         return await answer('staffSave',{...card,staff,updated:body.updated})
       }
+      if (action === 'staffApply') {
+        const data = application(body.data,label)
+        return typeof data === 'string' ? fail(data) : await answer(action,{data})
+      }
+      if (['staffApprove','staffDecline'].includes(action) && staff && typeof body.updated === 'string') return await answer(action,{staff,updated:body.updated})
       if (['staffInvite','staffDelete'].includes(action) && staff) return await answer(action,{staff})
       if (action === 'staffDrop' && uuid.test(file)) return await answer(action,{file})
       if (action === 'deleteProject' && project) return await run('docDeleteProject',{project})

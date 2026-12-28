@@ -113,15 +113,9 @@ function work_(q, now, {admin,own,name,stamp,book,people,note}) {
     if (same) return {ok:true,item:old.item}
     const result = save({...data,status:'new',comment:'',report:'',hours:'',reported:''})
     const person = active(data.staff)
-    if (MailApp.getRemainingDailyQuota() > 50) {
-      try {
-        MailApp.sendEmail({to:person.email,subject:old ? 'დავალება შეიცვალა' : 'ახალი დავალება',name:'Smartcon',body:
-          'გამარჯობა, ' + person.name + ',\n\n' + (old ? 'თქვენი დავალება შეიცვალა.' : 'ახალი დავალება გაქვთ.') +
-          '\n\nდეტალების სანახავად და პასუხის გასაცემად გახსენით:\nhttps://smartcon.ge/account#work-tasks'})
-      } catch {
-        // The task is saved and visible in the cabinet.
-      }
-    }
+    staffMail_(person.email,old ? 'დავალება შეიცვალა' : 'ახალი დავალება',
+      'გამარჯობა, ' + person.name + ',\n\n' + (old ? 'თქვენი დავალება შეიცვალა.' : 'ახალი დავალება გაქვთ.') +
+      '\n\nდეტალების სანახავად და პასუხის გასაცემად გახსენით:\n' + STAFF_SITE + '#work-tasks')
     return result
   }
   if (q.action === 'staffTaskReview') {

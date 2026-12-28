@@ -49,7 +49,9 @@ export const cookie = '__Host-smartcon'
 const guestAnswers = 5 // answers before a visitor has to register
 const sessionAge = 400*86400 // the longest browsers allow; renewed on each authenticated request
 export const errors = { invalid:400, code:400, phone:400, credentials:401, reverify:403, session:401, limit:429, budget:429, admin:403, confirm:403, stale:409, missing:404, exists:409, size:413, type:415, full:409, busy:409, unavailable:503 }
-export const origins = ['https://smartcon.ge', 'https://www.smartcon.ge']
+export const origins = ['https://smartcon.ge', 'https://www.smartcon.ge', 'https://staff.smartcon.ge']
+// Employees have their own address. Its sessions are separate, because the cookies belong to one host.
+export const staffHost = host => host === 'staff.smartcon.ge' || (!!process.env.VERCEL_URL && host === process.env.VERCEL_URL)
 // Let a protected, staged production build test its own same-origin requests.
 if (process.env.VERCEL_URL && process.env.VERCEL_ENV === 'production') {
   origins.push('https://' + process.env.VERCEL_URL)
@@ -187,6 +189,7 @@ export function handler(call, key, model = consult) {
         if (email.length > 254 || !/^[a-z0-9_][a-z0-9._%+-]{0,63}@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(email) || email.includes('..')) return invalid()
         data.email = email
         if (action.startsWith('staff')) {
+          if (!staffHost(req.headers.host)) return reply(403,{error:'invalid'})
           if (!token) return reply(401,{error:'session'})
           data.session = digest('session:'+token)
         }
@@ -248,7 +251,7 @@ export function handler(call, key, model = consult) {
       else res.setHeader('Set-Cookie', sessionCookie(token))
       return reply(200,{id, email, name:display, services:current(saved),
         phone:result.phone,phoneVerified:!!result.phoneVerified,
-        admin:result.admin === true,staff:result.staff === true,hasPassword:!!result.hasPassword,canCreatePassword:!!result.canCreatePassword})
+        admin:result.admin === true,staff:result.staff === true,application:result.application || '',hasPassword:!!result.hasPassword,canCreatePassword:!!result.canCreatePassword})
     } catch {
       return reply(503,{error:'unavailable'})
     }

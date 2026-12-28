@@ -233,7 +233,7 @@ function process_(q, now) {
   }
   return {ok:true, id:values[5], email:values[0], name:values[1], services:values[2] ? values[2].split(', ') : [],
     phone:values[8],phoneVerified:!!values[9],
-    admin:values[10] === 'admin',staff:isStaff_(values[0]),hasPassword:!!values[7],canCreatePassword:!values[7] && sessions.some(s=>s.hash === q.session && s.setupUntil > now)}
+    admin:values[10] === 'admin',staff:isStaff_(values[0]),application:application_(values[0]),hasPassword:!!values[7],canCreatePassword:!values[7] && sessions.some(s=>s.hash === q.session && s.setupUntil > now)}
 }
 
 // Each save adds a row to the Prices tab. The last row is the current list and older rows are its history.

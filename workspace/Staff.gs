@@ -1,11 +1,15 @@
 // Employees: their cards and documents. Another file of the same Apps Script project, after Code.gs and Files.gs.
 // Everything sits in one private Drive folder: a spreadsheet of its own, so that access to the customer
 // spreadsheet shows no employee data, and one folder per employee. Nothing is shared.
-// An account belongs to an employee when its verified email is on an active card.
-const STAFF_COLUMNS = ['ID','Email','Name','Phone','Position','Start date','Status','Drive folder','Created (UTC)','Updated (UTC)','Invited (UTC)']
+// Employees register themselves on staff.smartcon.ge. An account sees the pages when an administrator has
+// approved its registration and the card with its verified email is active.
+const STAFF_COLUMNS = ['ID','Email','Name','Phone','Position','Start date','Status','Drive folder','Created (UTC)','Updated (UTC)','Invited (UTC)',
+  'Contract number','Home address','Registration waiting for approval (JSON)','Approved (UTC)']
 const PAPER_COLUMNS = ['ID','Employee','Kind','Valid until','Name','Type','Size','Uploaded (UTC)','Status','Drive file','Task']
 const HISTORY_COLUMNS = ['Time (UTC)','Account','Action','Employee','Details']
 const STAFF_COUNT = 300
+const STAFF_WAITING = 50 // registrations waiting at once
+const STAFF_SITE = 'https://staff.smartcon.ge/work'
 const PAPER_COUNT = 200 // documents per employee
 const PAPER_LIMIT = 1024 * MB // per employee
 const COMPANY = 'company' // documents for everyone
@@ -25,6 +29,45 @@ function staffBook_() {
 // Looked up on every sign-in, so it is kept in script properties and not read from the spreadsheet.
 const staffKey_ = email => 'staff-' + hash_(email)
 const isStaff_ = email => !!PropertiesService.getScriptProperties().getProperty(staffKey_(email))
+// The answer to a registration: pending, declined or nothing.
+const waitKey_ = email => 'staff-wait-' + hash_(email)
+const application_ = email => PropertiesService.getScriptProperties().getProperty(waitKey_(email)) || ''
+
+// Leaves part of the daily mail quota for sign-in codes. What it reports is visible on the pages too.
+function staffMail_(to, subject, body) {
+  if (MailApp.getRemainingDailyQuota() <= 50) return
+  try {
+    MailApp.sendEmail({to,subject,name:'Smartcon',body})
+  } catch {
+    // The change itself is saved.
+  }
+}
+
+// Any signed-in account may ask to be registered as an employee. It gives no access until an administrator approves.
+function staffApply_(q, now, email) {
+  const stamp = new Date(now).toISOString()
+  const book = staffBook_()
+  const cards = table_('Employees',STAFF_COLUMNS,book)
+  const listed = cards.rows.filter(({values:s}) => s[6] !== 'deleted')
+  const old = listed.find(({values:s}) => s[1] === email)
+  const s = old ? old.values : [Utilities.getUuid(),email,q.data.name,'','','','pending','',stamp,'','','','','','']
+  if (s[13]) return {ok:true,application:'pending'}
+  if (listed.filter(({values}) => values[13]).length >= STAFF_WAITING || (!old && listed.length >= STAFF_COUNT)) return {error:'limit'}
+  if (s[6] === 'declined') {
+    s[2] = q.data.name
+    s[6] = 'pending'
+  }
+  // Kept apart from the card, so that what an administrator has entered stays as it is until the approval.
+  s[13] = JSON.stringify(q.data)
+  s[9] = stamp
+  cards.write(old ? old.row : cards.next,s)
+  PropertiesService.getScriptProperties().setProperty(waitKey_(email),'pending')
+  const history = table_('History',HISTORY_COLUMNS,book)
+  history.write(history.next,[stamp,email,'register',s[0],''])
+  staffMail_(OWNER,'თანამშრომლის რეგისტრაცია ელოდება დადასტურებას',
+    'თანამშრომლის კაბინეტში ახალი რეგისტრაციაა. სანახავად და დასადასტურებლად გახსენით:\n' + STAFF_SITE + '#work-people')
+  return {ok:true,application:'pending'}
+}
 
 // Runs under the script lock, after process_ has confirmed the session. values is the row of the Accounts tab.
 // trusted: this device has entered an emailed code. trust() remembers that for the session.
@@ -33,6 +76,10 @@ function staff_(q, now, values, trusted, trust) {
   const admin = values[10] === 'admin'
   const store = PropertiesService.getScriptProperties()
   const own = store.getProperty(staffKey_(email))
+  if (q.action === 'staffApply') {
+    if (q.account !== account) return {error:'session'}
+    return admin || own ? {error:'exists'} : staffApply_(q,now,email)
+  }
   if (!admin && !own) return {error:'admin'}
   if (q.action === 'staffCode' || q.action === 'staffVerify') {
     if (q.email !== email) return {error:'session'}
@@ -58,17 +105,24 @@ function staff_(q, now, values, trusted, trust) {
     const history = table_('History',HISTORY_COLUMNS,book)
     history.write(history.next,[stamp,email,action,staff,details])
   }
-  const card = s => ({id:s[0],email:s[1],name:s[2],phone:s[3],position:s[4],started:s[5],status:s[6],updated:s[9],
+  const card = s => ({id:s[0],email:s[1],name:s[2],phone:readPhone_(s[3]),position:s[4],started:s[5],status:s[6],updated:s[9],
+    contract:s[11],home:s[12],
     documents:ready.filter(({values:p}) => p[1] === s[0]).map(({values:p}) => paper(p))})
 
+  // What administrators see besides: the registration that waits for an answer.
+  const full = s => ({...card(s),invited:s[10],registered:!!s[14],application:s[13] ? JSON.parse(s[13]) : null})
+
   const listed = cards.rows.filter(({values:s}) => s[6] !== 'deleted')
-  const people = listed.map(({values:s}) => ({id:s[0],email:s[1],name:s[2],position:s[4],status:s[6]}))
+  const people = listed.filter(({values:s}) => ['active','ended'].includes(s[6])).map(({values:s}) => ({id:s[0],email:s[1],name:s[2],position:s[4],status:s[6]}))
   const company = () => ready.filter(({values:p}) => p[1] === COMPANY).map(({values:p}) => paper(p))
   if (q.action === 'staffMe') {
-    const found = listed.find(({values:s}) => s[0] === own && s[6] === 'active')
+    // An administrator may look at the pages of any employee. Messages between employees are not part of them.
+    const view = admin && q.staff
+    const found = listed.find(({values:s}) => view ? s[0] === view && ['active','ended'].includes(s[6]) : s[0] === own && s[6] === 'active')
     if (!found) return {error:'missing'}
+    if (view) note('view',view)
     // Colleagues are listed for the chat, without their contact details.
-    return {ok:true,account,employee:card(found.values),company:company(),...workLists_(book,own),
+    return {ok:true,account,employee:card(found.values),company:company(),...workLists_(book,found.values[0]),
       people:people.map(({id,name,position,status}) => ({id,name,position,status}))}
   }
   if (q.action === 'staffRead') {
@@ -82,10 +136,8 @@ function staff_(q, now, values, trusted, trust) {
 
   if (q.action === 'staffAll') {
     if (!admin) return {error:'admin'}
-    const sheet = SpreadsheetApp.openById(BOOK).getSheetByName('Accounts')
-    const registered = new Set(sheet.getRange(2,1,sheet.getLastRow() - 1,1).getValues().map(([address]) => address))
     return {ok:true,account,company:company(),...workLists_(book,''),people,
-      employees:listed.map(({values:s}) => ({...card(s),invited:s[10],registered:registered.has(s[1])}))}
+      employees:listed.map(({values:s}) => full(s))}
   }
   // Everything below changes something, so the page must belong to the signed-in account.
   if (q.account !== account) return {error:'session'}
@@ -97,21 +149,52 @@ function staff_(q, now, values, trusted, trust) {
     const old = listed.find(({values:s}) => s[0] === q.staff)
     // Another window may have changed the card since this page loaded it.
     if (q.staff && (!old || old.values[9] !== q.updated)) return {error:'stale'}
+    if (old && ['pending','declined'].includes(old.values[6])) return {error:'invalid'}
     if (!q.address || !q.name || !['active','ended'].includes(q.status)) return {error:'invalid'}
     if (listed.some(({values:s}) => s[1] === q.address && s[0] !== q.staff)) return {error:'exists'}
     if (!old && listed.length >= STAFF_COUNT) return {error:'full'}
-    const before = old ? old.values.slice() : [Utilities.getUuid(),'','','','','','','',stamp,'','']
+    const before = old ? old.values.slice() : [Utilities.getUuid(),'','','','','','','',stamp,'','','','','','']
     const next = before.slice()
     next.splice(1,6,q.address,q.name,q.phone,q.position,q.started,q.status)
     next[9] = stamp
-    if (before[1] !== q.address) next[10] = ''
+    next.splice(11,2,q.contract,q.home)
+    // A new address may belong to somebody else, so it has to be registered and approved again.
+    if (before[1] !== q.address) next[10] = next[13] = next[14] = ''
     if (!old) next[7] = staffFolder_(next)
     else if (before[2] !== q.name) Drive.Files.update({name:q.name},next[7])
     cards.write(old ? old.row : cards.next,next)
     if (before[1]) store.deleteProperty(staffKey_(before[1]))
-    if (q.status === 'active') store.setProperty(staffKey_(q.address),next[0])
-    note(old ? 'change' : 'add',next[0],STAFF_COLUMNS.slice(1,7).filter((_,i) => before[i + 1] !== next[i + 1]).join(', '))
-    return {ok:true,employee:{...card(next),invited:next[10]}}
+    if (before[1] && before[1] !== q.address) store.deleteProperty(waitKey_(before[1]))
+    if (q.status === 'active' && next[14]) store.setProperty(staffKey_(q.address),next[0])
+    note(old ? 'change' : 'add',next[0],STAFF_COLUMNS.filter((_,i) => (i > 0 && i < 7 || i === 11 || i === 12) && before[i] !== next[i]).join(', '))
+    return {ok:true,employee:full(next)}
+  }
+
+  if (q.action === 'staffApprove' || q.action === 'staffDecline') {
+    if (!admin) return {error:'admin'}
+    const found = listed.find(({values:s}) => s[0] === q.staff)
+    if (!found || !found.values[13] || found.values[9] !== q.updated) return {error:'stale'}
+    const s = found.values, sent = JSON.parse(s[13]), approve = q.action === 'staffApprove'
+    s[13] = ''
+    s[9] = stamp
+    if (approve) {
+      if (s[6] === 'pending') s[2] = sent.name
+      s[3] = sent.phone
+      s.splice(11,2,sent.contract,sent.home)
+      s[6] = 'active'
+      s[14] = stamp
+      if (!s[7]) s[7] = staffFolder_(s)
+    } else if (s[6] === 'pending') s[6] = 'declined'
+    cards.write(found.row,s)
+    if (approve) {
+      store.setProperty(staffKey_(s[1]),s[0])
+      store.deleteProperty(waitKey_(s[1]))
+    } else store.setProperty(waitKey_(s[1]),'declined')
+    note(approve ? 'approve' : 'decline',s[0])
+    staffMail_(s[1],approve ? 'რეგისტრაცია დადასტურებულია' : 'რეგისტრაცია არ დადასტურდა','გამარჯობა, ' + s[2] + ',\n\n' + (approve
+      ? 'თქვენი რეგისტრაცია დადასტურდა. კაბინეტში შესასვლელად გახსენით:\n' + STAFF_SITE
+      : 'თქვენი რეგისტრაცია Smartcon-ის თანამშრომლის კაბინეტში არ დადასტურდა. თუ ეს შეცდომაა, დაუკავშირდით ადმინისტრაციას.'))
+    return {ok:true,employee:full(s)}
   }
 
   if (q.action === 'staffFinish' || q.action === 'staffDrop') {
@@ -155,13 +238,13 @@ function staff_(q, now, values, trusted, trust) {
   if (!chosen) return {error:'missing'}
   const s = chosen.values
   if (q.action === 'staffInvite') {
-    if (s[6] !== 'active') return {error:'invalid'}
+    if (s[6] !== 'active' || s[14] || s[13]) return {error:'invalid'}
     // Leave part of the daily mail quota for sign-in codes.
     if (Date.parse(s[10]) > now - 10 * 60000 || MailApp.getRemainingDailyQuota() <= 50) return {error:'limit'}
     MailApp.sendEmail({to:s[1],subject:'მოწვევა Smartcon-ის თანამშრომლის კაბინეტში',name:'Smartcon',body:
-      'გამარჯობა, ' + s[2] + ',\n\nSmartcon-მა თანამშრომლის კაბინეტი გაგიხსნათ. იქ თქვენს ბარათსა და სამუშაო დოკუმენტებს ნახავთ.\n\n' +
-      '1. გახსენით https://smartcon.ge/account#register\n2. დარეგისტრირდით ამ ელფოსტით: ' + s[1] +
-      '\n3. მენიუში აირჩიეთ „ჩემი სამუშაო“\n\nთუ ამ ელფოსტით ანგარიში უკვე გაქვთ, უბრალოდ შედით.\n' +
+      'გამარჯობა, ' + s[2] + ',\n\nSmartcon-მა თანამშრომლის კაბინეტი გაგიხსნათ. იქ თქვენს დავალებებს, დოკუმენტებსა და ანაზღაურებას ნახავთ.\n\n' +
+      '1. გახსენით ' + STAFF_SITE + '#register\n2. დარეგისტრირდით ამ ელფოსტით: ' + s[1] +
+      '\n3. დაელოდეთ ადმინისტრატორის დადასტურებას. პასუხს ელფოსტაზე მიიღებთ.\n\n' +
       'თუ მოწვევას არ ელოდით, უგულებელყავით ეს წერილი.'})
     s[10] = stamp
     cards.write(chosen.row,s)
@@ -169,20 +252,21 @@ function staff_(q, now, values, trusted, trust) {
     return {ok:true,invited:stamp}
   }
   if (q.action === 'staffDelete') {
-    // Only after the employment has ended. The folder stays in the Drive trash for 30 days.
-    if (s[6] !== 'ended') return {error:'invalid'}
-    trash_(s[7])
+    // Only after the employment has ended or the registration was declined. The folder stays in the Drive trash for 30 days.
+    if (!['ended','declined'].includes(s[6])) return {error:'invalid'}
+    if (s[7]) trash_(s[7])
     papers.rows.filter(({values:p}) => p[1] === s[0] && p[8] !== 'deleted').forEach(p => {
       p.values[4] = ''
       p.values[8] = 'deleted'
       papers.write(p.row,p.values)
     })
-    cards.write(chosen.row,[s[0],'','','','','','deleted','',s[8],stamp,''])
+    cards.write(chosen.row,[s[0],'','','','','','deleted','',s[8],stamp,'','','','',''])
+    for (const key of [staffKey_(s[1]),waitKey_(s[1])]) store.deleteProperty(key)
     store.deleteProperty('drive-staff-' + s[0])
     note('delete',s[0])
     return {ok:true}
   }
-  if (q.action !== 'staffStart') return {error:'invalid'}
+  if (q.action !== 'staffStart' || !s[7]) return {error:'invalid'}
 
   if (!(Number.isSafeInteger(q.size) && q.size > 0)) return {error:'invalid'}
   if (q.size > FILE_LIMIT) return {error:'size'}

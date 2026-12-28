@@ -343,3 +343,18 @@ body:has(.team-chat) #fab{display:none}
  .stage [type=date]{grid-column:2}
  .papers [data-pay]{flex-wrap:wrap}
 }
+
+/* The employees' own address */
+.site-link{margin-left:auto;color:var(--blue);font-size:14px;font-weight:600}
+.work-page .language{margin-left:18px}
+.work-page main section form{gap:14px}
+.viewing{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 18px;margin-bottom:18px;padding:14px 18px;border-radius:14px;background:#fff0e0}
+.viewing p{color:#6b3500}
+.viewing small{display:block;font-size:13px}
+.viewing .btn{width:auto;min-height:44px}
+.application{margin-bottom:20px;padding:4px 18px 18px;border-radius:14px;background:var(--pale)}
+.application .note-actions{margin-top:18px}
+.application dd small{display:block}
+@media(max-width:480px){.site-link{font-size:13px}.work-page .language{margin-left:10px}}
+.work-page h1{font-size:clamp(28px,2.8vw,40px)}
+#again{margin-top:22px}

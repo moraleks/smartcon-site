@@ -9,12 +9,15 @@ const titles = {
   tasks:t('დავალებები','Tasks'), calendar:t('კალენდარი','Calendar'), materials:t('მასალები','Materials'),
   pay:t('ფინანსები','Finances'), profile:t('პირადი პროფილი','My profile'), chat:t('შიდა ჩატი','Team chat')
 }
-export const workSections = admin => (admin ? ['people','docs','projects','tasks','calendar','materials','pay','chat']
-  : ['docs','projects','tasks','calendar','materials','pay','profile','chat']).map(id => [id,!admin && id === 'projects' ? t('ჩემი პროექტები','My projects') : titles[id]])
+export const workSections = role => (role && !viewed ? ['people','docs','projects','tasks','calendar','materials','pay','chat']
+  : ['docs','projects','tasks','calendar','materials','pay','profile','chat']).filter(id => !viewed || id !== 'chat').map(id => [id,(!role || viewed) && id === 'projects' ? t('ჩემი პროექტები','My projects') : titles[id]])
 
+// An administrator may look at an employee's pages. Then everything is read-only and the chat is left out.
+let viewed = null
 let data = null, loaded = 0, dirty = false, messages = [], since = 0, channel = 'all', month = '', generation = 0
 export function forgetWork() {
   generation++
+  viewed = null
   data = null
   loaded = 0
   dirty = false
@@ -54,11 +57,19 @@ export function workPage(render, request, show, signedOut, user, section) {
     show(text,error)
     if (text && !error) shown = setTimeout(() => { if (root.isConnected && document.getElementById('status').textContent === text) show() },6000)
   }
-  const admin = user.admin, mine = generation
+  const admin = user.admin && !viewed, mine = generation
   const ctx = {user,message,signedOut}
   ctx.change = connect(ctx)
-  render(`<h2>${workSections(admin).find(([id]) => id === section)[1]}</h2><div id="staff"></div>`)
+  render(`<h2>${workSections(user.admin).find(([id]) => id === section)[1]}</h2>${viewed ? `<div class="viewing"><p>${t('ათვალიერებთ თანამშრომლის გვერდს','You are looking at the pages of')}: <b>${escape(viewed.name)}</b><small>${t('მხოლოდ ნახვა. პირადი მიმოწერა აქ არ ჩანს.','View only. Private messages are not shown.')}</small></p><button class="btn" id="view-end">${t('დასრულება','Close')}</button></div>` : ''}<div id="staff"></div>`)
   const root = document.getElementById('staff')
+  const open = (person, hash) => {
+    viewed = person
+    data = null
+    loaded = 0
+    location.hash = hash
+  }
+  ctx.view = person => open(person,'#work-docs')
+  if (viewed) document.getElementById('view-end').onclick = () => open(null,'#work-people')
   const live = () => mine === generation && root.isConnected
   root.addEventListener('input',event => {
     if (event.target.type !== 'file') dirty = true
@@ -75,6 +86,8 @@ export function workPage(render, request, show, signedOut, user, section) {
     root.innerHTML = ''
     root.onclick = root.onsubmit = null
     ;({people:() => peoplePage(root,ctx),docs,projects,tasks,calendar,materials,pay,profile,chat})[section]()
+    // What an employee would send is not for the administrator to send.
+    if (viewed) for (const part of root.querySelectorAll('form, .editor, [data-got], .ready-actions, .hint')) part.remove()
     badges()
   }
   function badges() {
@@ -86,6 +99,7 @@ export function workPage(render, request, show, signedOut, user, section) {
     }
     const count = (list, ...wanted) => data[list].filter(item => wanted.includes(item.status)).length
     set('tasks',admin ? count('tasks','reported') : count('tasks','new','returned'))
+    if (admin) set('people',data.employees.filter(e => e.application).length)
     set('materials',admin ? count('materials','requested') : count('materials','approved'))
     set('chat',messages.filter(unread).length)
   }
@@ -112,7 +126,7 @@ export function workPage(render, request, show, signedOut, user, section) {
   }
 
   function load() {
-    api({action:admin ? 'staffAll' : 'staffMe'}).then(async fresh => {
+    api({action:admin ? 'staffAll' : 'staffMe',...viewed ? {staff:viewed.id} : {}}).then(async fresh => {
       if (mine !== generation) return
       const first = !data
       // What is open on the page keeps working with the lists it was drawn from.
@@ -124,7 +138,7 @@ export function workPage(render, request, show, signedOut, user, section) {
       if (!live()) return
       if (first) message()
       if (first || !inUse && section !== 'chat') draw()
-      if (section !== 'chat') await readMessages().then(() => live() && badges(),() => {})
+      if (section !== 'chat' && !viewed) await readMessages().then(() => live() && badges(),() => {})
     }, error => {
       if (!live()) return
       if (error.message === 'session') return signedOut()
@@ -395,7 +409,8 @@ export function workPage(render, request, show, signedOut, user, section) {
   function profile() {
     const {employee} = data
     root.innerHTML = `<div class="ready"><h3>${escape(employee.name)}</h3>${facts([[t('პოზიცია','Position'),employee.position],[t('მობილური','Mobile'),employee.phone],
-      [t('ელფოსტა','Email'),employee.email],[t('მუშაობის დაწყება','Start date'),date(employee.started)]])}
+      [t('ელფოსტა','Email'),employee.email],[t('მუშაობის დაწყება','Start date'),date(employee.started)],
+      [t('ხელშეკრულების ნომერი','Contract number'),employee.contract],[t('საცხოვრებელი მისამართი','Home address'),employee.home]])}
       <p class="hint">${t('თუ მონაცემი შესაცვლელია, მისწერეთ ადმინისტრაციას შიდა ჩატში.','If something has to be changed, write to the management in the team chat.')}</p>
       <div class="ready-actions"><a class="btn soft" href="#profile">${t('პაროლისა და ანგარიშის პარამეტრები','Password and account settings')}</a></div></div>`
   }
