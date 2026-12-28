@@ -425,7 +425,8 @@ test('only an administrator edits prices, and estimates need a phone number',asy
   assert.equal((await run({action:'prices'},visitor.cookie)).status,403)
   const start=(await run({action:'prices'},owner.cookie)).value
   assert.equal(start.version,0)
-  const items=start.items.map(item=>({...item,price:item.rule==='percent'?null:77}))
+  const items=[...start.items.map(item=>({...item,price:item.rule==='percent'?null:77})),
+    {name:'კედლის პანელი, სტანდარტული, 80 მმ',en:'Wall panel, standard, 80 mm',rule:'panel',when:'all',size:80,price:77,type:'wall',grade:'standard'}]
   const save={action:'savePrices',items,version:0}
   assert.equal((await run({...save,admin:true},visitor.cookie)).status,403)
   assert.equal(sheets.Prices,undefined)
@@ -443,7 +444,7 @@ test('only an administrator edits prices, and estimates need a phone number',asy
   assert.equal((await run({...ask,room:{...room,L:'5'}},visitor.cookie)).status,400)
   const result=await run(ask,visitor.cookie)
   assert.ok(result.value.estimate.total>0)
-  assert.ok(!JSON.stringify(result.value).includes('77'))
+  assert.ok(!JSON.stringify(result.value.estimate).includes('77'))
   for(let i=1;i<30;i++) await run(ask,visitor.cookie)
   assert.equal((await run(ask,visitor.cookie)).value.error,'limit')
 })

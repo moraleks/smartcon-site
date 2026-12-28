@@ -151,7 +151,8 @@ export function handler(call, key, model = consult) {
         if (result.ok !== true || !Number.isSafeInteger(result.version)) throw Error()
         res.setHeader('Set-Cookie', sessionCookie(token))
         if (action === 'savePrices') return reply(200,{version:result.version})
-        const list = result.items || defaults
+        const list = result.items ? clean(result.items) : defaults
+        if (!list) throw Error()
         if (action === 'prices') return reply(200,{items:list,version:result.version})
         // The price list stays here. The visitor gets item names, quantities and the total.
         const offer = estimate(payload.room,list)
