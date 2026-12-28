@@ -53,29 +53,34 @@ function active(){
  items.forEach(e=>e.classList.toggle('on',e===k))
 }
 addEventListener('scroll',active,{passive:true});active()
+// The last value is where the button leads: the detailed calculator, or registration while there is none.
 const tools=[
- ['Air conditioner capacity','AirVent',['Floor area (m²)','Cooling load (W/m²)'],[35,100],([a,b])=>a*b/1000,'kW','The load shown is an example. Actual capacity depends on ceiling height, sun exposure and insulation.',0],
- ['Cold room volume','Snowflake',['Length (m)','Width (m)','Height (m)'],[5,4,3],([a,b,c])=>a*b*c,'m³','This is the internal volume. To size the refrigeration unit, we also need the product quantity and temperature.',2],
- ['Solar energy output','Sun',['Capacity (kWp)','Annual yield (kWh/kWp)'],[10,1300],([a,b])=>a*b,'kWh/year','The annual yield shown is an example. Replace it with an estimate for your location.',6]
+ ['Air conditioner capacity','AirVent',['Floor area (m²)','Cooling load (W/m²)'],[35,100],([a,b])=>a*b/1000,'kW','The load shown is an example. Actual capacity depends on ceiling height, sun exposure and insulation.','/en/account#register'],
+ ['Cold room volume','Snowflake',['Length (m)','Width (m)','Height (m)'],[5,4,3],([a,b,c])=>a*b*c,'m³','This is the internal volume. To size the refrigeration unit, we also need the product quantity and temperature.','/en/account#coldroom'],
+ ['Solar energy output','Sun',['Capacity (kWp)','Annual yield (kWh/kWp)'],[10,1300],([a,b])=>a*b,'kWh/year','The annual yield shown is an example. Replace it with an estimate for your location.','/en/account#solar']
 ]
-let tool=0,summary=''
+let tool=0
 $('toolList').innerHTML=tools.map(([name,ic],i)=>'<button class="tool" data-tool="'+i+'">'+icon(ic)+name+icon('ChevronRight')+'</button>').join('')
 function update(){
  let t=tools[tool],vals=Array.from($('values').querySelectorAll('input'),e=>Number(e.value.trim().replace(',','.')))
  let ok=vals.every(v=>Number.isFinite(v)&&v>0&&v<=1000000)
  let ans=ok?t[4](vals).toLocaleString('en-GB',{maximumFractionDigits:3})+' '+t[5]:'Enter positive numbers'
- $('answer').textContent=ans;$('answer').style.fontSize=ok?'':'15px';$('getCalc').disabled=!ok
- summary=t[0]+' — '+ans+'\n'+t[2].map((l,i)=>l+' — '+vals[i]).join(', ')
+ $('answer').textContent=ans;$('answer').style.fontSize=ok?'':'15px'
 }
 function calculator(n){
  tool=n
  const t=tools[n]
  Array.from($('toolList').children).forEach((b,i)=>{b.classList.toggle('active',i===n);b.setAttribute('aria-pressed',String(i===n))})
  $('values').innerHTML=t[2].map((label,i)=>'<label>'+label+'<input type="text" inputmode="decimal" maxlength="12" value="'+t[3][i]+'"></label>').join('')
- $('toolName').textContent=t[0];$('hint').textContent=t[6];update()
+ $('toolName').textContent=t[0];$('hint').textContent=t[6]
+ $('getCalc').innerHTML=(n?'Register to get the detailed calculator':'Register to get the detailed calculators')+' '+icon('ArrowRight');update()
 }
 calculator(0);$('values').oninput=update
-$('getCalc').onclick=()=>quote(tools[tool][7],summary)
+$('getCalc').onclick=()=>{
+ // The cold-room calculator starts with the size entered here.
+ if(tool===1)try{sessionStorage.setItem('smartcon-coldroom',JSON.stringify(Object.fromEntries(Array.from($('values').querySelectorAll('input'),(e,i)=>['LWH'[i],Number(e.value.trim().replace(',','.'))]))))}catch{}
+ location.href=tools[tool][7]
+}
 $('questions').innerHTML=[
  ['What do I need for a quote?','Tell us which service you need, where the site is and its floor area. If you have a floor plan, you can email it to us.'],
  ['Can I request several systems at once?','Select “Multiple systems” and describe what you need in each space.'],
