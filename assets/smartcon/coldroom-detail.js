@@ -104,7 +104,14 @@ export function startColdroom(room = {}, estimate, signedOut, saved) {
     const id = event.target.id.slice(2)
     if (id === 'prod') for (const key of ['ti','tp','mm','run']) delete own[key]
     else if (id === 'ti') own.ti = true
-    else if (derived.includes(id)) own[id] = event.target.value.trim() !== ''
+    else if (derived.includes(id)) own[id] = true
+    update()
+  })
+  // An emptied field gets its suggested value back only after the visitor leaves it, so that a new number can be typed.
+  document.getElementById('coldroom').addEventListener('focusout', event => {
+    const id = event.target.id.slice(2)
+    if (!derived.includes(id) || event.target.value.trim()) return
+    delete own[id]
     update()
   })
   document.getElementById('coldroom').onsubmit = event => event.preventDefault()
